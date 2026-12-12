@@ -1,0 +1,3655 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>01_erd</title>
+    <style>
+        :root {
+            --bg-canvas: #f8fafc;
+            --grid-color: #e2e8f0;
+            --panel-bg: #ffffff;
+            --surface-sub: #f8fafc;
+            --surface-hover: #f1f5f9;
+            --border-color: #cbd5e1;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --card-title: #0f172a;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-light: #eff6ff;
+            --emerald: #059669;
+            --emerald-light: #ecfdf5;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --doc-card-bg: rgba(255, 255, 255, 0.95);
+            --hint-bg: #f1f5f9;
+            --oracle-bg: #fffbeb;
+            --oracle-text: #b45309;
+            --oracle-border: #fcd34d;
+            --oracle-hover: #fef3c7;
+        }
+
+        body.dark-mode {
+            --bg-canvas: #0f172a;
+            --grid-color: #1e293b;
+            --panel-bg: #1e293b;
+            --surface-sub: #0f172a;
+            --surface-hover: #334155;
+            --border-color: #334155;
+            --text-main: #f1f5f9;
+            --text-sub: #cbd5e1;
+            --card-title: #f8fafc;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --primary-light: rgba(59, 130, 246, 0.22);
+            --emerald: #34d399;
+            --emerald-light: rgba(16, 185, 129, 0.22);
+            --danger: #f87171;
+            --danger-bg: rgba(239, 68, 68, 0.2);
+            --doc-card-bg: rgba(30, 41, 59, 0.94);
+            --hint-bg: #0f172a;
+            --oracle-bg: rgba(245, 158, 11, 0.18);
+            --oracle-text: #fde68a;
+            --oracle-border: #b45309;
+            --oracle-hover: rgba(245, 158, 11, 0.28);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: var(--text-main);
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+            background-color: var(--bg-canvas);
+            touch-action: none;
+        }
+
+        /* 상단 반응형 그룹 툴바 */
+        header {
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: stretch;
+            padding: 5px 10px;
+            gap: 6px;
+            z-index: 40;
+            flex-shrink: 0;
+        }
+
+        .toolbar-section {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 7px;
+            padding: 3px 6px 5px;
+        }
+
+        .toolbar-section-title {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-sub);
+            letter-spacing: 0.2px;
+            line-height: 1.1;
+            padding-left: 2px;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .sub-divider {
+            width: 1px;
+            height: 18px;
+            background: var(--border-color);
+            margin: 0 2px;
+        }
+
+        button {
+            height: 30px;
+            padding: 0 9px;
+            border: 1px solid var(--border-color);
+            background: var(--panel-bg);
+            color: var(--text-main);
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: all 0.12s ease;
+        }
+
+        header button {
+            height: 26px;
+            padding: 0 8px;
+            border-radius: 5px;
+            font-size: 11.5px;
+        }
+
+        header button.icon-only {
+            width: 26px;
+            padding: 0;
+        }
+
+        .icon {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            flex-shrink: 0;
+            display: inline-block;
+            vertical-align: middle;
+            pointer-events: none;
+        }
+
+        .icon-sm {
+            width: 13px;
+            height: 13px;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--surface-hover);
+            border-color: #94a3b8;
+        }
+
+        button:active:not(:disabled) {
+            transform: translateY(0.5px);
+        }
+
+        button:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+        }
+
+        button.oracle-btn {
+            background: var(--oracle-bg);
+            color: var(--oracle-text);
+            border-color: var(--oracle-border);
+        }
+
+        button.oracle-btn:hover:not(:disabled) {
+            background: var(--oracle-hover);
+        }
+
+        button.active-toggle {
+            background: var(--primary-light);
+            color: var(--primary);
+            border-color: var(--primary);
+            box-shadow: inset 0 0 0 1px var(--primary);
+        }
+
+        button.active-custom {
+            background: var(--emerald-light);
+            color: var(--emerald);
+            border-color: var(--emerald);
+            box-shadow: inset 0 0 0 1px var(--emerald);
+        }
+
+        button.danger {
+            color: var(--danger);
+            border-color: rgba(239, 68, 68, 0.45);
+            background: var(--panel-bg);
+        }
+
+        button.danger:hover:not(:disabled) {
+            background: var(--danger-bg);
+        }
+
+        button.danger.confirming {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #ef4444;
+        }
+
+        .zoom-badge {
+            font-size: 11.5px;
+            font-weight: 700;
+            min-width: 40px;
+            text-align: center;
+            color: var(--text-main);
+            cursor: pointer;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+
+        .zoom-badge:hover {
+            background: var(--surface-hover);
+        }
+
+        /* 메인 작업 공간 (중앙 캔버스 + 우측 속성 패널) */
+        .workspace {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background-color: var(--bg-canvas);
+            background-image:
+                linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+            background-size: 20px 20px;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        /* 좌측 상단 문서 제목/설명 카드 */
+        #doc-header-card {
+            position: absolute;
+            left: 16px;
+            top: 16px;
+            min-width: 240px;
+            max-width: 420px;
+            background: var(--doc-card-bg);
+            border: 1.5px solid var(--border-color);
+            border-left: 5px solid var(--primary);
+            border-radius: 10px;
+            padding: 10px 14px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+            cursor: pointer;
+            z-index: 20;
+            transition: border-color 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        #doc-header-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
+        }
+
+        .doc-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 3px;
+        }
+
+        #doc-card-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--card-title);
+            line-height: 1.3;
+            word-break: keep-all;
+        }
+
+        .doc-edit-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 2px 8px;
+            border-radius: 99px;
+            flex-shrink: 0;
+        }
+
+        #doc-card-desc {
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: keep-all;
+        }
+
+        /* 컨텐츠 영역 맨 아랫줄 연관 테이블 메모 한줄 입력 바 (테이블 선택 시 표시) */
+        #relation-memo-bar {
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            bottom: 14px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background: var(--doc-card-bg);
+            border: 1.5px solid var(--border-color);
+            border-left: 5px solid var(--primary);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+            z-index: 20;
+            touch-action: auto;
+        }
+
+        #relation-memo-bar.open {
+            display: flex;
+        }
+
+        .relation-memo-meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            cursor: default;
+        }
+
+        .relation-memo-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--card-title);
+            white-space: nowrap;
+        }
+
+        .relation-memo-title .icon {
+            color: var(--primary);
+        }
+
+        .relation-memo-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 99px;
+            background: var(--primary-light);
+            color: var(--primary);
+            white-space: nowrap;
+        }
+
+        #relation-memo-input {
+            flex: 1;
+            min-width: 0;
+            height: 32px;
+            padding: 4px 10px;
+            font-size: 12.5px;
+            background: var(--panel-bg);
+        }
+
+        /* 우측 속성 패널 (Inspector) */
+        aside#inspector {
+            width: 325px;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border-color);
+            padding: 14px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 30;
+            flex-shrink: 0;
+            touch-action: auto;
+        }
+
+        aside#inspector.collapsed {
+            display: none;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--grid-color);
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .panel-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        #inspector-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-sub);
+        }
+
+        input[type="text"],
+        textarea,
+        .modal-input,
+        .modal-textarea {
+            width: 100%;
+            background: var(--surface-sub);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 7px;
+            padding: 7px 9px;
+            font-size: 12.5px;
+            font-family: inherit;
+            outline: none;
+            user-select: text;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus,
+        .modal-input:focus,
+        .modal-textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 58px;
+            line-height: 1.45;
+        }
+
+        .summary-card {
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .summary-title {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--card-title);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .color-dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+        }
+
+        .summary-sub {
+            font-size: 11.5px;
+            color: var(--text-sub);
+            font-family: Consolas, "Malgun Gothic", monospace;
+        }
+
+        .stat-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 12px;
+            color: var(--text-main);
+        }
+
+        .stat-box b {
+            color: var(--primary);
+        }
+
+        /* 10x3 + Custom 색상 팔레트 */
+        .color-palette-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 4px;
+        }
+
+        .swatch {
+            width: 100%;
+            height: 22px;
+            border-radius: 4px;
+            border: 1px solid rgba(128, 128, 128, 0.3);
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .swatch:hover {
+            transform: scale(1.14);
+            z-index: 2;
+        }
+
+        .swatch.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1.5px var(--panel-bg), 0 0 0 3px var(--primary);
+            z-index: 1;
+        }
+
+        .color-custom-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .color-custom-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-sub);
+        }
+
+        .color-hex-code {
+            font-size: 11.5px;
+            font-family: Consolas, "Courier New", monospace;
+            color: var(--text-main);
+            background: var(--surface-sub);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 2px 6px;
+            text-transform: uppercase;
+        }
+
+        input[type="color"] {
+            width: 30px;
+            height: 24px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background: none;
+            cursor: pointer;
+            padding: 1px;
+        }
+
+        /* 우측 패널 목록 */
+        .list-box {
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+
+        .list-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 12px;
+        }
+
+        .list-row.clickable {
+            cursor: pointer;
+            transition: border-color 0.12s ease, background 0.12s ease;
+        }
+
+        .list-row.clickable:hover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .list-row-main {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .list-row-name {
+            font-weight: 600;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-family: Consolas, "Malgun Gothic", monospace;
+        }
+
+        .list-row-meta {
+            font-size: 11px;
+            color: var(--text-sub);
+            flex-shrink: 0;
+        }
+
+        .col-badge {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 4px;
+            flex-shrink: 0;
+            font-family: Consolas, monospace;
+        }
+
+        .col-badge.pk {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .col-badge.fk {
+            background: #ffedd5;
+            color: #c2410c;
+        }
+
+        .col-badge.col {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        body.dark-mode .col-badge.pk {
+            background: rgba(251, 191, 36, 0.22);
+            color: #fde68a;
+        }
+
+        body.dark-mode .col-badge.fk {
+            background: rgba(251, 146, 60, 0.22);
+            color: #fed7aa;
+        }
+
+        body.dark-mode .col-badge.col {
+            background: #334155;
+            color: #cbd5e1;
+        }
+
+        .link-empty {
+            font-size: 11.5px;
+            color: var(--text-sub);
+            background: var(--panel-bg);
+            border: 1px dashed var(--border-color);
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .link-del-btn {
+            height: 22px;
+            padding: 0 7px;
+            font-size: 11px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .link-sep {
+            color: var(--emerald);
+            font-weight: 800;
+            margin: 0 3px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.55;
+            background: var(--hint-bg);
+            padding: 10px 11px;
+            border-radius: 8px;
+            border: 1px solid var(--grid-color);
+        }
+
+        .hint b {
+            color: var(--text-main);
+        }
+
+        /* Oracle 9i Import 모달 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.56);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+            touch-action: auto;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-dialog {
+            width: 760px;
+            max-width: 100%;
+            max-height: 90vh;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.35);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 18px;
+            background: var(--surface-sub);
+            border-bottom: 1px solid var(--grid-color);
+        }
+
+        .modal-header h3 {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--card-title);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .modal-close-btn {
+            height: 26px;
+            width: 26px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: var(--text-sub);
+            border-radius: 4px;
+        }
+
+        .modal-close-btn:hover {
+            background: var(--surface-hover);
+            color: var(--text-main);
+        }
+
+        .modal-body {
+            padding: 16px 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            touch-action: auto;
+        }
+
+        .modal-step {
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .modal-step-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .modal-hint {
+            font-size: 11.5px;
+            color: var(--text-sub);
+            line-height: 1.5;
+        }
+
+        .modal-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .modal-textarea {
+            font-family: Consolas, "Malgun Gothic", monospace;
+            font-size: 12px;
+            min-height: 115px;
+        }
+
+        .modal-textarea.sql-box {
+            min-height: 140px;
+            background: var(--panel-bg);
+            color: var(--text-main);
+            white-space: pre;
+            overflow-x: auto;
+        }
+
+        .modal-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+            font-size: 12px;
+            color: var(--text-main);
+        }
+
+        .modal-options label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        .modal-status {
+            font-size: 12px;
+            font-weight: 600;
+            min-height: 18px;
+            color: var(--emerald);
+        }
+
+        .modal-status.error {
+            color: var(--danger);
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 12px 18px;
+            background: var(--surface-sub);
+            border-top: 1px solid var(--grid-color);
+        }
+
+        /* 토스트 알림 */
+        #toast {
+            position: fixed;
+            bottom: 72px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            z-index: 120;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @media (max-width: 768px) {
+            aside#inspector {
+                position: absolute;
+                right: 0;
+                top: 0;
+                bottom: 0;
+                width: 300px;
+                box-shadow: -4px 0 18px rgba(15, 23, 42, 0.22);
+            }
+
+            #relation-memo-bar {
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+                padding: 7px 10px;
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Google Material Icons / Symbols (Apache-2.0) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+        <symbol id="ic-badge" viewBox="0 0 24 24">
+            <path d="M20 7h-5V4c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zM9 12c.83 0 1.5.67 1.5 1.5S9.83 15 9 15s-1.5-.67-1.5-1.5S8.17 12 9 12zm3 6H6v-.75c0-1 2-1.5 3-1.5s3 .5 3 1.5V18zm1-9h-2V4h2v5zm5 7.5h-4V15h4v1.5zm0-3h-4V12h4v1.5z"/>
+        </symbol>
+        <symbol id="ic-link" viewBox="0 0 24 24">
+            <path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>
+        </symbol>
+        <symbol id="ic-database" viewBox="0 0 24 24">
+            <path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"/>
+        </symbol>
+        <symbol id="ic-auto-layout" viewBox="0 0 24 24">
+            <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+        </symbol>
+        <symbol id="ic-download" viewBox="0 0 24 24">
+            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+        </symbol>
+        <symbol id="ic-upload-file" viewBox="0 0 24 24">
+            <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/>
+        </symbol>
+        <symbol id="ic-code" viewBox="0 0 24 24">
+            <path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/>
+        </symbol>
+        <symbol id="ic-image" viewBox="0 0 24 24">
+            <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+        </symbol>
+        <symbol id="ic-zoom-out" viewBox="0 0 24 24">
+            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z"/>
+        </symbol>
+        <symbol id="ic-zoom-in" viewBox="0 0 24 24">
+            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2V7z"/>
+        </symbol>
+        <symbol id="ic-fit-screen" viewBox="0 0 24 24">
+            <path d="M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3V4zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2h2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2h-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3v-2zM18 8H6v8h12V8z"/>
+        </symbol>
+        <symbol id="ic-dark-mode" viewBox="0 0 24 24">
+            <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+        </symbol>
+        <symbol id="ic-light-mode" viewBox="0 0 24 24">
+            <path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>
+        </symbol>
+        <symbol id="ic-panel" viewBox="0 0 24 24">
+            <path d="M16 20H2V4h14v16zm2-12h4V4h-4v4zm0 12h4v-4h-4v4zm0-6h4v-4h-4v4z"/>
+        </symbol>
+        <symbol id="ic-restart" viewBox="0 0 24 24">
+            <path d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6 0 2.97-2.17 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93 0-4.42-3.58-8-8-8zm-6 8c0-1.65.67-3.15 1.76-4.24L6.34 7.34A7.901 7.901 0 0 0 4 13c0 4.08 3.05 7.44 7 7.93v-2.02c-2.83-.48-5-2.94-5-5.91z"/>
+        </symbol>
+        <symbol id="ic-edit" viewBox="0 0 24 24">
+            <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+        </symbol>
+        <symbol id="ic-delete" viewBox="0 0 24 24">
+            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+        </symbol>
+        <symbol id="ic-close" viewBox="0 0 24 24">
+            <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </symbol>
+        <symbol id="ic-copy" viewBox="0 0 24 24">
+            <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+        </symbol>
+        <symbol id="ic-note" viewBox="0 0 24 24">
+            <path d="M19 5v9h-5v5H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zm-7 11H7v-2h5v2zm5-4H7V8h10v2z"/>
+        </symbol>
+    </svg>
+
+    <!-- 상단 그룹형 컴팩트 툴바 -->
+    <header>
+        <!-- 표시 / 연결 기준 그룹 -->
+        <section class="toolbar-section" aria-label="보기 및 연결 기준">
+            <div class="toolbar-section-title">보기 · 연결</div>
+            <div class="toolbar-group">
+                <button id="mode-btn-name" class="active-toggle" title="테이블 및 컬럼을 필드명(물리명)으로 표시"><svg class="icon" aria-hidden="true"><use href="#ic-badge"/></svg>필드명</button>
+                <button id="mode-btn-comment" title="테이블 및 컬럼을 코멘트(논리명)로 표시 (미입력 시 필드명 표시)">코멘트</button>
+                <div class="sub-divider"></div>
+                <button id="rel-btn-fk" class="active-toggle" title="FK 제약조건 기준으로 테이블 관계선 연결"><svg class="icon" aria-hidden="true"><use href="#ic-link"/></svg>FK</button>
+                <button id="rel-btn-id" title="~ID로 끝나는 동일 필드명 기준으로 모든 테이블 연결">ID</button>
+                <button id="rel-btn-custom" title="필드 우측 + 에서 드래그해 직접 연결 · 선 클릭 또는 우측 패널에서 삭제 (최초 생성 시 ID 연결 기본 포함)">CUSTOM</button>
+            </div>
+        </section>
+
+        <!-- 데이터 / 배치 그룹 -->
+        <section class="toolbar-section" aria-label="데이터 및 배치">
+            <div class="toolbar-section-title">데이터 · 배치</div>
+            <div class="toolbar-group">
+                <button class="oracle-btn" id="btn-oracle" title="Oracle 9i SQL 생성 및 Orange 조회 결과 붙여넣기"><svg class="icon" aria-hidden="true"><use href="#ic-database"/></svg>Oracle 9i</button>
+                <button id="btn-auto-layout" title="현재 연결 기준으로 연관 테이블을 인접하게 자동 배치"><svg class="icon" aria-hidden="true"><use href="#ic-auto-layout"/></svg>자동 정렬</button>
+            </div>
+        </section>
+
+        <!-- 저장 그룹 -->
+        <section class="toolbar-section" aria-label="저장">
+            <div class="toolbar-section-title">저장</div>
+            <div class="toolbar-group">
+                <button id="btn-export-json" title="현재 ERD 데이터를 JSON 파일로 저장"><svg class="icon" aria-hidden="true"><use href="#ic-download"/></svg>JSON</button>
+                <button id="btn-import-json" title="JSON 파일에서 ERD 불러오기"><svg class="icon" aria-hidden="true"><use href="#ic-upload-file"/></svg>불러오기</button>
+                <input type="file" id="file-input" accept=".json" style="display:none" />
+                <button id="btn-export-svg" title="전체 ERD를 벡터 SVG 이미지로 저장"><svg class="icon" aria-hidden="true"><use href="#ic-code"/></svg>SVG</button>
+                <button id="btn-export-png" title="전체 ERD를 고해상도 PNG 이미지로 저장"><svg class="icon" aria-hidden="true"><use href="#ic-image"/></svg>PNG</button>
+            </div>
+        </section>
+
+        <!-- 기타 그룹 -->
+        <section class="toolbar-section" aria-label="기타">
+            <div class="toolbar-section-title">기타</div>
+            <div class="toolbar-group">
+                <button class="icon-only" id="btn-zoom-out" title="축소" aria-label="축소"><svg class="icon" aria-hidden="true"><use href="#ic-zoom-out"/></svg></button>
+                <span class="zoom-badge" id="zoom-level" title="클릭 시 100% 초기화">100%</span>
+                <button class="icon-only" id="btn-zoom-in" title="확대" aria-label="확대"><svg class="icon" aria-hidden="true"><use href="#ic-zoom-in"/></svg></button>
+                <button class="icon-only" id="btn-fit" title="전체 테이블 화면 맞춤 (Fit)" aria-label="화면 맞춤"><svg class="icon" aria-hidden="true"><use href="#ic-fit-screen"/></svg></button>
+                <div class="sub-divider"></div>
+                <button class="icon-only" id="btn-theme-toggle" title="다크/라이트 테마 전환" aria-label="다크/라이트 테마 전환"><svg class="icon" aria-hidden="true"><use id="theme-icon-use" href="#ic-dark-mode"/></svg></button>
+                <button class="icon-only" id="btn-toggle-inspector" title="우측 속성 패널 접기/펼치기" aria-label="우측 속성 패널 접기/펼치기"><svg class="icon" aria-hidden="true"><use href="#ic-panel"/></svg></button>
+                <button class="danger" id="btn-reset" title="초기 샘플 ERD 데이터로 복원"><svg class="icon" aria-hidden="true"><use href="#ic-restart"/></svg><span id="reset-label">초기화</span></button>
+            </div>
+        </section>
+    </header>
+
+    <!-- 메인 작업 공간 (중앙 ERD 캔버스 + 우측 속성/문서 패널) -->
+    <div class="workspace">
+        <div id="canvas-container">
+            <!-- 좌측 상단 문서 제목 및 설명 카드 -->
+            <div id="doc-header-card" title="클릭하여 ERD 제목과 설명을 편집합니다">
+                <div class="doc-card-header">
+                    <div id="doc-card-title">ERD 데이터 모델</div>
+                    <span class="doc-edit-pill"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-edit"/></svg>문서 설정</span>
+                </div>
+                <div id="doc-card-desc">테이블 구조와 연관 관계를 시각화하는 업무용 ERD</div>
+            </div>
+
+            <!-- 컨텐츠 영역 맨 아랫줄 연관 테이블 메모 한줄 입력 바 (테이블 선택 시 표시) -->
+            <section id="relation-memo-bar" aria-label="연관 테이블 메모">
+                <div class="relation-memo-meta" id="relation-memo-meta">
+                    <span class="relation-memo-title"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-note"/></svg>연관 메모</span>
+                    <span class="relation-memo-badge" id="relation-memo-badge">0개</span>
+                </div>
+                <input type="text" id="relation-memo-input" placeholder="연관 테이블 그룹 메모를 한 줄로 입력하세요..." autocomplete="off" aria-label="연관 테이블 메모 입력" />
+            </section>
+
+            <canvas id="erd-canvas"></canvas>
+        </div>
+
+        <!-- 우측 속성 및 ERD 문서 설정 패널 -->
+        <aside id="inspector">
+            <div class="panel-header">
+                <span class="panel-title">속성 및 문서 설정</span>
+                <span class="panel-badge" id="selection-badge">문서 정보</span>
+            </div>
+            <div id="inspector-content"></div>
+        </aside>
+    </div>
+
+    <!-- Oracle 9i SQL 생성기 + Orange 결과 붙여넣기 모달 -->
+    <div id="oracle-modal" class="modal-overlay">
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="oracle-modal-title">
+            <div class="modal-header">
+                <h3 id="oracle-modal-title"><svg class="icon" aria-hidden="true"><use href="#ic-database"/></svg>Oracle 9i ERD 가져오기 (SQL 생성 &amp; Orange 결과 붙여넣기)</h3>
+                <button type="button" class="modal-close-btn" id="btn-close-oracle-modal" title="닫기" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#ic-close"/></svg></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="modal-step">
+                    <div class="modal-step-title">
+                        <span>1단계. 테이블명 입력 → Oracle 9i 쿼리 복사</span>
+                        <button type="button" class="primary" id="btn-copy-oracle-sql"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy"/></svg>SQL 복사</button>
+                    </div>
+                    <p class="modal-hint">테이블명을 쉼표(,), 공백 또는 줄바꿈으로 구분해 입력하면 Oracle 9i 호환 쿼리가 자동 생성됩니다. (Owner 미입력 시 현재 접속 계정의 <code>USER_*</code> 뷰 조회)</p>
+                    <div class="modal-row">
+                        <input id="oracle-owner-input" class="modal-input" style="width:170px;" type="text" placeholder="Owner (선택, 예: SCOTT)" />
+                        <input id="oracle-tables-input" class="modal-input" style="flex:1; min-width:220px;" type="text" value="TB_MEMBER, TB_DEPT, TB_ORDER, TB_ORDER_ITEM" placeholder="예: TB_MEMBER, TB_DEPT, TB_ORDER" />
+                    </div>
+                    <textarea id="oracle-sql-output" class="modal-textarea sql-box" readonly spellcheck="false"></textarea>
+                </div>
+
+                <div class="modal-step">
+                    <div class="modal-step-title">
+                        <span>2단계. Orange 조회 결과 붙여넣기 (TSV / CSV)</span>
+                    </div>
+                    <p class="modal-hint">Orange 결과 그리드에서 전체 선택(Ctrl+A) 후 복사(Ctrl+C)하여 아래에 그대로 붙여넣으세요. 헤더 행·행 번호 컬럼은 자동으로 처리됩니다.</p>
+                    <textarea id="oracle-result-input" class="modal-textarea" spellcheck="false"
+                        placeholder="여기에 Orange 쿼리 결과를 Ctrl+V 로 붙여넣으세요...&#10;예) TB_MEMBER	회원	MEMBER_ID	회원 ID	PK		"></textarea>
+                    <div class="modal-options">
+                        <label title="물리 FK 제약조건이 없는 경우, 다른 테이블의 PK 컬럼명과 동일한 컬럼을 자동으로 FK 연결합니다">
+                            <input type="checkbox" id="oracle-infer-fk" checked />
+                            <span>동일 PK 컬럼명 기준 FK 자동 추론 (물리 FK 미존재 시)</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="oracle-auto-layout" checked />
+                            <span>적용 후 자동 정렬</span>
+                        </label>
+                    </div>
+                    <div id="oracle-modal-status" class="modal-status"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" id="btn-cancel-oracle">취소</button>
+                <button type="button" class="primary" id="btn-apply-oracle">ERD에 적용</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        /**
+         * ERD Studio (Zero-Dependency Single HTML, Light / Dark Theme)
+         * - 상단 리본 4그룹 툴바, Material Icons SVG Sprite, 좌측 상단 문서 카드, 우측 속성 패널
+         * - FK / ID / CUSTOM(ID 연결 기본값, 무방향, '+' 마우스 드래그 직접 연결, 선 클릭·우측 패널 삭제)
+         * - SVG / PNG / JSON 내보내기, Oracle 9i 가져오기
+         */
+        const STORAGE_KEY = 'erd_viewer_data_v1';
+        const THEME_KEY = 'erd_viewer_theme_v1';
+        const DEFAULT_TITLE = 'ERD 데이터 모델';
+        const DEFAULT_DESC = '테이블 구조와 연관 관계를 시각화하는 업무용 ERD';
+
+        const TABLE_PALETTE_30 = [
+            '#94a3b8', '#f87171', '#fb923c', '#fbbf24', '#34d399', '#2dd4bf', '#38bdf8', '#60a5fa', '#818cf8', '#c084fc',
+            '#475569', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#9333ea',
+            '#1e293b', '#991b1b', '#9a3412', '#92400e', '#166534', '#115e59', '#075985', '#1e40af', '#3730a3', '#6b21a8'
+        ];
+
+        const defaultData = {
+            title: DEFAULT_TITLE,
+            description: DEFAULT_DESC,
+            tables: [
+                {
+                    name: 'TB_MEMBER',
+                    comment: '회원',
+                    memo: '서비스 가입 회원 마스터 정보. 탈퇴 시 상태값만 변경하며 논리 삭제 정책을 따릅니다.',
+                    x: 80,
+                    y: 150,
+                    headerColor: '#2563eb',
+                    columns: [
+                        { name: 'MEMBER_ID', comment: '회원 ID', type: 'PK' },
+                        { name: 'DEPT_ID', comment: '부서 ID', type: 'FK', refTable: 'TB_DEPT', refColumn: 'DEPT_ID' },
+                        { name: 'LOGIN_ID', comment: '로그인 ID', type: 'COL' },
+                        { name: 'MEMBER_NM', comment: '회원명', type: 'COL' },
+                        { name: 'EMAIL', comment: '이메일', type: 'COL' }
+                    ]
+                },
+                {
+                    name: 'TB_DEPT',
+                    comment: '부서',
+                    memo: '조직·부서 기준 코드 테이블. 사내 HR 배치로 매일 02:00 동기화됩니다.',
+                    x: 420,
+                    y: 100,
+                    headerColor: '#16a34a',
+                    columns: [
+                        { name: 'DEPT_ID', comment: '부서 ID', type: 'PK' },
+                        { name: 'DEPT_NM', comment: '부서명', type: 'COL' },
+                        { name: 'USE_YN', comment: '사용 여부', type: 'COL' }
+                    ]
+                },
+                {
+                    name: 'TB_ORDER',
+                    comment: '주문',
+                    memo: '고객 주문 헤더 테이블. 주문 생성 시 회원 ID와 총 주문 금액이 함께 기록됩니다.',
+                    x: 420,
+                    y: 290,
+                    headerColor: '#d97706',
+                    columns: [
+                        { name: 'ORDER_ID', comment: '주문 ID', type: 'PK' },
+                        { name: 'MEMBER_ID', comment: '회원 ID', type: 'FK', refTable: 'TB_MEMBER', refColumn: 'MEMBER_ID' },
+                        { name: 'ORDER_AMT', comment: '주문 금액', type: 'COL' },
+                        { name: 'ORDER_DT', comment: '주문 일시', type: 'COL' }
+                    ]
+                },
+                {
+                    name: 'TB_ORDER_ITEM',
+                    comment: '주문 상세',
+                    memo: '주문별 상품 상세 내역. 1건의 주문에 N개의 품목이 연결됩니다.',
+                    x: 760,
+                    y: 290,
+                    headerColor: '#9333ea',
+                    columns: [
+                        { name: 'ITEM_ID', comment: '상세 ID', type: 'PK' },
+                        { name: 'ORDER_ID', comment: '주문 ID', type: 'FK', refTable: 'TB_ORDER', refColumn: 'ORDER_ID' },
+                        { name: 'PRODUCT_NM', comment: '상품명', type: 'COL' },
+                        { name: 'QTY', comment: '수량', type: 'COL' }
+                    ]
+                }
+            ],
+            relationMemos: {
+                'TB_DEPT|TB_MEMBER|TB_ORDER': '회원 기준으로 부서 소속과 주문 이력을 함께 조회하는 핵심 연관 그룹'
+            }
+        };
+
+        let erdData = JSON.parse(JSON.stringify(defaultData));
+
+        // DOM 캐싱
+        const canvasContainer = document.getElementById('canvas-container');
+        const canvas = document.getElementById('erd-canvas');
+        const ctx = canvas.getContext('2d');
+        const docHeaderCard = document.getElementById('doc-header-card');
+        const docCardTitle = document.getElementById('doc-card-title');
+        const docCardDesc = document.getElementById('doc-card-desc');
+        const relationMemoBar = document.getElementById('relation-memo-bar');
+        const relationMemoMeta = document.getElementById('relation-memo-meta');
+        const relationMemoBadge = document.getElementById('relation-memo-badge');
+        const relationMemoInput = document.getElementById('relation-memo-input');
+        const inspector = document.getElementById('inspector');
+        const inspectorContent = document.getElementById('inspector-content');
+        const selectionBadge = document.getElementById('selection-badge');
+        const zoomLevelLabel = document.getElementById('zoom-level');
+        const btnThemeToggle = document.getElementById('btn-theme-toggle');
+        const themeIconUse = document.getElementById('theme-icon-use');
+        const btnReset = document.getElementById('btn-reset');
+        const resetLabel = document.getElementById('reset-label');
+        const oracleModal = document.getElementById('oracle-modal');
+        const toastEl = document.getElementById('toast');
+
+        const MIN_TABLE_WIDTH = 216;
+        const MAX_TABLE_WIDTH = 440;
+        const HEADER_HEIGHT = 34;
+        const ROW_HEIGHT = 27;
+        const PLUS_BTN_SIZE = 18;
+        const PLUS_BTN_AREA = 26;
+
+        let isDarkMode = false;
+        let draggingTable = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+        let isDraggingMoved = false;
+        let selectedTable = null;
+        let displayMode = 'name';      // 'name' | 'comment'
+        let relationMode = 'fk';       // 'fk' | 'id' | 'custom'
+        let hoveredPlusBtn = null;     // { tableName, colName }
+        let hoveredCustomRelIdx = -1;  // CUSTOM 모드 선 호버 시 삭제 대상 인덱스
+        let linkingDrag = null;        // { fromTable, fromCol, fromIdx, curX, curY, hoverTarget }
+        let resetConfirmTimer = null;
+        let toastTimer = null;
+
+        // 뷰포트 변환(Pan & Zoom)
+        let panX = 0;
+        let panY = 0;
+        let scale = 1;
+        let isPanning = false;
+        let panStartX = 0;
+        let panStartY = 0;
+        let lastPinchDist = null;
+        let lastTouchPos = { x: 0, y: 0 };
+
+        function iconSvg(id, extraClass = '') {
+            const cls = extraClass ? `icon ${extraClass}` : 'icon';
+            return `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function escapeXml(str) {
+            return escapeHtml(str).replace(/'/g, '&apos;');
+        }
+
+        function sanitizeFilename(title) {
+            const clean = (title || 'erd_diagram')
+                .trim()
+                .replace(/[\\/:*?"<>|]/g, '_')
+                .replace(/\s+/g, '_')
+                .slice(0, 48);
+            return clean || 'erd_diagram';
+        }
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+        }
+
+        // 색상 유틸리티 (라이트: 파스텔 90% / 다크: 다크 틴트 + 밝은 폰트)
+        function parseHexRgb(hex) {
+            let c = (hex || '#2563eb').replace('#', '').trim();
+            if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
+            if (!/^[0-9a-f]{6}$/i.test(c)) return null;
+            return {
+                r: parseInt(c.substr(0, 2), 16),
+                g: parseInt(c.substr(2, 2), 16),
+                b: parseInt(c.substr(4, 2), 16)
+            };
+        }
+
+        function getContrastText(hex) {
+            const rgb = parseHexRgb(hex);
+            if (!rgb) return '#ffffff';
+            const yiq = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+            return yiq >= 155 ? '#0f172a' : '#ffffff';
+        }
+
+        function derivePastelBg(headerHex, whiteMix = 0.90) {
+            const rgb = parseHexRgb(headerHex);
+            if (!rgb) return '#ffffff';
+            const mix = (ch) => Math.round(ch * (1 - whiteMix) + 255 * whiteMix);
+            const toHex = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+            return `#${toHex(mix(rgb.r))}${toHex(mix(rgb.g))}${toHex(mix(rgb.b))}`;
+        }
+
+        function deriveDarkTintBg(headerHex, mixRatio = 0.14) {
+            const rgb = parseHexRgb(headerHex);
+            if (!rgb) return '#1e293b';
+            const baseR = 30, baseG = 41, baseB = 59;
+            const mix = (b, h) => Math.round(b * (1 - mixRatio) + h * mixRatio);
+            const toHex = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+            return `#${toHex(mix(baseR, rgb.r))}${toHex(mix(baseG, rgb.g))}${toHex(mix(baseB, rgb.b))}`;
+        }
+
+        function getTableBodyBg(headerColor) {
+            return isDarkMode ? deriveDarkTintBg(headerColor, 0.14) : derivePastelBg(headerColor, 0.90);
+        }
+
+        // 테마 적용 (라이트 기본 / 다크모드 시 밝은 폰트 자동 전환)
+        function applyTheme(dark, persist = true) {
+            isDarkMode = Boolean(dark);
+            document.body.classList.toggle('dark-mode', isDarkMode);
+            themeIconUse.setAttribute('href', isDarkMode ? '#ic-light-mode' : '#ic-dark-mode');
+            btnThemeToggle.title = isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환';
+            if (persist) {
+                try { localStorage.setItem(THEME_KEY, isDarkMode ? 'dark' : 'light'); } catch (e) { }
+            }
+            draw();
+        }
+
+        function loadTheme() {
+            try {
+                const saved = localStorage.getItem(THEME_KEY);
+                if (saved === 'dark') {
+                    applyTheme(true, false);
+                    return;
+                }
+            } catch (e) { }
+            applyTheme(false, false);
+        }
+
+        // 무방향 연결 키 및 ID 기본값 시드
+        function isIdFieldName(name) {
+            if (typeof name !== 'string') return false;
+            const trimmed = name.trim().toUpperCase();
+            return trimmed.length > 0 && trimmed.endsWith('ID');
+        }
+
+        function undirectedRelKey(t1, c1, t2, c2) {
+            const a = `${t1}\u0000${c1}`;
+            const b = `${t2}\u0000${c2}`;
+            return a <= b ? `${a}<->${b}` : `${b}<->${a}`;
+        }
+
+        function isSameUndirectedRel(r1, r2) {
+            return undirectedRelKey(r1.fromTable, r1.fromColumn, r1.toTable, r1.toColumn) ===
+                undirectedRelKey(r2.fromTable, r2.fromColumn, r2.toTable, r2.toColumn);
+        }
+
+        function extractIdRelations(tables) {
+            const idGroups = new Map();
+            if (!Array.isArray(tables)) return [];
+            tables.forEach(table => {
+                if (!table || !Array.isArray(table.columns)) return;
+                table.columns.forEach(col => {
+                    if (!col || !isIdFieldName(col.name)) return;
+                    const normKey = col.name.trim().toUpperCase();
+                    if (!idGroups.has(normKey)) idGroups.set(normKey, []);
+                    idGroups.get(normKey).push({ tableName: table.name, colName: col.name });
+                });
+            });
+
+            const list = [];
+            const seen = new Set();
+            idGroups.forEach(entries => {
+                if (entries.length < 2) return;
+                for (let i = 0; i < entries.length; i++) {
+                    for (let j = i + 1; j < entries.length; j++) {
+                        const a = entries[i];
+                        const b = entries[j];
+                        if (a.tableName === b.tableName) continue;
+                        const key = undirectedRelKey(a.tableName, a.colName, b.tableName, b.colName);
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        list.push({
+                            fromTable: a.tableName,
+                            fromColumn: a.colName,
+                            toTable: b.tableName,
+                            toColumn: b.colName
+                        });
+                    }
+                }
+            });
+            return list;
+        }
+
+        function normalizeRelationMemoKey(rawKey) {
+            if (typeof rawKey !== 'string') return '';
+            return rawKey
+                .split('|')
+                .map(s => s.trim())
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b))
+                .join('|');
+        }
+
+        function ensureCustomRelations(data) {
+            if (!data || !Array.isArray(data.tables)) return;
+            if (typeof data.title !== 'string') data.title = DEFAULT_TITLE;
+            if (typeof data.description !== 'string') data.description = DEFAULT_DESC;
+            data.tables.forEach(t => {
+                if (t && typeof t.memo !== 'string') t.memo = '';
+            });
+
+            if (!data.relationMemos || typeof data.relationMemos !== 'object' || Array.isArray(data.relationMemos)) {
+                data.relationMemos = {};
+            } else {
+                const cleanMemos = {};
+                Object.keys(data.relationMemos).forEach(k => {
+                    const val = data.relationMemos[k];
+                    const normKey = normalizeRelationMemoKey(k);
+                    if (normKey && typeof val === 'string') {
+                        const singleLine = val.replace(/[\r\n]+/g, ' ');
+                        if (singleLine.trim() !== '') cleanMemos[normKey] = singleLine;
+                    }
+                });
+                data.relationMemos = cleanMemos;
+            }
+
+            if (!Array.isArray(data.customRelations)) {
+                data.customRelations = extractIdRelations(data.tables);
+                return;
+            }
+            const seen = new Set();
+            data.customRelations = data.customRelations.filter(rel => {
+                if (!rel || !rel.fromTable || !rel.fromColumn || !rel.toTable || !rel.toColumn) return false;
+                if (rel.fromTable === rel.toTable && rel.fromColumn === rel.toColumn) return false;
+                const key = undirectedRelKey(rel.fromTable, rel.fromColumn, rel.toTable, rel.toColumn);
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        }
+
+        function getDisplayLabel(item) {
+            if (displayMode === 'comment' && item && typeof item.comment === 'string' && item.comment.trim() !== '') {
+                return item.comment.trim();
+            }
+            return (item && item.name) ? item.name : '';
+        }
+
+        function renderDocHeaderCard() {
+            docCardTitle.textContent = erdData.title && erdData.title.trim() ? erdData.title : '제목 없는 ERD';
+            docCardDesc.textContent = erdData.description && erdData.description.trim()
+                ? erdData.description
+                : '설명을 입력하려면 클릭하세요.';
+        }
+
+        // 로컬 저장
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(erdData));
+            } catch (e) { }
+        }
+
+        function loadFromStorage() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (!saved) return false;
+                const parsed = JSON.parse(saved);
+                if (parsed && Array.isArray(parsed.tables)) {
+                    erdData = parsed;
+                    return true;
+                }
+            } catch (e) { }
+            return false;
+        }
+
+        function setDisplayMode(mode) {
+            if (mode !== 'name' && mode !== 'comment') return;
+            displayMode = mode;
+            document.getElementById('mode-btn-name').classList.toggle('active-toggle', mode === 'name');
+            document.getElementById('mode-btn-comment').classList.toggle('active-toggle', mode === 'comment');
+            draw();
+            renderInspector();
+        }
+
+        function setRelationMode(mode) {
+            if (mode !== 'fk' && mode !== 'id' && mode !== 'custom') return;
+            relationMode = mode;
+            document.getElementById('rel-btn-fk').classList.toggle('active-toggle', mode === 'fk');
+            document.getElementById('rel-btn-id').classList.toggle('active-toggle', mode === 'id');
+            document.getElementById('rel-btn-custom').classList.toggle('active-custom', mode === 'custom');
+            if (mode === 'custom') {
+                const hadCustom = Array.isArray(erdData.customRelations);
+                ensureCustomRelations(erdData);
+                if (!hadCustom) saveToStorage();
+            }
+            hoveredPlusBtn = null;
+            hoveredCustomRelIdx = -1;
+            linkingDrag = null;
+            draw();
+            renderInspector();
+        }
+
+        // 캔버스 크기 및 좌표 변환
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = canvasContainer.clientWidth * dpr;
+            canvas.height = canvasContainer.clientHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            draw();
+        }
+
+        function screenToWorld(sx, sy) {
+            return { x: (sx - panX) / scale, y: (sy - panY) / scale };
+        }
+
+        function getTableWidth(table, targetCtx = ctx, includePlusBtn = (relationMode === 'custom')) {
+            targetCtx.save();
+            targetCtx.font = 'bold 13px "Malgun Gothic", sans-serif';
+            let maxWidth = targetCtx.measureText(getDisplayLabel(table)).width + 28;
+            const extraRight = includePlusBtn ? PLUS_BTN_AREA : 0;
+
+            if (table.columns && table.columns.length > 0) {
+                targetCtx.font = 'bold 12px Consolas, "Malgun Gothic", sans-serif';
+                table.columns.forEach(col => {
+                    const colText = getDisplayLabel(col);
+                    const w = 42 + targetCtx.measureText(colText).width + 18 + extraRight;
+                    if (w > maxWidth) maxWidth = w;
+                });
+            }
+            targetCtx.restore();
+            return Math.min(Math.max(Math.ceil(maxWidth), MIN_TABLE_WIDTH), MAX_TABLE_WIDTH);
+        }
+
+        function getTableHeight(table) {
+            return HEADER_HEIGHT + (table.columns ? table.columns.length : 0) * ROW_HEIGHT + 8;
+        }
+
+        function getFieldPlusButtonRect(table, colIdx, tableW) {
+            const rowY = (table.y || 0) + HEADER_HEIGHT + (colIdx * ROW_HEIGHT) + 4;
+            return {
+                x: (table.x || 0) + tableW - PLUS_BTN_SIZE - 7,
+                y: rowY + (ROW_HEIGHT - PLUS_BTN_SIZE) / 2,
+                w: PLUS_BTN_SIZE,
+                h: PLUS_BTN_SIZE
+            };
+        }
+
+        function findFieldPlusButtonAt(worldX, worldY) {
+            if (relationMode !== 'custom') return null;
+            for (let i = erdData.tables.length - 1; i >= 0; i--) {
+                const t = erdData.tables[i];
+                if (!t.columns || t.columns.length === 0) continue;
+                const w = getTableWidth(t);
+                const h = getTableHeight(t);
+                if (worldX < t.x || worldX > t.x + w || worldY < t.y || worldY > t.y + h) continue;
+                for (let idx = 0; idx < t.columns.length; idx++) {
+                    const r = getFieldPlusButtonRect(t, idx, w);
+                    if (worldX >= r.x - 4 && worldX <= r.x + r.w + 4 && worldY >= r.y - 4 && worldY <= r.y + r.h + 4) {
+                        return { table: t, col: t.columns[idx], colIdx: idx };
+                    }
+                }
+                return null;
+            }
+            return null;
+        }
+
+        function findFieldRowAt(worldX, worldY) {
+            for (let i = erdData.tables.length - 1; i >= 0; i--) {
+                const t = erdData.tables[i];
+                if (!t.columns || t.columns.length === 0) continue;
+                const w = getTableWidth(t);
+                const h = getTableHeight(t);
+                if (worldX < t.x || worldX > t.x + w || worldY < t.y + HEADER_HEIGHT || worldY > t.y + h) continue;
+                const idx = Math.floor((worldY - (t.y + HEADER_HEIGHT + 4)) / ROW_HEIGHT);
+                if (idx >= 0 && idx < t.columns.length) {
+                    return { table: t, col: t.columns[idx], colIdx: idx };
+                }
+                return null;
+            }
+            return null;
+        }
+
+        function getFieldCustomRelations(tableName, colName) {
+            ensureCustomRelations(erdData);
+            return erdData.customRelations
+                .map((rel, index) => ({ rel, index }))
+                .filter(({ rel }) =>
+                    (rel.fromTable === tableName && rel.fromColumn === colName) ||
+                    (rel.toTable === tableName && rel.toColumn === colName)
+                );
+        }
+
+        function getTableCustomRelations(tableName) {
+            ensureCustomRelations(erdData);
+            return erdData.customRelations
+                .map((rel, index) => ({ rel, index }))
+                .filter(({ rel }) => rel.fromTable === tableName || rel.toTable === tableName);
+        }
+
+        // 베지어 곡선 지오메트리 및 CUSTOM 선 히트테스트
+        function buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, targetCtx = ctx, includePlus = false) {
+            const srcW = getTableWidth(srcTable, targetCtx, includePlus);
+            const dstW = getTableWidth(dstTable, targetCtx, includePlus);
+            const y1 = srcTable.y + HEADER_HEIGHT + (srcIdx * ROW_HEIGHT) + (ROW_HEIGHT / 2) + 4;
+            const y2 = dstIdx >= 0
+                ? dstTable.y + HEADER_HEIGHT + (dstIdx * ROW_HEIGHT) + (ROW_HEIGHT / 2) + 4
+                : dstTable.y + (HEADER_HEIGHT / 2);
+
+            let x1, x2, dir1, dir2;
+            if (srcTable === dstTable) {
+                x1 = srcTable.x + srcW;
+                x2 = dstTable.x + dstW;
+                dir1 = 1;
+                dir2 = 1;
+            } else if (srcTable.x + srcW / 2 < dstTable.x + dstW / 2) {
+                x1 = srcTable.x + srcW;
+                x2 = dstTable.x;
+                dir1 = 1;
+                dir2 = -1;
+            } else {
+                x1 = srcTable.x;
+                x2 = dstTable.x + dstW;
+                dir1 = -1;
+                dir2 = 1;
+            }
+
+            const cpOffset = srcTable === dstTable ? 56 : Math.max(Math.abs(x2 - x1) * 0.5, 50);
+            const cx1 = x1 + cpOffset * dir1;
+            const cy1 = y1;
+            const cx2 = x2 + cpOffset * dir2;
+            const cy2 = y2;
+            const midX = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2;
+            const midY = 0.125 * y1 + 0.375 * cy1 + 0.375 * cy2 + 0.125 * y2;
+            return { x1, y1, cx1, cy1, cx2, cy2, x2, y2, dir1, dir2, midX, midY };
+        }
+
+        function distToCubicBezier(px, py, g) {
+            let minDist = Infinity;
+            const steps = 24;
+            for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                const mt = 1 - t;
+                const bx = mt * mt * mt * g.x1 + 3 * mt * mt * t * g.cx1 + 3 * mt * t * t * g.cx2 + t * t * t * g.x2;
+                const by = mt * mt * mt * g.y1 + 3 * mt * mt * t * g.cy1 + 3 * mt * t * t * g.cy2 + t * t * t * g.y2;
+                const d = Math.hypot(px - bx, py - by);
+                if (d < minDist) minDist = d;
+            }
+            return minDist;
+        }
+
+        function findCustomRelationAt(worldX, worldY) {
+            if (relationMode !== 'custom') return -1;
+            ensureCustomRelations(erdData);
+            const threshold = Math.max(8, 10 / scale);
+            let bestIdx = -1;
+            let bestDist = threshold;
+
+            erdData.customRelations.forEach((rel, idx) => {
+                const srcTable = erdData.tables.find(t => t.name === rel.fromTable);
+                const dstTable = erdData.tables.find(t => t.name === rel.toTable);
+                if (!srcTable || !dstTable || !srcTable.columns || !dstTable.columns) return;
+                const srcIdx = srcTable.columns.findIndex(c => c.name === rel.fromColumn);
+                const dstIdx = dstTable.columns.findIndex(c => c.name === rel.toColumn);
+                if (srcIdx < 0 || dstIdx < 0) return;
+
+                const g = buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, ctx, true);
+                const d = distToCubicBezier(worldX, worldY, g);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestIdx = idx;
+                }
+            });
+            return bestIdx;
+        }
+
+        function getActiveRelationCount() {
+            if (relationMode === 'custom') {
+                ensureCustomRelations(erdData);
+                return erdData.customRelations.length;
+            }
+            if (relationMode === 'id') {
+                return extractIdRelations(erdData.tables).length;
+            }
+            let cnt = 0;
+            erdData.tables.forEach(t => {
+                if (!t.columns) return;
+                t.columns.forEach(c => {
+                    if (c.type === 'FK' && c.refTable && erdData.tables.some(dst => dst.name === c.refTable)) cnt++;
+                });
+            });
+            return cnt;
+        }
+
+        function getTablesBounds(targetCtx = ctx, includePlus = (relationMode === 'custom')) {
+            if (!erdData.tables || erdData.tables.length === 0) return null;
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            erdData.tables.forEach(t => {
+                const x = t.x || 0;
+                const y = t.y || 0;
+                const w = getTableWidth(t, targetCtx, includePlus);
+                const h = getTableHeight(t);
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x + w > maxX) maxX = x + w;
+                if (y + h > maxY) maxY = y + h;
+            });
+            return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+        }
+
+        function fitToScreen() {
+            const bounds = getTablesBounds();
+            if (!bounds || canvasContainer.clientWidth === 0 || canvasContainer.clientHeight === 0) {
+                panX = 0;
+                panY = 0;
+                scale = 1;
+                updateZoomLabel();
+                draw();
+                return;
+            }
+            const padding = 56;
+            const availW = Math.max(canvasContainer.clientWidth - padding * 2, 100);
+            const availH = Math.max(canvasContainer.clientHeight - padding * 2, 100);
+            const targetScale = Math.min(availW / Math.max(bounds.width, 1), availH / Math.max(bounds.height, 1), 1.25);
+            scale = Math.min(Math.max(targetScale, 0.3), 2.5);
+            panX = (canvasContainer.clientWidth - bounds.width * scale) / 2 - bounds.minX * scale;
+            panY = (canvasContainer.clientHeight - bounds.height * scale) / 2 - bounds.minY * scale + 24;
+            updateZoomLabel();
+            draw();
+        }
+
+        function focusOnTable(table) {
+            if (!table) return;
+            const w = getTableWidth(table);
+            const h = getTableHeight(table);
+            panX = canvasContainer.clientWidth / 2 - ((table.x || 0) + w / 2) * scale;
+            panY = canvasContainer.clientHeight / 2 - ((table.y || 0) + h / 2) * scale;
+            selectedTable = table;
+            draw();
+            renderInspector();
+        }
+
+        function getRelatedTableNames(focusTable) {
+            if (!focusTable) return null;
+            const related = new Set([focusTable.name]);
+
+            if (relationMode === 'custom') {
+                ensureCustomRelations(erdData);
+                erdData.customRelations.forEach(rel => {
+                    if (rel.fromTable === focusTable.name) related.add(rel.toTable);
+                    if (rel.toTable === focusTable.name) related.add(rel.fromTable);
+                });
+                return related;
+            }
+
+            if (relationMode === 'id') {
+                const focusIds = new Set();
+                if (focusTable.columns) {
+                    focusTable.columns.forEach(col => {
+                        if (isIdFieldName(col.name)) focusIds.add(col.name.trim().toUpperCase());
+                    });
+                }
+                if (focusIds.size > 0) {
+                    erdData.tables.forEach(t => {
+                        if (t === focusTable || !t.columns) return;
+                        if (t.columns.some(col => isIdFieldName(col.name) && focusIds.has(col.name.trim().toUpperCase()))) {
+                            related.add(t.name);
+                        }
+                    });
+                }
+                return related;
+            }
+
+            if (focusTable.columns) {
+                focusTable.columns.forEach(col => {
+                    if (col.type === 'FK' && col.refTable) related.add(col.refTable);
+                });
+            }
+            erdData.tables.forEach(t => {
+                if (!t.columns) return;
+                if (t.columns.some(col => col.type === 'FK' && col.refTable === focusTable.name)) {
+                    related.add(t.name);
+                }
+            });
+            return related;
+        }
+
+        function getRelatedTablesOrdered(focusTable) {
+            if (!focusTable) return [];
+            const relatedNames = getRelatedTableNames(focusTable);
+            if (!relatedNames) return [];
+            const others = erdData.tables
+                .filter(t => t !== focusTable && relatedNames.has(t.name))
+                .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+            return [focusTable, ...others];
+        }
+
+        function getRelationGroupKey(focusTable) {
+            if (!focusTable) return '';
+            const relatedNames = getRelatedTableNames(focusTable);
+            if (!relatedNames || relatedNames.size === 0) return '';
+            return Array.from(relatedNames)
+                .map(s => String(s || '').trim())
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b))
+                .join('|');
+        }
+
+        function getRelationMemo(focusTable) {
+            const key = getRelationGroupKey(focusTable);
+            if (!key || !erdData.relationMemos || typeof erdData.relationMemos !== 'object') return '';
+            return typeof erdData.relationMemos[key] === 'string' ? erdData.relationMemos[key] : '';
+        }
+
+        function setRelationMemo(focusTable, text) {
+            const key = getRelationGroupKey(focusTable);
+            if (!key) return;
+            if (!erdData.relationMemos || typeof erdData.relationMemos !== 'object') {
+                erdData.relationMemos = {};
+            }
+            const singleLine = String(text ?? '').replace(/[\r\n]+/g, ' ');
+            if (singleLine.trim() === '') {
+                delete erdData.relationMemos[key];
+            } else {
+                erdData.relationMemos[key] = singleLine;
+            }
+            saveToStorage();
+        }
+
+        function renderRelationMemoBar() {
+            if (!selectedTable) {
+                relationMemoBar.classList.remove('open');
+                relationMemoInput.value = '';
+                relationMemoInput.removeAttribute('data-rel-key');
+                return;
+            }
+            const relatedTables = getRelatedTablesOrdered(selectedTable);
+            const relKey = getRelationGroupKey(selectedTable);
+            relationMemoBadge.textContent = `${relatedTables.length}개 · ${relationMode.toUpperCase()}`;
+            relationMemoMeta.title = `연관 테이블 (${relatedTables.length}개): ${relatedTables.map(t => getDisplayLabel(t)).join(', ')}`;
+
+            const prevKey = relationMemoInput.getAttribute('data-rel-key') || '';
+            const nextVal = getRelationMemo(selectedTable);
+            if (prevKey !== relKey || document.activeElement !== relationMemoInput) {
+                relationMemoInput.value = nextVal;
+                relationMemoInput.setAttribute('data-rel-key', relKey);
+            }
+            relationMemoBar.classList.add('open');
+        }
+
+        function truncateText(targetCtx, text, maxWidth) {
+            if (targetCtx.measureText(text).width <= maxWidth) return text;
+            let trimmed = text;
+            while (trimmed.length > 1 && targetCtx.measureText(trimmed + '…').width > maxWidth) {
+                trimmed = trimmed.slice(0, -1);
+            }
+            return trimmed + '…';
+        }
+
+        function updateZoomLabel() {
+            zoomLevelLabel.textContent = Math.round(scale * 100) + '%';
+        }
+
+        function zoomBy(factor) {
+            applyZoomAt(canvasContainer.clientWidth / 2, canvasContainer.clientHeight / 2, scale * factor);
+        }
+
+        function resetZoom() {
+            applyZoomAt(canvasContainer.clientWidth / 2, canvasContainer.clientHeight / 2, 1);
+        }
+
+        function applyZoomAt(sx, sy, targetScale) {
+            const newScale = Math.min(Math.max(targetScale, 0.3), 2.5);
+            panX = sx - (sx - panX) * (newScale / scale);
+            panY = sy - (sy - panY) * (newScale / scale);
+            scale = newScale;
+            updateZoomLabel();
+            draw();
+        }
+
+        // 캔버스 렌더링 (라이트 / 다크 완벽 대응)
+        function draw() {
+            ctx.clearRect(0, 0, canvasContainer.clientWidth, canvasContainer.clientHeight);
+            ctx.save();
+            ctx.translate(panX, panY);
+            ctx.scale(scale, scale);
+
+            const relatedNames = getRelatedTableNames(selectedTable);
+            drawRelationships(ctx, selectedTable, false);
+            erdData.tables.forEach(table => drawTable(table, ctx, selectedTable, relatedNames, false));
+            drawLinkingPreview(ctx);
+
+            ctx.restore();
+        }
+
+        function drawLinkingPreview(targetCtx) {
+            if (!linkingDrag) return;
+            const { fromTable, fromIdx, curX, curY, hoverTarget } = linkingDrag;
+            const srcW = getTableWidth(fromTable, targetCtx, true);
+            const r = getFieldPlusButtonRect(fromTable, fromIdx, srcW);
+            const sx = r.x + r.w / 2;
+            const sy = r.y + r.h / 2;
+
+            let ex = curX;
+            let ey = curY;
+            if (hoverTarget) {
+                const dstW = getTableWidth(hoverTarget.table, targetCtx, true);
+                const dstY = hoverTarget.table.y + HEADER_HEIGHT + (hoverTarget.colIdx * ROW_HEIGHT) + (ROW_HEIGHT / 2) + 4;
+                ex = (fromTable.x + srcW / 2 < hoverTarget.table.x + dstW / 2) ? hoverTarget.table.x : hoverTarget.table.x + dstW;
+                ey = dstY;
+            }
+
+            const cp = Math.max(Math.abs(ex - sx) * 0.45, 40);
+            const dir = ex >= sx ? 1 : -1;
+
+            targetCtx.save();
+            targetCtx.beginPath();
+            targetCtx.setLineDash([6, 4]);
+            targetCtx.moveTo(sx, sy);
+            targetCtx.bezierCurveTo(sx + cp * dir, sy, ex - cp * dir, ey, ex, ey);
+            targetCtx.strokeStyle = hoverTarget ? '#10b981' : '#3b82f6';
+            targetCtx.lineWidth = 2.4;
+            targetCtx.stroke();
+            targetCtx.setLineDash([]);
+
+            targetCtx.beginPath();
+            targetCtx.arc(ex, ey, 4.5, 0, Math.PI * 2);
+            targetCtx.fillStyle = hoverTarget ? '#10b981' : '#3b82f6';
+            targetCtx.fill();
+            targetCtx.restore();
+        }
+
+        function drawRelationships(targetCtx = ctx, focusTable = null, isExport = false) {
+            if (relationMode === 'id') {
+                drawIdRelationships(targetCtx, focusTable);
+                return;
+            }
+            if (relationMode === 'custom') {
+                drawCustomRelationships(targetCtx, focusTable, isExport);
+                return;
+            }
+
+            const relations = [];
+            erdData.tables.forEach(srcTable => {
+                if (!srcTable.columns) return;
+                srcTable.columns.forEach((col, srcIdx) => {
+                    if (col.type === 'FK' && col.refTable) {
+                        const targetTable = erdData.tables.find(t => t.name === col.refTable);
+                        if (!targetTable) return;
+                        const isHighlighted = !!(focusTable && (srcTable === focusTable || targetTable === focusTable));
+                        relations.push({ srcTable, targetTable, col, srcIdx, isHighlighted });
+                    }
+                });
+            });
+
+            const ordered = [
+                ...relations.filter(r => !r.isHighlighted),
+                ...relations.filter(r => r.isHighlighted)
+            ];
+
+            ordered.forEach(({ srcTable, targetTable, col, srcIdx, isHighlighted }) => {
+                const targetIdx = (targetTable.columns && col.refColumn)
+                    ? targetTable.columns.findIndex(c => c.name === col.refColumn)
+                    : -1;
+                const g = buildCurveGeometry(srcTable, srcIdx, targetTable, targetIdx, targetCtx, false);
+
+                targetCtx.save();
+                if (focusTable && !isHighlighted) targetCtx.globalAlpha = 0.18;
+
+                targetCtx.beginPath();
+                targetCtx.moveTo(g.x1, g.y1);
+                targetCtx.bezierCurveTo(g.cx1, g.cy1, g.cx2, g.cy2, g.x2, g.y2);
+                targetCtx.strokeStyle = isHighlighted
+                    ? (isDarkMode ? '#38bdf8' : '#2563eb')
+                    : (isDarkMode ? '#94a3b8' : '#64748b');
+                targetCtx.lineWidth = isHighlighted ? 2.5 : 1.7;
+                targetCtx.stroke();
+
+                targetCtx.beginPath();
+                targetCtx.arc(g.x1 + (4 * g.dir1), g.y1, isHighlighted ? 4 : 3.4, 0, Math.PI * 2);
+                targetCtx.fillStyle = isDarkMode ? '#fb923c' : '#ea580c';
+                targetCtx.fill();
+
+                targetCtx.beginPath();
+                targetCtx.moveTo(g.x2, g.y2);
+                targetCtx.lineTo(g.x2 + (9 * g.dir2), g.y2 - 5);
+                targetCtx.lineTo(g.x2 + (9 * g.dir2), g.y2 + 5);
+                targetCtx.closePath();
+                targetCtx.fillStyle = isHighlighted
+                    ? (isDarkMode ? '#38bdf8' : '#2563eb')
+                    : (isDarkMode ? '#cbd5e1' : '#475569');
+                targetCtx.fill();
+
+                targetCtx.restore();
+            });
+        }
+
+        function drawIdRelationships(targetCtx = ctx, focusTable = null) {
+            const rawRels = extractIdRelations(erdData.tables);
+            const relations = [];
+            rawRels.forEach(rel => {
+                const srcTable = erdData.tables.find(t => t.name === rel.fromTable);
+                const dstTable = erdData.tables.find(t => t.name === rel.toTable);
+                if (!srcTable || !dstTable) return;
+                const srcIdx = srcTable.columns.findIndex(c => c.name === rel.fromColumn);
+                const dstIdx = dstTable.columns.findIndex(c => c.name === rel.toColumn);
+                if (srcIdx < 0 || dstIdx < 0) return;
+                const isHighlighted = !!(focusTable && (srcTable === focusTable || dstTable === focusTable));
+                relations.push({ srcTable, dstTable, srcIdx, dstIdx, isHighlighted });
+            });
+
+            const ordered = [
+                ...relations.filter(r => !r.isHighlighted),
+                ...relations.filter(r => r.isHighlighted)
+            ];
+
+            ordered.forEach(({ srcTable, dstTable, srcIdx, dstIdx, isHighlighted }) => {
+                const g = buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, targetCtx, false);
+
+                targetCtx.save();
+                targetCtx.globalAlpha = focusTable ? (isHighlighted ? 1 : 0.14) : 0.7;
+                targetCtx.beginPath();
+                targetCtx.setLineDash(isHighlighted ? [6, 3] : [5, 4]);
+                targetCtx.moveTo(g.x1, g.y1);
+                targetCtx.bezierCurveTo(g.cx1, g.cy1, g.cx2, g.cy2, g.x2, g.y2);
+                targetCtx.strokeStyle = isHighlighted
+                    ? (isDarkMode ? '#38bdf8' : '#2563eb')
+                    : (isDarkMode ? '#c084fc' : '#7c3aed');
+                targetCtx.lineWidth = isHighlighted ? 2.5 : 1.7;
+                targetCtx.stroke();
+                targetCtx.setLineDash([]);
+
+                const r = isHighlighted ? 4 : 3.2;
+                targetCtx.fillStyle = isHighlighted
+                    ? (isDarkMode ? '#38bdf8' : '#2563eb')
+                    : (isDarkMode ? '#c084fc' : '#7c3aed');
+                targetCtx.beginPath();
+                targetCtx.arc(g.x1 + (4 * g.dir1), g.y1, r, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.beginPath();
+                targetCtx.arc(g.x2 + (4 * g.dir2), g.y2, r, 0, Math.PI * 2);
+                targetCtx.fill();
+
+                targetCtx.restore();
+            });
+        }
+
+        function drawCustomRelationships(targetCtx = ctx, focusTable = null, isExport = false) {
+            ensureCustomRelations(erdData);
+            const includePlus = !isExport && relationMode === 'custom';
+            const relations = [];
+
+            erdData.customRelations.forEach((rel, idx) => {
+                const srcTable = erdData.tables.find(t => t.name === rel.fromTable);
+                const dstTable = erdData.tables.find(t => t.name === rel.toTable);
+                if (!srcTable || !dstTable || !srcTable.columns || !dstTable.columns) return;
+                const srcIdx = srcTable.columns.findIndex(c => c.name === rel.fromColumn);
+                const dstIdx = dstTable.columns.findIndex(c => c.name === rel.toColumn);
+                if (srcIdx < 0 || dstIdx < 0) return;
+                const isHovered = !isExport && idx === hoveredCustomRelIdx;
+                const isHighlighted = isHovered || !!(focusTable && (srcTable === focusTable || dstTable === focusTable));
+                relations.push({ idx, srcTable, dstTable, srcIdx, dstIdx, isHovered, isHighlighted });
+            });
+
+            const ordered = [
+                ...relations.filter(r => !r.isHighlighted),
+                ...relations.filter(r => r.isHighlighted && !r.isHovered),
+                ...relations.filter(r => r.isHovered)
+            ];
+
+            ordered.forEach(({ srcTable, dstTable, srcIdx, dstIdx, isHovered, isHighlighted }) => {
+                const g = buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, targetCtx, includePlus);
+
+                targetCtx.save();
+                if (focusTable && !isHighlighted) targetCtx.globalAlpha = 0.18;
+
+                const strokeColor = isHovered
+                    ? '#ef4444'
+                    : (isHighlighted
+                        ? (isDarkMode ? '#38bdf8' : '#2563eb')
+                        : (isDarkMode ? '#34d399' : '#059669'));
+
+                targetCtx.beginPath();
+                targetCtx.moveTo(g.x1, g.y1);
+                targetCtx.bezierCurveTo(g.cx1, g.cy1, g.cx2, g.cy2, g.x2, g.y2);
+                targetCtx.strokeStyle = strokeColor;
+                targetCtx.lineWidth = isHovered ? 3.2 : (isHighlighted ? 2.5 : 1.9);
+                targetCtx.stroke();
+
+                // 무방향 대칭 원형 마커 (양 끝점 동일)
+                const r = isHovered ? 4.4 : (isHighlighted ? 4 : 3.5);
+                targetCtx.fillStyle = strokeColor;
+                targetCtx.beginPath();
+                targetCtx.arc(g.x1 + (4 * g.dir1), g.y1, r, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.beginPath();
+                targetCtx.arc(g.x2 + (4 * g.dir2), g.y2, r, 0, Math.PI * 2);
+                targetCtx.fill();
+
+                // 호버 시 중앙에 삭제(×) 배지 표시
+                if (isHovered) {
+                    targetCtx.beginPath();
+                    targetCtx.arc(g.midX, g.midY, 9, 0, Math.PI * 2);
+                    targetCtx.fillStyle = '#ef4444';
+                    targetCtx.fill();
+                    targetCtx.strokeStyle = '#ffffff';
+                    targetCtx.lineWidth = 1.6;
+                    targetCtx.stroke();
+
+                    targetCtx.fillStyle = '#ffffff';
+                    targetCtx.font = 'bold 12px sans-serif';
+                    targetCtx.textAlign = 'center';
+                    targetCtx.textBaseline = 'middle';
+                    targetCtx.fillText('×', g.midX, g.midY + 0.5);
+                }
+
+                targetCtx.restore();
+            });
+        }
+
+        function drawTable(table, targetCtx = ctx, focusTable = null, relatedNames = null, isExport = false) {
+            const x = table.x || 0;
+            const y = table.y || 0;
+            const showPlus = !isExport && relationMode === 'custom';
+            const width = getTableWidth(table, targetCtx, showPlus);
+            const height = getTableHeight(table);
+            const headerColor = table.headerColor || '#2563eb';
+            const bodyBgColor = getTableBodyBg(headerColor);
+            const headerTextColor = getContrastText(headerColor);
+            const isSelected = focusTable === table;
+            const isRelated = !!(relatedNames && relatedNames.has(table.name));
+            const isDimmed = !!(focusTable && !isRelated);
+
+            targetCtx.save();
+            if (isDimmed) targetCtx.globalAlpha = 0.28;
+
+            targetCtx.save();
+            targetCtx.shadowColor = isSelected
+                ? (isDarkMode ? 'rgba(56, 189, 248, 0.35)' : 'rgba(37, 99, 235, 0.24)')
+                : (isDarkMode ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.10)');
+            targetCtx.shadowBlur = isSelected ? 16 : 10;
+            targetCtx.shadowOffsetX = 0;
+            targetCtx.shadowOffsetY = 4;
+
+            targetCtx.fillStyle = bodyBgColor;
+            roundRect(targetCtx, x, y, width, height, 8, true, false);
+            targetCtx.restore();
+
+            targetCtx.fillStyle = headerColor;
+            roundRectTop(targetCtx, x, y, width, HEADER_HEIGHT, 8);
+
+            if (isSelected) {
+                targetCtx.strokeStyle = isDarkMode ? '#38bdf8' : '#2563eb';
+                targetCtx.lineWidth = 2.4;
+            } else if (focusTable && isRelated) {
+                targetCtx.strokeStyle = isDarkMode ? '#60a5fa' : '#3b82f6';
+                targetCtx.lineWidth = 1.6;
+            } else {
+                targetCtx.strokeStyle = isDarkMode ? '#334155' : '#cbd5e1';
+                targetCtx.lineWidth = 1.2;
+            }
+            roundRect(targetCtx, x, y, width, height, 8, false, true);
+
+            targetCtx.fillStyle = headerTextColor;
+            targetCtx.font = 'bold 13px "Malgun Gothic", sans-serif';
+            targetCtx.textBaseline = 'middle';
+            const titleText = truncateText(targetCtx, getDisplayLabel(table), width - 24);
+            targetCtx.fillText(titleText, x + 12, y + HEADER_HEIGHT / 2);
+
+            if (table.columns) {
+                table.columns.forEach((col, idx) => {
+                    const rowY = y + HEADER_HEIGHT + (idx * ROW_HEIGHT) + 4;
+                    const textY = rowY + ROW_HEIGHT / 2;
+
+                    // 드래그 직접 연결 시 대상 필드 행 하이라이트
+                    const isDropTargetRow = !isExport && linkingDrag && linkingDrag.hoverTarget &&
+                        linkingDrag.hoverTarget.table === table && linkingDrag.hoverTarget.colIdx === idx;
+                    if (isDropTargetRow) {
+                        targetCtx.save();
+                        targetCtx.fillStyle = isDarkMode ? 'rgba(16, 185, 129, 0.28)' : 'rgba(16, 185, 129, 0.16)';
+                        roundRect(targetCtx, x + 4, rowY + 1, width - 8, ROW_HEIGHT - 2, 5, true, false);
+                        targetCtx.restore();
+                    }
+
+                    if (col.type === 'PK') {
+                        targetCtx.fillStyle = isDarkMode ? 'rgba(251, 191, 36, 0.22)' : '#fef3c7';
+                        roundRect(targetCtx, x + 8, textY - 8, 24, 16, 4, true, false);
+                        targetCtx.fillStyle = isDarkMode ? '#fde68a' : '#b45309';
+                        targetCtx.font = 'bold 10px Consolas, monospace';
+                        targetCtx.fillText('PK', x + 14, textY + 0.5);
+                    } else if (col.type === 'FK') {
+                        targetCtx.fillStyle = isDarkMode ? 'rgba(251, 146, 60, 0.22)' : '#ffedd5';
+                        roundRect(targetCtx, x + 8, textY - 8, 24, 16, 4, true, false);
+                        targetCtx.fillStyle = isDarkMode ? '#fed7aa' : '#c2410c';
+                        targetCtx.font = 'bold 10px Consolas, monospace';
+                        targetCtx.fillText('FK', x + 14, textY + 0.5);
+                    } else {
+                        targetCtx.fillStyle = isDarkMode ? '#94a3b8' : '#94a3b8';
+                        targetCtx.font = '12px Consolas, monospace';
+                        targetCtx.fillText('•', x + 17, textY);
+                    }
+
+                    // 다크모드 시 밝은 계열 폰트 (#f8fafc / #e2e8f0) 적용
+                    targetCtx.fillStyle = col.type === 'PK'
+                        ? (isDarkMode ? '#f8fafc' : '#0f172a')
+                        : (isDarkMode ? '#e2e8f0' : '#334155');
+                    targetCtx.font = col.type === 'PK'
+                        ? 'bold 12px Consolas, "Malgun Gothic", sans-serif'
+                        : '12px Consolas, "Malgun Gothic", sans-serif';
+                    const colText = truncateText(targetCtx, getDisplayLabel(col), width - 52 - (showPlus ? PLUS_BTN_AREA : 0));
+                    targetCtx.fillText(colText, x + 40, textY);
+
+                    if (showPlus) {
+                        const r = getFieldPlusButtonRect(table, idx, width);
+                        const linkedCount = getFieldCustomRelations(table.name, col.name).length;
+                        const isHover = hoveredPlusBtn && hoveredPlusBtn.tableName === table.name && hoveredPlusBtn.colName === col.name;
+                        const isSource = linkingDrag && linkingDrag.fromTable === table && linkingDrag.fromIdx === idx;
+
+                        targetCtx.save();
+                        targetCtx.fillStyle = (isHover || isSource)
+                            ? '#2563eb'
+                            : (linkedCount > 0
+                                ? (isDarkMode ? 'rgba(16, 185, 129, 0.28)' : '#ecfdf5')
+                                : (isDarkMode ? '#334155' : '#ffffff'));
+                        targetCtx.strokeStyle = (isHover || isSource)
+                            ? '#3b82f6'
+                            : (linkedCount > 0 ? '#10b981' : (isDarkMode ? '#475569' : '#cbd5e1'));
+                        targetCtx.lineWidth = 1.2;
+                        roundRect(targetCtx, r.x, r.y, r.w, r.h, 4, true, true);
+
+                        targetCtx.fillStyle = (isHover || isSource)
+                            ? '#ffffff'
+                            : (linkedCount > 0 ? (isDarkMode ? '#6ee7b7' : '#047857') : (isDarkMode ? '#e2e8f0' : '#475569'));
+                        targetCtx.font = 'bold 13px Consolas, sans-serif';
+                        targetCtx.textAlign = 'center';
+                        targetCtx.textBaseline = 'middle';
+                        targetCtx.fillText('+', r.x + r.w / 2, r.y + r.h / 2 + 0.5);
+                        targetCtx.restore();
+                    }
+                });
+            }
+
+            targetCtx.restore();
+        }
+
+        function roundRect(targetCtx, x, y, width, height, radius, fill, stroke) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(x + radius, y);
+            targetCtx.lineTo(x + width - radius, y);
+            targetCtx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            targetCtx.lineTo(x + width, y + height - radius);
+            targetCtx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            targetCtx.lineTo(x + radius, y + height);
+            targetCtx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            targetCtx.lineTo(x, y + radius);
+            targetCtx.quadraticCurveTo(x, y, x + radius, y);
+            targetCtx.closePath();
+            if (fill) targetCtx.fill();
+            if (stroke) targetCtx.stroke();
+        }
+
+        function roundRectTop(targetCtx, x, y, width, height, radius) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(x + radius, y);
+            targetCtx.lineTo(x + width - radius, y);
+            targetCtx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            targetCtx.lineTo(x + width, y + height);
+            targetCtx.lineTo(x, y + height);
+            targetCtx.lineTo(x, y + radius);
+            targetCtx.quadraticCurveTo(x, y, x + radius, y);
+            targetCtx.closePath();
+            targetCtx.fill();
+        }
+
+        // 우측 속성 및 문서 설정 패널 렌더링
+        function syncInspectorColorUI(color) {
+            const lower = (color || '#2563eb').toLowerCase();
+            const picker = document.getElementById('insp-table-color');
+            const hex = document.getElementById('insp-table-color-hex');
+            const dot = document.getElementById('insp-table-dot');
+            if (picker && /^#[0-9a-f]{6}$/i.test(lower)) {
+                picker.value = lower;
+                if (hex) hex.textContent = lower.toUpperCase();
+                if (dot) dot.style.background = lower;
+            }
+            inspectorContent.querySelectorAll('.swatch[data-insp-color]').forEach(sw => {
+                sw.classList.toggle('active', (sw.getAttribute('data-insp-color') || '').toLowerCase() === lower);
+            });
+        }
+
+        function renderInspector() {
+            if (selectedTable) {
+                const table = selectedTable;
+                const colCount = table.columns ? table.columns.length : 0;
+                const currentHex = (table.headerColor || '#2563eb').toLowerCase();
+                const safeHex = /^#[0-9a-f]{6}$/i.test(currentHex) ? currentHex : '#2563eb';
+                selectionBadge.textContent = '테이블 속성';
+
+                const columnsHtml = (table.columns || []).map(col => {
+                    const badgeClass = col.type === 'PK' ? 'pk' : (col.type === 'FK' ? 'fk' : 'col');
+                    const badgeLabel = col.type === 'PK' ? 'PK' : (col.type === 'FK' ? 'FK' : 'COL');
+                    const linkedCount = relationMode === 'custom' ? getFieldCustomRelations(table.name, col.name).length : 0;
+                    const metaText = relationMode === 'custom'
+                        ? (linkedCount > 0 ? `연결 ${linkedCount}` : '')
+                        : (col.type === 'FK' && col.refTable ? `→ ${col.refTable}` : '');
+
+                    return `<div class="list-row">
+                        <div class="list-row-main">
+                            <span class="col-badge ${badgeClass}">${badgeLabel}</span>
+                            <span class="list-row-name" title="${escapeHtml(col.name)}${col.comment ? ' (' + escapeHtml(col.comment) + ')' : ''}">${escapeHtml(getDisplayLabel(col))}</span>
+                        </div>
+                        ${metaText ? `<span class="list-row-meta">${escapeHtml(metaText)}</span>` : ''}
+                    </div>`;
+                }).join('');
+
+                let customSectionHtml = '';
+                if (relationMode === 'custom') {
+                    const rels = getTableCustomRelations(table.name);
+                    const relListHtml = rels.length === 0
+                        ? '<div class="link-empty">연결된 커스텀 관계가 없습니다.<br/>필드 우측 <b>+</b> 에서 다른 필드로 드래그하세요.</div>'
+                        : rels.map(({ rel, index }) => {
+                            const isFrom = rel.fromTable === table.name;
+                            const myCol = isFrom ? rel.fromColumn : rel.toColumn;
+                            const otherTName = isFrom ? rel.toTable : rel.fromTable;
+                            const otherCName = isFrom ? rel.toColumn : rel.fromColumn;
+                            const otherT = erdData.tables.find(t => t.name === otherTName);
+                            const otherC = otherT && otherT.columns ? otherT.columns.find(c => c.name === otherCName) : null;
+                            const myColObj = table.columns ? table.columns.find(c => c.name === myCol) : null;
+                            const leftLabel = myColObj ? getDisplayLabel(myColObj) : myCol;
+                            const rightLabel = `${otherT ? getDisplayLabel(otherT) : otherTName}.${otherC ? getDisplayLabel(otherC) : otherCName}`;
+                            return `<div class="list-row">
+                                <span class="list-row-name" title="${escapeHtml(table.name)}.${escapeHtml(myCol)} — ${escapeHtml(otherTName)}.${escapeHtml(otherCName)}">${escapeHtml(leftLabel)}<span class="link-sep">—</span>${escapeHtml(rightLabel)}</span>
+                                <button type="button" class="danger link-del-btn" data-del-custom="${index}">${iconSvg('ic-delete', 'icon-sm')}삭제</button>
+                            </div>`;
+                        }).join('');
+
+                    customSectionHtml = `
+          <div class="field">
+            <label>CUSTOM 연결 목록 (${rels.length}건 · 무방향)</label>
+            <div class="list-box">${relListHtml}</div>
+          </div>`;
+                }
+
+                inspectorContent.innerHTML = `
+          <div class="summary-card">
+            <div class="summary-title">
+              <span class="color-dot" id="insp-table-dot" style="background:${safeHex};"></span>
+              <span>${escapeHtml(getDisplayLabel(table))}</span>
+            </div>
+            <div class="summary-sub">${escapeHtml(table.name)}${table.comment ? ` · ${escapeHtml(table.comment)}` : ''} (${colCount}개 컬럼)</div>
+          </div>
+
+          <div class="field">
+            <label for="insp-table-memo">테이블 메모</label>
+            <textarea id="insp-table-memo" rows="3" placeholder="테이블 역할, 배치 주기, 주의사항 등을 입력하세요...">${escapeHtml(table.memo || '')}</textarea>
+          </div>
+
+          <div class="field">
+            <label>테이블 색상 (헤더·본문 자동 연동)</label>
+            <div class="color-palette-wrap">
+              <div class="color-grid">
+                ${TABLE_PALETTE_30.map(c => {
+                    const isActive = c.toLowerCase() === safeHex ? ' active' : '';
+                    return `<div class="swatch${isActive}" role="button" tabindex="0" data-insp-color="${c}" style="background:${c};" title="${c.toUpperCase()}" aria-label="색상 ${c.toUpperCase()}"></div>`;
+                }).join('')}
+              </div>
+              <div class="color-custom-row">
+                <input type="color" id="insp-table-color" value="${safeHex}" title="사용자 지정 색상 선택" />
+                <span class="color-custom-label">Custom</span>
+                <span class="color-hex-code" id="insp-table-color-hex">${safeHex.toUpperCase()}</span>
+              </div>
+            </div>
+          </div>
+
+          ${customSectionHtml}
+
+          <div class="field">
+            <label>컬럼 목록 (${colCount}개)</label>
+            <div class="list-box">${columnsHtml || '<div class="link-empty">컬럼이 없습니다.</div>'}</div>
+          </div>
+
+          <button type="button" id="btn-insp-clear-sel">문서 정보 및 전체 요약 보기</button>
+        `;
+
+                const inspMemo = document.getElementById('insp-table-memo');
+                inspMemo.addEventListener('input', (e) => {
+                    selectedTable.memo = e.target.value;
+                    saveToStorage();
+                });
+
+                inspectorContent.querySelectorAll('.swatch[data-insp-color]').forEach(sw => {
+                    const applyColor = () => {
+                        const c = sw.getAttribute('data-insp-color');
+                        syncInspectorColorUI(c);
+                        selectedTable.headerColor = c;
+                        saveToStorage();
+                        draw();
+                    };
+                    sw.addEventListener('click', applyColor);
+                    sw.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            applyColor();
+                        }
+                    });
+                });
+
+                const inspPicker = document.getElementById('insp-table-color');
+                inspPicker.addEventListener('input', (e) => {
+                    syncInspectorColorUI(e.target.value);
+                    selectedTable.headerColor = e.target.value;
+                    draw();
+                });
+                inspPicker.addEventListener('change', (e) => {
+                    syncInspectorColorUI(e.target.value);
+                    selectedTable.headerColor = e.target.value;
+                    saveToStorage();
+                    draw();
+                });
+
+                inspectorContent.querySelectorAll('button[data-del-custom]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        removeCustomRelation(parseInt(btn.getAttribute('data-del-custom'), 10));
+                    });
+                });
+
+                document.getElementById('btn-insp-clear-sel').addEventListener('click', () => {
+                    selectedTable = null;
+                    draw();
+                    renderInspector();
+                });
+
+            } else {
+                selectionBadge.textContent = '문서 정보';
+                const totalTables = erdData.tables.length;
+                const totalCols = erdData.tables.reduce((acc, t) => acc + (t.columns ? t.columns.length : 0), 0);
+                const relCount = getActiveRelationCount();
+                const modeLabel = relationMode.toUpperCase();
+
+                const tableListHtml = erdData.tables.map((t, idx) => `
+          <div class="list-row clickable" data-focus-table="${idx}">
+            <div class="list-row-main">
+              <span class="color-dot" style="background:${escapeHtml(t.headerColor || '#2563eb')};"></span>
+              <span class="list-row-name" title="${escapeHtml(t.name)}">${escapeHtml(getDisplayLabel(t))}</span>
+            </div>
+            <span class="list-row-meta">${t.columns ? t.columns.length : 0} cols</span>
+          </div>
+        `).join('');
+
+                inspectorContent.innerHTML = `
+          <div class="field">
+            <label>ERD 제목 (Title)</label>
+            <input type="text" id="insp-doc-title" value="${escapeHtml(erdData.title || '')}" placeholder="예: 회원·주문 ERD" />
+          </div>
+
+          <div class="field">
+            <label>ERD 설명 (Description)</label>
+            <textarea id="insp-doc-desc" rows="2" placeholder="도메인 범위, 버전, 담당 업무 설명...">${escapeHtml(erdData.description || '')}</textarea>
+          </div>
+
+          <div class="stat-box">
+            <div>테이블: <b>${totalTables}개</b></div>
+            <div>컬럼: <b>${totalCols}개</b></div>
+            <div style="grid-column: 1 / -1;">현재 연결 (${modeLabel}): <b>${relCount}건</b></div>
+          </div>
+
+          <div class="field">
+            <label>테이블 빠른 이동 (클릭 시 중앙 포커스)</label>
+            <div class="list-box">${tableListHtml || '<div class="link-empty">표시할 테이블이 없습니다.</div>'}</div>
+          </div>
+
+          <div class="hint">
+            <b>빠른 조작 팁</b><br/>
+            • <b>색상 변경</b>: 테이블 클릭 후 우측 패널에서 30색·커스텀 선택<br/>
+            • <b>CUSTOM 연결</b>: 필드 우측 <b>+</b> 에서 대상 필드로 드래그 연결<br/>
+            • <b>CUSTOM 삭제</b>: 캔버스 위 연결선 클릭 또는 우측 패널 삭제<br/>
+            • <b>저장</b>: JSON · SVG · PNG 내보내기 및 Oracle 9i 가져오기 지원
+          </div>
+        `;
+
+                document.getElementById('insp-doc-title').addEventListener('input', (e) => {
+                    erdData.title = e.target.value;
+                    renderDocHeaderCard();
+                    saveToStorage();
+                });
+                document.getElementById('insp-doc-desc').addEventListener('input', (e) => {
+                    erdData.description = e.target.value;
+                    renderDocHeaderCard();
+                    saveToStorage();
+                });
+
+                inspectorContent.querySelectorAll('[data-focus-table]').forEach(row => {
+                    row.addEventListener('click', () => {
+                        const idx = parseInt(row.getAttribute('data-focus-table'), 10);
+                        if (erdData.tables[idx]) focusOnTable(erdData.tables[idx]);
+                    });
+                });
+            }
+            renderRelationMemoBar();
+        }
+
+        function addCustomRelation(fromTable, fromColumn, toTable, toColumn) {
+            if (fromTable === toTable && fromColumn === toColumn) return false;
+            ensureCustomRelations(erdData);
+            const candidate = { fromTable, fromColumn, toTable, toColumn };
+            if (erdData.customRelations.some(r => isSameUndirectedRel(r, candidate))) {
+                showToast('이미 연결된 필드입니다.');
+                return false;
+            }
+            erdData.customRelations.push(candidate);
+            saveToStorage();
+            draw();
+            renderInspector();
+            showToast(`${fromTable}.${fromColumn} — ${toTable}.${toColumn} 연결됨`);
+            return true;
+        }
+
+        function removeCustomRelation(index) {
+            ensureCustomRelations(erdData);
+            if (index < 0 || index >= erdData.customRelations.length) return;
+            erdData.customRelations.splice(index, 1);
+            hoveredCustomRelIdx = -1;
+            saveToStorage();
+            draw();
+            renderInspector();
+            showToast('커스텀 연결이 삭제되었습니다.');
+        }
+
+        // 포인터(마우스/터치) 처리
+        function handlePointerDown(sx, sy) {
+            const worldPos = screenToWorld(sx, sy);
+
+            // 1) CUSTOM 모드: 필드 우측 '+' 버튼에서 드래그 직접 연결 시작
+            const plusHit = findFieldPlusButtonAt(worldPos.x, worldPos.y);
+            if (plusHit) {
+                selectedTable = plusHit.table;
+                linkingDrag = {
+                    fromTable: plusHit.table,
+                    fromCol: plusHit.col,
+                    fromIdx: plusHit.colIdx,
+                    curX: worldPos.x,
+                    curY: worldPos.y,
+                    hoverTarget: null
+                };
+                hoveredCustomRelIdx = -1;
+                canvas.style.cursor = 'crosshair';
+                draw();
+                renderInspector();
+                return;
+            }
+
+            // 2) 테이블 히트 판정
+            let hitTable = null;
+            for (let i = erdData.tables.length - 1; i >= 0; i--) {
+                const t = erdData.tables[i];
+                const w = getTableWidth(t);
+                const h = getTableHeight(t);
+                if (worldPos.x >= t.x && worldPos.x <= t.x + w &&
+                    worldPos.y >= t.y && worldPos.y <= t.y + h) {
+                    hitTable = t;
+                    break;
+                }
+            }
+
+            if (hitTable) {
+                erdData.tables = erdData.tables.filter(t => t !== hitTable);
+                erdData.tables.push(hitTable);
+                draggingTable = hitTable;
+                dragOffsetX = worldPos.x - hitTable.x;
+                dragOffsetY = worldPos.y - hitTable.y;
+                isDraggingMoved = false;
+                hoveredCustomRelIdx = -1;
+                draw();
+                return;
+            }
+
+            // 3) CUSTOM 모드: 캔버스 위 CUSTOM 연결선 클릭 시 삭제
+            if (relationMode === 'custom') {
+                const relIdx = findCustomRelationAt(worldPos.x, worldPos.y);
+                if (relIdx >= 0) {
+                    removeCustomRelation(relIdx);
+                    return;
+                }
+            }
+
+            // 4) 빈 캔버스: 선택 해제 및 화면 팬
+            selectedTable = null;
+            isPanning = true;
+            panStartX = sx - panX;
+            panStartY = sy - panY;
+            draw();
+            renderInspector();
+        }
+
+        function handlePointerMove(sx, sy) {
+            const worldPos = screenToWorld(sx, sy);
+
+            if (linkingDrag) {
+                linkingDrag.curX = worldPos.x;
+                linkingDrag.curY = worldPos.y;
+                const hitField = findFieldRowAt(worldPos.x, worldPos.y);
+                if (hitField && !(hitField.table === linkingDrag.fromTable && hitField.col === linkingDrag.fromCol)) {
+                    linkingDrag.hoverTarget = hitField;
+                } else {
+                    linkingDrag.hoverTarget = null;
+                }
+                canvas.style.cursor = 'crosshair';
+                draw();
+                return;
+            }
+
+            if (draggingTable) {
+                const newX = Math.round(worldPos.x - dragOffsetX);
+                const newY = Math.round(worldPos.y - dragOffsetY);
+                if (Math.abs(draggingTable.x - newX) > 4 || Math.abs(draggingTable.y - newY) > 4) {
+                    isDraggingMoved = true;
+                }
+                if (isDraggingMoved) {
+                    draggingTable.x = newX;
+                    draggingTable.y = newY;
+                    draw();
+                }
+                return;
+            }
+
+            if (isPanning) {
+                panX = sx - panStartX;
+                panY = sy - panStartY;
+                draw();
+                return;
+            }
+
+            if (relationMode === 'custom') {
+                const plusHit = findFieldPlusButtonAt(worldPos.x, worldPos.y);
+                const prevPlusKey = hoveredPlusBtn ? `${hoveredPlusBtn.tableName}.${hoveredPlusBtn.colName}` : '';
+                const nextPlusKey = plusHit ? `${plusHit.table.name}.${plusHit.col.name}` : '';
+                let needRedraw = false;
+
+                if (prevPlusKey !== nextPlusKey) {
+                    hoveredPlusBtn = plusHit ? { tableName: plusHit.table.name, colName: plusHit.col.name } : null;
+                    needRedraw = true;
+                }
+
+                let nextRelIdx = -1;
+                if (!plusHit) {
+                    const overTable = erdData.tables.some(t => {
+                        const w = getTableWidth(t);
+                        const h = getTableHeight(t);
+                        return worldPos.x >= t.x && worldPos.x <= t.x + w && worldPos.y >= t.y && worldPos.y <= t.y + h;
+                    });
+                    if (!overTable) nextRelIdx = findCustomRelationAt(worldPos.x, worldPos.y);
+                }
+
+                if (nextRelIdx !== hoveredCustomRelIdx) {
+                    hoveredCustomRelIdx = nextRelIdx;
+                    needRedraw = true;
+                }
+
+                canvas.style.cursor = plusHit ? 'crosshair' : (nextRelIdx >= 0 ? 'pointer' : 'grab');
+                if (needRedraw) draw();
+            } else {
+                canvas.style.cursor = 'grab';
+            }
+        }
+
+        function handlePointerUp() {
+            if (linkingDrag) {
+                const drag = linkingDrag;
+                linkingDrag = null;
+                canvas.style.cursor = 'grab';
+                if (drag.hoverTarget) {
+                    addCustomRelation(
+                        drag.fromTable.name,
+                        drag.fromCol.name,
+                        drag.hoverTarget.table.name,
+                        drag.hoverTarget.col.name
+                    );
+                } else {
+                    draw();
+                }
+                return;
+            }
+
+            if (draggingTable) {
+                if (isDraggingMoved) {
+                    saveToStorage();
+                } else {
+                    selectedTable = draggingTable;
+                    draw();
+                    renderInspector();
+                }
+                draggingTable = null;
+            }
+            isPanning = false;
+        }
+
+        // 자동 정렬
+        function getOrderedTablesForLayout() {
+            const tables = erdData.tables;
+            const n = tables.length;
+            const adj = Array.from({ length: n }, () => new Map());
+
+            const addEdge = (i, j) => {
+                if (i === j || i < 0 || j < 0) return;
+                adj[i].set(j, (adj[i].get(j) || 0) + 1);
+                adj[j].set(i, (adj[j].get(i) || 0) + 1);
+            };
+
+            const nameToIdx = new Map(tables.map((t, idx) => [t.name, idx]));
+            if (relationMode === 'custom') {
+                ensureCustomRelations(erdData);
+                erdData.customRelations.forEach(rel => {
+                    if (nameToIdx.has(rel.fromTable) && nameToIdx.has(rel.toTable)) {
+                        addEdge(nameToIdx.get(rel.fromTable), nameToIdx.get(rel.toTable));
+                    }
+                });
+            } else if (relationMode === 'id') {
+                extractIdRelations(tables).forEach(rel => {
+                    if (nameToIdx.has(rel.fromTable) && nameToIdx.has(rel.toTable)) {
+                        addEdge(nameToIdx.get(rel.fromTable), nameToIdx.get(rel.toTable));
+                    }
+                });
+            } else {
+                tables.forEach((t, idx) => {
+                    if (!t.columns) return;
+                    t.columns.forEach(col => {
+                        if (col.type === 'FK' && col.refTable && nameToIdx.has(col.refTable)) {
+                            addEdge(idx, nameToIdx.get(col.refTable));
+                        }
+                    });
+                });
+            }
+
+            const totalWeight = (idx) => {
+                let sum = 0;
+                adj[idx].forEach(w => { sum += w; });
+                return sum;
+            };
+
+            const visited = new Array(n).fill(false);
+            const components = [];
+            for (let i = 0; i < n; i++) {
+                if (visited[i]) continue;
+                const comp = [];
+                const queue = [i];
+                visited[i] = true;
+                while (queue.length > 0) {
+                    const cur = queue.shift();
+                    comp.push(cur);
+                    adj[cur].forEach((_, next) => {
+                        if (!visited[next]) {
+                            visited[next] = true;
+                            queue.push(next);
+                        }
+                    });
+                }
+                components.push(comp);
+            }
+
+            components.sort((a, b) => (b.length !== a.length ? b.length - a.length : a[0] - b[0]));
+
+            const ordered = [];
+            components.forEach(comp => {
+                comp.sort((a, b) => totalWeight(b) - totalWeight(a) || a - b);
+                const compVisited = new Set([comp[0]]);
+                const queue = [comp[0]];
+                while (queue.length > 0) {
+                    const cur = queue.shift();
+                    ordered.push(tables[cur]);
+                    Array.from(adj[cur].entries())
+                        .filter(([next]) => !compVisited.has(next))
+                        .sort((a, b) => b[1] - a[1] || totalWeight(b[0]) - totalWeight(a[0]) || a[0] - b[0])
+                        .forEach(([next]) => {
+                            if (!compVisited.has(next)) {
+                                compVisited.add(next);
+                                queue.push(next);
+                            }
+                        });
+                }
+            });
+            return ordered;
+        }
+
+        function autoLayout() {
+            if (!erdData.tables || erdData.tables.length === 0) return;
+            const orderedTables = getOrderedTablesForLayout();
+            const cols = window.innerWidth <= 768 ? 2 : 3;
+            const gapX = 68;
+            const gapY = 54;
+            const startX = 48;
+            const startY = 100;
+
+            const rows = Math.ceil(orderedTables.length / cols);
+            const colWidths = new Array(cols).fill(MIN_TABLE_WIDTH);
+            const rowHeights = new Array(rows).fill(0);
+
+            orderedTables.forEach((t, idx) => {
+                const c = idx % cols;
+                const r = Math.floor(idx / cols);
+                colWidths[c] = Math.max(colWidths[c], getTableWidth(t));
+                rowHeights[r] = Math.max(rowHeights[r], getTableHeight(t));
+            });
+
+            const colOffsets = [startX];
+            for (let c = 1; c < cols; c++) colOffsets[c] = colOffsets[c - 1] + colWidths[c - 1] + gapX;
+            const rowOffsets = [startY];
+            for (let r = 1; r < rows; r++) rowOffsets[r] = rowOffsets[r - 1] + rowHeights[r - 1] + gapY;
+
+            orderedTables.forEach((t, idx) => {
+                t.x = colOffsets[idx % cols];
+                t.y = rowOffsets[Math.floor(idx / cols)];
+            });
+
+            saveToStorage();
+            fitToScreen();
+            showToast('연관 테이블 기준으로 자동 정렬되었습니다.');
+        }
+
+        function handleResetClick() {
+            if (!btnReset.classList.contains('confirming')) {
+                btnReset.classList.add('confirming');
+                resetLabel.textContent = '정말 초기화?';
+                clearTimeout(resetConfirmTimer);
+                resetConfirmTimer = setTimeout(() => {
+                    btnReset.classList.remove('confirming');
+                    resetLabel.textContent = '초기화';
+                }, 3000);
+            } else {
+                clearTimeout(resetConfirmTimer);
+                btnReset.classList.remove('confirming');
+                resetLabel.textContent = '초기화';
+                erdData = JSON.parse(JSON.stringify(defaultData));
+                ensureCustomRelations(erdData);
+                selectedTable = null;
+                renderDocHeaderCard();
+                saveToStorage();
+                fitToScreen();
+                renderInspector();
+                showToast('샘플 ERD 데이터로 초기화되었습니다.');
+            }
+        }
+
+        // 내보내기 (JSON / SVG / PNG)
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function exportJSON() {
+            ensureCustomRelations(erdData);
+            const jsonStr = JSON.stringify(erdData, null, 2);
+            saveToStorage();
+            const base = sanitizeFilename(erdData.title);
+            triggerDownload(new Blob([jsonStr], { type: 'application/json' }), `${base}_${new Date().toISOString().slice(0, 10)}.json`);
+            showToast('JSON 파일로 저장되었습니다.');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !Array.isArray(parsed.tables)) {
+                        showToast('올바른 ERD JSON 형식이 아닙니다. ("tables" 배열 필요)');
+                        return;
+                    }
+                    parsed.tables.forEach((t, idx) => {
+                        if (typeof t.x !== 'number') t.x = 60 + (idx % 3) * 280;
+                        if (typeof t.y !== 'number') t.y = 100 + Math.floor(idx / 3) * 220;
+                        if (!t.headerColor) t.headerColor = TABLE_PALETTE_30[(10 + idx) % TABLE_PALETTE_30.length];
+                    });
+                    ensureCustomRelations(parsed);
+                    erdData = parsed;
+                    selectedTable = null;
+                    renderDocHeaderCard();
+                    saveToStorage();
+                    fitToScreen();
+                    renderInspector();
+                    showToast(`ERD를 불러왔습니다. (테이블 ${erdData.tables.length}개)`);
+                } catch (err) {
+                    showToast('JSON 파일 파싱 오류: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function buildExportSVGString() {
+            const bounds = getTablesBounds(ctx, false);
+            if (!bounds) return null;
+
+            const pad = 48;
+            const titleStr = (erdData.title || '').trim();
+            const descStr = (erdData.description || '').trim();
+            const hasHeader = titleStr.length > 0 || descStr.length > 0;
+            const headerH = hasHeader ? (26 + (titleStr ? 26 : 0) + (descStr ? 22 : 0) + 16) : 0;
+
+            const totalW = Math.ceil(Math.max(460, bounds.width + pad * 2));
+            const totalH = Math.ceil(bounds.height + pad * 2 + headerH);
+            const ox = Math.round(-bounds.minX + pad);
+            const oy = Math.round(-bounds.minY + pad + headerH);
+
+            const bgFill = isDarkMode ? '#0f172a' : '#ffffff';
+            const cardBg = isDarkMode ? '#1e293b' : '#f8fafc';
+            const cardStroke = isDarkMode ? '#334155' : '#cbd5e1';
+            const titleFill = isDarkMode ? '#f8fafc' : '#0f172a';
+            const descFill = isDarkMode ? '#cbd5e1' : '#64748b';
+
+            let headerXml = '';
+            if (hasHeader) {
+                headerXml += `<rect x="${pad}" y="20" width="${totalW - pad * 2}" height="${headerH - 14}" rx="10" fill="${cardBg}" stroke="${cardStroke}" stroke-width="1.4" />`;
+                headerXml += `<rect x="${pad}" y="20" width="5" height="${headerH - 14}" rx="2" fill="#2563eb" />`;
+                let cy = 46;
+                if (titleStr) {
+                    headerXml += `<text x="${pad + 16}" y="${cy}" font-family="Malgun Gothic, sans-serif" font-size="17" font-weight="800" fill="${titleFill}">${escapeXml(titleStr)}</text>`;
+                    cy += 23;
+                }
+                if (descStr) {
+                    headerXml += `<text x="${pad + 16}" y="${cy}" font-family="Malgun Gothic, sans-serif" font-size="12" fill="${descFill}">${escapeXml(descStr)}</text>`;
+                }
+            }
+
+            let relXml = '';
+            if (relationMode === 'fk') {
+                erdData.tables.forEach(srcTable => {
+                    if (!srcTable.columns) return;
+                    srcTable.columns.forEach((col, srcIdx) => {
+                        if (col.type !== 'FK' || !col.refTable) return;
+                        const dstTable = erdData.tables.find(t => t.name === col.refTable);
+                        if (!dstTable) return;
+                        const dstIdx = (dstTable.columns && col.refColumn) ? dstTable.columns.findIndex(c => c.name === col.refColumn) : -1;
+                        const g = buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, ctx, false);
+                        const stroke = isDarkMode ? '#94a3b8' : '#64748b';
+                        const arrowFill = isDarkMode ? '#cbd5e1' : '#475569';
+                        const dotFill = isDarkMode ? '#fb923c' : '#ea580c';
+                        relXml += `<path d="M ${g.x1 + ox} ${g.y1 + oy} C ${g.cx1 + ox} ${g.cy1 + oy}, ${g.cx2 + ox} ${g.cy2 + oy}, ${g.x2 + ox} ${g.y2 + oy}" fill="none" stroke="${stroke}" stroke-width="1.7" />`;
+                        relXml += `<circle cx="${g.x1 + ox + 4 * g.dir1}" cy="${g.y1 + oy}" r="3.4" fill="${dotFill}" />`;
+                        relXml += `<polygon points="${g.x2 + ox},${g.y2 + oy} ${g.x2 + ox + 9 * g.dir2},${g.y2 + oy - 5} ${g.x2 + ox + 9 * g.dir2},${g.y2 + oy + 5}" fill="${arrowFill}" />`;
+                    });
+                });
+            } else if (relationMode === 'id') {
+                const stroke = isDarkMode ? '#c084fc' : '#7c3aed';
+                extractIdRelations(erdData.tables).forEach(rel => {
+                    const srcTable = erdData.tables.find(t => t.name === rel.fromTable);
+                    const dstTable = erdData.tables.find(t => t.name === rel.toTable);
+                    if (!srcTable || !dstTable) return;
+                    const srcIdx = srcTable.columns.findIndex(c => c.name === rel.fromColumn);
+                    const dstIdx = dstTable.columns.findIndex(c => c.name === rel.toColumn);
+                    if (srcIdx < 0 || dstIdx < 0) return;
+                    const g = buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, ctx, false);
+                    relXml += `<path d="M ${g.x1 + ox} ${g.y1 + oy} C ${g.cx1 + ox} ${g.cy1 + oy}, ${g.cx2 + ox} ${g.cy2 + oy}, ${g.x2 + ox} ${g.y2 + oy}" fill="none" stroke="${stroke}" stroke-width="1.7" stroke-dasharray="5,4" opacity="0.75" />`;
+                    relXml += `<circle cx="${g.x1 + ox + 4 * g.dir1}" cy="${g.y1 + oy}" r="3.2" fill="${stroke}" />`;
+                    relXml += `<circle cx="${g.x2 + ox + 4 * g.dir2}" cy="${g.y2 + oy}" r="3.2" fill="${stroke}" />`;
+                });
+            } else {
+                ensureCustomRelations(erdData);
+                const stroke = isDarkMode ? '#34d399' : '#059669';
+                erdData.customRelations.forEach(rel => {
+                    const srcTable = erdData.tables.find(t => t.name === rel.fromTable);
+                    const dstTable = erdData.tables.find(t => t.name === rel.toTable);
+                    if (!srcTable || !dstTable || !srcTable.columns || !dstTable.columns) return;
+                    const srcIdx = srcTable.columns.findIndex(c => c.name === rel.fromColumn);
+                    const dstIdx = dstTable.columns.findIndex(c => c.name === rel.toColumn);
+                    if (srcIdx < 0 || dstIdx < 0) return;
+                    const g = buildCurveGeometry(srcTable, srcIdx, dstTable, dstIdx, ctx, false);
+                    relXml += `<path d="M ${g.x1 + ox} ${g.y1 + oy} C ${g.cx1 + ox} ${g.cy1 + oy}, ${g.cx2 + ox} ${g.cy2 + oy}, ${g.x2 + ox} ${g.y2 + oy}" fill="none" stroke="${stroke}" stroke-width="1.9" />`;
+                    relXml += `<circle cx="${g.x1 + ox + 4 * g.dir1}" cy="${g.y1 + oy}" r="3.5" fill="${stroke}" />`;
+                    relXml += `<circle cx="${g.x2 + ox + 4 * g.dir2}" cy="${g.y2 + oy}" r="3.5" fill="${stroke}" />`;
+                });
+            }
+
+            let tablesXml = '';
+            const borderStroke = isDarkMode ? '#334155' : '#cbd5e1';
+            erdData.tables.forEach(t => {
+                const tx = (t.x || 0) + ox;
+                const ty = (t.y || 0) + oy;
+                const w = getTableWidth(t, ctx, false);
+                const h = getTableHeight(t);
+                const hc = t.headerColor || '#2563eb';
+                const bodyBg = getTableBodyBg(hc);
+                const hTextColor = getContrastText(hc);
+                const tTitle = getDisplayLabel(t);
+
+                tablesXml += `<g>`;
+                tablesXml += `<rect x="${tx}" y="${ty}" width="${w}" height="${h}" rx="8" fill="${bodyBg}" stroke="${borderStroke}" stroke-width="1.2" />`;
+                tablesXml += `<path d="M ${tx + 8} ${ty} H ${tx + w - 8} Q ${tx + w} ${ty} ${tx + w} ${ty + 8} V ${ty + HEADER_HEIGHT} H ${tx} V ${ty + 8} Q ${tx} ${ty} ${tx + 8} ${ty} Z" fill="${hc}" />`;
+                tablesXml += `<text x="${tx + 12}" y="${ty + HEADER_HEIGHT / 2 + 4.5}" font-family="Malgun Gothic, sans-serif" font-size="13" font-weight="700" fill="${hTextColor}">${escapeXml(tTitle)}</text>`;
+
+                if (t.columns) {
+                    t.columns.forEach((col, idx) => {
+                        const rowY = ty + HEADER_HEIGHT + (idx * ROW_HEIGHT) + 4;
+                        const textY = rowY + ROW_HEIGHT / 2;
+                        if (col.type === 'PK') {
+                            const pBg = isDarkMode ? 'rgba(251,191,36,0.22)' : '#fef3c7';
+                            const pFg = isDarkMode ? '#fde68a' : '#b45309';
+                            tablesXml += `<rect x="${tx + 8}" y="${textY - 8}" width="24" height="16" rx="4" fill="${pBg}" />`;
+                            tablesXml += `<text x="${tx + 20}" y="${textY + 3.5}" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="${pFg}">PK</text>`;
+                        } else if (col.type === 'FK') {
+                            const fBg = isDarkMode ? 'rgba(251,146,60,0.22)' : '#ffedd5';
+                            const fFg = isDarkMode ? '#fed7aa' : '#c2410c';
+                            tablesXml += `<rect x="${tx + 8}" y="${textY - 8}" width="24" height="16" rx="4" fill="${fBg}" />`;
+                            tablesXml += `<text x="${tx + 20}" y="${textY + 3.5}" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="${fFg}">FK</text>`;
+                        } else {
+                            tablesXml += `<text x="${tx + 19}" y="${textY + 4}" text-anchor="middle" font-family="Consolas, monospace" font-size="12" fill="#94a3b8">•</text>`;
+                        }
+                        const colFill = col.type === 'PK'
+                            ? (isDarkMode ? '#f8fafc' : '#0f172a')
+                            : (isDarkMode ? '#e2e8f0' : '#334155');
+                        const colWeight = col.type === 'PK' ? '700' : '400';
+                        tablesXml += `<text x="${tx + 40}" y="${textY + 4}" font-family="Consolas, Malgun Gothic, sans-serif" font-size="12" font-weight="${colWeight}" fill="${colFill}">${escapeXml(getDisplayLabel(col))}</text>`;
+                    });
+                }
+                tablesXml += `</g>`;
+            });
+
+            return {
+                svg: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">\n  <rect width="100%" height="100%" fill="${bgFill}" />\n  ${headerXml}\n  ${relXml}\n  ${tablesXml}\n</svg>`,
+                width: totalW,
+                height: totalH
+            };
+        }
+
+        function exportSVG() {
+            const res = buildExportSVGString();
+            if (!res) {
+                showToast('내보낼 테이블이 없습니다.');
+                return;
+            }
+            const base = sanitizeFilename(erdData.title);
+            triggerDownload(new Blob([res.svg], { type: 'image/svg+xml;charset=utf-8' }), `${base}.svg`);
+            showToast('SVG 벡터 이미지로 저장되었습니다.');
+        }
+
+        function exportPNG() {
+            const bounds = getTablesBounds(ctx, false);
+            if (!bounds) {
+                showToast('내보낼 테이블이 없습니다.');
+                return;
+            }
+            const pad = 44;
+            const titleStr = (erdData.title || '').trim();
+            const descStr = (erdData.description || '').trim();
+            const hasHeader = titleStr.length > 0 || descStr.length > 0;
+            const headerH = hasHeader ? (26 + (titleStr ? 26 : 0) + (descStr ? 22 : 0) + 16) : 0;
+
+            const exportScale = 2;
+            const width = Math.ceil(Math.max(460, bounds.width + pad * 2));
+            const height = Math.ceil(bounds.height + pad * 2 + headerH);
+
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = width * exportScale;
+            offCanvas.height = height * exportScale;
+            const offCtx = offCanvas.getContext('2d');
+            offCtx.scale(exportScale, exportScale);
+
+            offCtx.fillStyle = isDarkMode ? '#0f172a' : '#ffffff';
+            offCtx.fillRect(0, 0, width, height);
+            offCtx.strokeStyle = isDarkMode ? '#1e293b' : '#f1f5f9';
+            offCtx.lineWidth = 1;
+            for (let gx = 0; gx < width; gx += 20) {
+                offCtx.beginPath(); offCtx.moveTo(gx, 0); offCtx.lineTo(gx, height); offCtx.stroke();
+            }
+            for (let gy = 0; gy < height; gy += 20) {
+                offCtx.beginPath(); offCtx.moveTo(0, gy); offCtx.lineTo(width, gy); offCtx.stroke();
+            }
+
+            if (hasHeader) {
+                offCtx.fillStyle = isDarkMode ? '#1e293b' : '#f8fafc';
+                offCtx.strokeStyle = isDarkMode ? '#334155' : '#cbd5e1';
+                offCtx.lineWidth = 1.4;
+                roundRect(offCtx, pad, 20, width - pad * 2, headerH - 14, 10, true, true);
+                offCtx.fillStyle = '#2563eb';
+                roundRect(offCtx, pad, 20, 5, headerH - 14, 2, true, false);
+                let cy = 44;
+                if (titleStr) {
+                    offCtx.fillStyle = isDarkMode ? '#f8fafc' : '#0f172a';
+                    offCtx.font = 'bold 17px "Malgun Gothic", sans-serif';
+                    offCtx.fillText(titleStr, pad + 16, cy);
+                    cy += 23;
+                }
+                if (descStr) {
+                    offCtx.fillStyle = isDarkMode ? '#cbd5e1' : '#64748b';
+                    offCtx.font = '12px "Malgun Gothic", sans-serif';
+                    offCtx.fillText(descStr, pad + 16, cy);
+                }
+            }
+
+            offCtx.save();
+            offCtx.translate(-bounds.minX + pad, -bounds.minY + pad + headerH);
+            drawRelationships(offCtx, null, true);
+            erdData.tables.forEach(table => drawTable(table, offCtx, null, null, true));
+            offCtx.restore();
+
+            const base = sanitizeFilename(erdData.title);
+            if (offCanvas.toBlob) {
+                offCanvas.toBlob((blob) => {
+                    if (!blob) return;
+                    triggerDownload(blob, `${base}.png`);
+                    showToast('PNG 고해상도 이미지로 저장되었습니다.');
+                }, 'image/png');
+            } else {
+                const a = document.createElement('a');
+                a.href = offCanvas.toDataURL('image/png');
+                a.download = `${base}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                showToast('PNG 고해상도 이미지로 저장되었습니다.');
+            }
+        }
+
+        // ==========================================
+        // Oracle 9i SQL 생성기 & Orange 결과 파서
+        // ==========================================
+        function openOracleModal() {
+            oracleModal.classList.add('open');
+            setOracleModalStatus('');
+            updateOracleSQL();
+        }
+
+        function closeOracleModal() {
+            oracleModal.classList.remove('open');
+        }
+
+        function setOracleModalStatus(message, isError = false) {
+            const el = document.getElementById('oracle-modal-status');
+            el.textContent = message;
+            el.className = isError ? 'modal-status error' : 'modal-status';
+        }
+
+        function updateOracleSQL() {
+            const ownerRaw = document.getElementById('oracle-owner-input').value.trim().toUpperCase().replace(/'/g, '');
+            const tablesRaw = document.getElementById('oracle-tables-input').value;
+            const tableNames = tablesRaw
+                .split(/[\s,;]+/)
+                .map(s => s.trim().replace(/^['"]|['"]$/g, '').toUpperCase())
+                .filter(Boolean);
+
+            const uniqueTables = Array.from(new Set(tableNames));
+            const inList = uniqueTables.length > 0
+                ? uniqueTables.map(t => `      '${t}'`).join(',\n')
+                : `      'TB_EXAMPLE'`;
+
+            let sql = '';
+            if (ownerRaw) {
+                sql = `SELECT
+    C.TABLE_NAME,
+    REPLACE(REPLACE(NVL(TC.COMMENTS, ''), CHR(13), ' '), CHR(10), ' ') AS TABLE_COMMENT,
+    C.COLUMN_NAME,
+    REPLACE(REPLACE(NVL(CC.COMMENTS, ''), CHR(13), ' '), CHR(10), ' ') AS COLUMN_COMMENT,
+    CASE
+        WHEN FK.REF_TABLE IS NOT NULL THEN 'FK'
+        WHEN PK.COLUMN_NAME IS NOT NULL THEN 'PK'
+        ELSE 'COL'
+    END AS COL_TYPE,
+    NVL(FK.REF_TABLE, '') AS REF_TABLE,
+    NVL(FK.REF_COLUMN, '') AS REF_COLUMN
+FROM ALL_TAB_COLUMNS C,
+     ALL_TAB_COMMENTS TC,
+     ALL_COL_COMMENTS CC,
+     (
+         SELECT UC.OWNER, UC.TABLE_NAME, UCC.COLUMN_NAME
+         FROM ALL_CONSTRAINTS UC, ALL_CONS_COLUMNS UCC
+         WHERE UC.OWNER = UCC.OWNER
+           AND UC.CONSTRAINT_NAME = UCC.CONSTRAINT_NAME
+           AND UC.CONSTRAINT_TYPE = 'P'
+           AND UC.OWNER = '${ownerRaw}'
+         GROUP BY UC.OWNER, UC.TABLE_NAME, UCC.COLUMN_NAME
+     ) PK,
+     (
+         SELECT
+             UC.OWNER,
+             UC.TABLE_NAME,
+             UCC.COLUMN_NAME,
+             MAX(R_UCC.TABLE_NAME) AS REF_TABLE,
+             MAX(R_UCC.COLUMN_NAME) AS REF_COLUMN
+         FROM ALL_CONSTRAINTS UC,
+              ALL_CONS_COLUMNS UCC,
+              ALL_CONS_COLUMNS R_UCC
+         WHERE UC.OWNER = UCC.OWNER
+           AND UC.CONSTRAINT_NAME = UCC.CONSTRAINT_NAME
+           AND UC.R_OWNER = R_UCC.OWNER
+           AND UC.R_CONSTRAINT_NAME = R_UCC.CONSTRAINT_NAME
+           AND UCC.POSITION = R_UCC.POSITION
+           AND UC.CONSTRAINT_TYPE = 'R'
+           AND UC.OWNER = '${ownerRaw}'
+         GROUP BY UC.OWNER, UC.TABLE_NAME, UCC.COLUMN_NAME
+     ) FK
+WHERE C.OWNER = '${ownerRaw}'
+  AND C.OWNER = TC.OWNER(+)
+  AND C.TABLE_NAME = TC.TABLE_NAME(+)
+  AND C.OWNER = CC.OWNER(+)
+  AND C.TABLE_NAME = CC.TABLE_NAME(+)
+  AND C.COLUMN_NAME = CC.COLUMN_NAME(+)
+  AND C.OWNER = PK.OWNER(+)
+  AND C.TABLE_NAME = PK.TABLE_NAME(+)
+  AND C.COLUMN_NAME = PK.COLUMN_NAME(+)
+  AND C.OWNER = FK.OWNER(+)
+  AND C.TABLE_NAME = FK.TABLE_NAME(+)
+  AND C.COLUMN_NAME = FK.COLUMN_NAME(+)
+  AND C.TABLE_NAME IN (
+${inList}
+  )
+ORDER BY C.TABLE_NAME, C.COLUMN_ID;`;
+            } else {
+                sql = `SELECT
+    C.TABLE_NAME,
+    REPLACE(REPLACE(NVL(TC.COMMENTS, ''), CHR(13), ' '), CHR(10), ' ') AS TABLE_COMMENT,
+    C.COLUMN_NAME,
+    REPLACE(REPLACE(NVL(CC.COMMENTS, ''), CHR(13), ' '), CHR(10), ' ') AS COLUMN_COMMENT,
+    CASE
+        WHEN FK.REF_TABLE IS NOT NULL THEN 'FK'
+        WHEN PK.COLUMN_NAME IS NOT NULL THEN 'PK'
+        ELSE 'COL'
+    END AS COL_TYPE,
+    NVL(FK.REF_TABLE, '') AS REF_TABLE,
+    NVL(FK.REF_COLUMN, '') AS REF_COLUMN
+FROM USER_TAB_COLUMNS C,
+     USER_TAB_COMMENTS TC,
+     USER_COL_COMMENTS CC,
+     (
+         SELECT UC.TABLE_NAME, UCC.COLUMN_NAME
+         FROM USER_CONSTRAINTS UC, USER_CONS_COLUMNS UCC
+         WHERE UC.CONSTRAINT_NAME = UCC.CONSTRAINT_NAME
+           AND UC.CONSTRAINT_TYPE = 'P'
+         GROUP BY UC.TABLE_NAME, UCC.COLUMN_NAME
+     ) PK,
+     (
+         SELECT
+             UC.TABLE_NAME,
+             UCC.COLUMN_NAME,
+             MAX(R_UCC.TABLE_NAME) AS REF_TABLE,
+             MAX(R_UCC.COLUMN_NAME) AS REF_COLUMN
+         FROM USER_CONSTRAINTS UC,
+              USER_CONS_COLUMNS UCC,
+              USER_CONS_COLUMNS R_UCC
+         WHERE UC.CONSTRAINT_NAME = UCC.CONSTRAINT_NAME
+           AND UC.R_CONSTRAINT_NAME = R_UCC.CONSTRAINT_NAME
+           AND UCC.POSITION = R_UCC.POSITION
+           AND UC.CONSTRAINT_TYPE = 'R'
+         GROUP BY UC.TABLE_NAME, UCC.COLUMN_NAME
+     ) FK
+WHERE C.TABLE_NAME = TC.TABLE_NAME(+)
+  AND C.TABLE_NAME = CC.TABLE_NAME(+)
+  AND C.COLUMN_NAME = CC.COLUMN_NAME(+)
+  AND C.TABLE_NAME = PK.TABLE_NAME(+)
+  AND C.COLUMN_NAME = PK.COLUMN_NAME(+)
+  AND C.TABLE_NAME = FK.TABLE_NAME(+)
+  AND C.COLUMN_NAME = FK.COLUMN_NAME(+)
+  AND C.TABLE_NAME IN (
+${inList}
+  )
+ORDER BY C.TABLE_NAME, C.COLUMN_ID;`;
+            }
+
+            document.getElementById('oracle-sql-output').value = sql;
+        }
+
+        function copyOracleSQL() {
+            const sqlArea = document.getElementById('oracle-sql-output');
+            const text = sqlArea.value;
+            const onSuccess = () => setOracleModalStatus('✓ Oracle 9i SQL이 클립보드에 복사되었습니다. Orange에서 실행해 주세요.');
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+                    sqlArea.focus();
+                    sqlArea.select();
+                    document.execCommand('copy');
+                    onSuccess();
+                });
+            } else {
+                sqlArea.focus();
+                sqlArea.select();
+                document.execCommand('copy');
+                onSuccess();
+            }
+        }
+
+        function parseDelimitedLine(line, delimiter) {
+            if (delimiter === '\t') {
+                return line.split('\t').map(v => v.trim().replace(/^"(.*)"$/, '$1'));
+            }
+            const result = [];
+            let cur = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === delimiter && !inQuotes) {
+                    result.push(cur.trim());
+                    cur = '';
+                } else {
+                    cur += ch;
+                }
+            }
+            result.push(cur.trim());
+            return result;
+        }
+
+        function oracleResultToErdJson(rawText, inferFk = true) {
+            const colors = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#0284c7', '#dc2626', '#0d9488', '#4f46e5'];
+            const lines = rawText
+                .replace(/\r\n/g, '\n')
+                .replace(/\r/g, '\n')
+                .split('\n')
+                .filter(line => line.trim() !== '');
+
+            if (lines.length === 0) return { tables: [], inferredCount: 0 };
+
+            const delimiter = lines[0].includes('\t') ? '\t' : ',';
+            const tableMap = new Map();
+
+            lines.forEach((line, idx) => {
+                let cols = parseDelimitedLine(line, delimiter);
+                if (cols.length >= 8) {
+                    const first = cols[0];
+                    const secondUpper = (cols[1] || '').toUpperCase();
+                    if (/^\d+$/.test(first) || first === '' || first === '#' || secondUpper === 'TABLE_NAME') {
+                        cols = cols.slice(1);
+                    }
+                }
+
+                const [tableName, tableComment, colName, colComment, colTypeRaw, refTable, refColumn] = cols;
+                if (idx === 0 && (tableName || '').toUpperCase() === 'TABLE_NAME') return;
+                if (!tableName || !colName) return;
+
+                const colType = ['PK', 'FK', 'COL'].includes((colTypeRaw || '').toUpperCase())
+                    ? colTypeRaw.toUpperCase()
+                    : 'COL';
+
+                if (!tableMap.has(tableName)) {
+                    const tIdx = tableMap.size;
+                    const tableObj = {
+                        name: tableName,
+                        memo: '',
+                        x: 60 + (tIdx % 3) * 300,
+                        y: 100 + Math.floor(tIdx / 3) * 260,
+                        headerColor: colors[tIdx % colors.length],
+                        columns: []
+                    };
+                    if (tableComment) tableObj.comment = tableComment;
+                    tableMap.set(tableName, tableObj);
+                }
+
+                const colObj = { name: colName, type: colType };
+                if (colComment) colObj.comment = colComment;
+                if (colType === 'FK' && refTable) {
+                    colObj.refTable = refTable;
+                    if (refColumn) colObj.refColumn = refColumn;
+                }
+                tableMap.get(tableName).columns.push(colObj);
+            });
+
+            const tables = Array.from(tableMap.values());
+            let inferredCount = 0;
+
+            if (inferFk && tables.length > 1) {
+                const ignoredGenericNames = new Set(['ID', 'SEQ', 'NO', 'IDX', 'CODE', 'CD', 'NUM', 'SN']);
+                const pkOwnerMap = new Map();
+                const pkCountMap = new Map();
+
+                tables.forEach(t => {
+                    const pkCols = t.columns.filter(c => c.type === 'PK');
+                    pkCountMap.set(t.name, pkCols.length);
+                    pkCols.forEach(c => {
+                        if (ignoredGenericNames.has(c.name.toUpperCase())) return;
+                        if (!pkOwnerMap.has(c.name)) pkOwnerMap.set(c.name, []);
+                        pkOwnerMap.get(c.name).push(t.name);
+                    });
+                });
+
+                tables.forEach(t => {
+                    const myPkCount = pkCountMap.get(t.name) || 0;
+                    t.columns.forEach(col => {
+                        if (col.type === 'FK' && col.refTable) return;
+                        const owners = (pkOwnerMap.get(col.name) || []).filter(owner => owner !== t.name);
+                        if (owners.length === 0) return;
+
+                        if (col.type === 'COL' && owners.length === 1) {
+                            col.type = 'FK';
+                            col.refTable = owners[0];
+                            col.refColumn = col.name;
+                            inferredCount++;
+                        } else if (col.type === 'PK' && myPkCount > 1) {
+                            const singlePkOwners = owners.filter(owner => pkCountMap.get(owner) === 1);
+                            if (singlePkOwners.length === 1) {
+                                col.type = 'FK';
+                                col.refTable = singlePkOwners[0];
+                                col.refColumn = col.name;
+                                inferredCount++;
+                            }
+                        }
+                    });
+                });
+            }
+
+            return { tables, inferredCount };
+        }
+
+        function applyOracleImport() {
+            const rawText = document.getElementById('oracle-result-input').value;
+            if (!rawText.trim()) {
+                setOracleModalStatus('✕ Orange에서 복사한 쿼리 결과를 먼저 붙여넣어 주세요.', true);
+                return;
+            }
+            const inferFk = document.getElementById('oracle-infer-fk').checked;
+            const shouldAutoLayout = document.getElementById('oracle-auto-layout').checked;
+            const { tables, inferredCount } = oracleResultToErdJson(rawText, inferFk);
+
+            if (tables.length === 0) {
+                setOracleModalStatus('✕ 인식된 테이블이 없습니다. 1단계 SQL의 7개 컬럼 결과를 그대로 복사했는지 확인해 주세요.', true);
+                return;
+            }
+
+            erdData = {
+                title: erdData.title || DEFAULT_TITLE,
+                description: erdData.description || DEFAULT_DESC,
+                tables
+            };
+            ensureCustomRelations(erdData);
+            selectedTable = null;
+            renderDocHeaderCard();
+
+            if (shouldAutoLayout) {
+                autoLayout();
+            } else {
+                saveToStorage();
+                fitToScreen();
+            }
+            renderInspector();
+            closeOracleModal();
+            const fkMsg = inferredCount > 0 ? ` · FK 자동 추론 ${inferredCount}건` : '';
+            showToast(`Oracle 결과 반영됨 (테이블 ${tables.length}개${fkMsg})`);
+        }
+
+        // 이벤트 바인딩
+        docHeaderCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+        ['pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(ev => {
+            relationMemoBar.addEventListener(ev, (e) => e.stopPropagation());
+        });
+        relationMemoInput.addEventListener('input', (e) => {
+            if (!selectedTable) return;
+            setRelationMemo(selectedTable, e.target.value);
+        });
+        relationMemoInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === 'Escape') {
+                e.target.blur();
+            }
+        });
+        docHeaderCard.addEventListener('click', () => {
+            selectedTable = null;
+            inspector.classList.remove('collapsed');
+            draw();
+            renderInspector();
+            const titleInp = document.getElementById('insp-doc-title');
+            if (titleInp) titleInp.focus();
+            setTimeout(resizeCanvas, 20);
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            handlePointerDown(e.clientX - rect.left, e.clientY - rect.top);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            handlePointerMove(e.clientX - rect.left, e.clientY - rect.top);
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!draggingTable && !isPanning && !linkingDrag) return;
+            handlePointerUp();
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            applyZoomAt(e.clientX - rect.left, e.clientY - rect.top, scale * (e.deltaY < 0 ? 1.1 : 0.9));
+        }, { passive: false });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches.length === 1) {
+                const sx = e.touches[0].clientX - rect.left;
+                const sy = e.touches[0].clientY - rect.top;
+                lastTouchPos = { x: sx, y: sy };
+                lastPinchDist = null;
+                handlePointerDown(sx, sy);
+            } else if (e.touches.length === 2) {
+                draggingTable = null;
+                linkingDrag = null;
+                isPanning = false;
+                lastPinchDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches.length === 1 && lastPinchDist === null) {
+                const sx = e.touches[0].clientX - rect.left;
+                const sy = e.touches[0].clientY - rect.top;
+                lastTouchPos = { x: sx, y: sy };
+                handlePointerMove(sx, sy);
+            } else if (e.touches.length === 2 && lastPinchDist !== null) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                const midX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
+                const midY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
+                const zoomFactor = dist / lastPinchDist;
+                lastPinchDist = dist;
+                applyZoomAt(midX, midY, scale * zoomFactor);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 0) {
+                if (lastPinchDist === null) handlePointerUp();
+                lastPinchDist = null;
+            }
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (oracleModal.classList.contains('open')) {
+                    closeOracleModal();
+                } else if (linkingDrag) {
+                    linkingDrag = null;
+                    canvas.style.cursor = 'grab';
+                    draw();
+                }
+            }
+        });
+
+        // 상단 툴바 & 모달 이벤트 연결
+        document.getElementById('mode-btn-name').addEventListener('click', () => setDisplayMode('name'));
+        document.getElementById('mode-btn-comment').addEventListener('click', () => setDisplayMode('comment'));
+        document.getElementById('rel-btn-fk').addEventListener('click', () => setRelationMode('fk'));
+        document.getElementById('rel-btn-id').addEventListener('click', () => setRelationMode('id'));
+        document.getElementById('rel-btn-custom').addEventListener('click', () => setRelationMode('custom'));
+
+        document.getElementById('btn-oracle').addEventListener('click', openOracleModal);
+        document.getElementById('btn-auto-layout').addEventListener('click', autoLayout);
+        document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+        document.getElementById('btn-import-json').addEventListener('click', () => document.getElementById('file-input').click());
+        document.getElementById('file-input').addEventListener('change', importJSON);
+        document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
+        document.getElementById('btn-export-png').addEventListener('click', exportPNG);
+
+        document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1 / 1.15));
+        zoomLevelLabel.addEventListener('click', resetZoom);
+        document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(1.15));
+        document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+        btnThemeToggle.addEventListener('click', () => applyTheme(!isDarkMode, true));
+        document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
+            inspector.classList.toggle('collapsed');
+            setTimeout(resizeCanvas, 20);
+        });
+        btnReset.addEventListener('click', handleResetClick);
+
+        oracleModal.addEventListener('click', (e) => {
+            if (e.target === oracleModal) closeOracleModal();
+        });
+        document.getElementById('btn-close-oracle-modal').addEventListener('click', closeOracleModal);
+        document.getElementById('btn-cancel-oracle').addEventListener('click', closeOracleModal);
+        document.getElementById('btn-copy-oracle-sql').addEventListener('click', copyOracleSQL);
+        document.getElementById('btn-apply-oracle').addEventListener('click', applyOracleImport);
+        document.getElementById('oracle-owner-input').addEventListener('input', updateOracleSQL);
+        document.getElementById('oracle-tables-input').addEventListener('input', updateOracleSQL);
+
+        // 초기화
+        function init() {
+            loadTheme();
+            loadFromStorage();
+            ensureCustomRelations(erdData);
+            renderDocHeaderCard();
+            if (window.innerWidth <= 768) {
+                inspector.classList.add('collapsed');
+            }
+            resizeCanvas();
+            fitToScreen();
+            renderInspector();
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
