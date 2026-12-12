@@ -1,0 +1,3084 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>03_flowchart</title>
+    <style>
+        :root {
+            --bg-canvas: #f8fafc;
+            --grid-color: #e2e8f0;
+            --panel-bg: #ffffff;
+            --border-color: #cbd5e1;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-light: #eff6ff;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --zone-accent: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: var(--text-main);
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+            background-color: var(--bg-canvas);
+        }
+
+        /* 상단 반응형 그룹 툴바 */
+        header {
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: stretch;
+            padding: 5px 10px;
+            gap: 6px;
+            z-index: 40;
+            flex-shrink: 0;
+        }
+
+        .toolbar-section {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            background: #f8fafc;
+            border: 1px solid var(--grid-color);
+            border-radius: 7px;
+            padding: 3px 6px 5px;
+        }
+
+        .toolbar-section-title {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-sub);
+            letter-spacing: 0.2px;
+            line-height: 1.1;
+            padding-left: 2px;
+            user-select: none;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .sub-divider {
+            width: 1px;
+            height: 18px;
+            background: var(--border-color);
+            margin: 0 2px;
+        }
+
+        header button {
+            height: 26px;
+            padding: 0 7px;
+            border-radius: 5px;
+            font-size: 11.5px;
+        }
+
+        button {
+            height: 30px;
+            padding: 0 9px;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            color: var(--text-main);
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: all 0.12s ease;
+        }
+
+        button:hover:not(:disabled) {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        button:active:not(:disabled) {
+            transform: translateY(0.5px);
+        }
+
+        button:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+        }
+
+        button.zone-btn {
+            background: #f0fdf4;
+            color: #15803d;
+            border-color: #86efac;
+        }
+
+        button.zone-btn:hover:not(:disabled) {
+            background: #dcfce7;
+        }
+
+        button.align-btn {
+            background: #ffffff;
+            padding: 0 6px;
+            font-size: 11px;
+        }
+
+        button.align-btn:not(:disabled) {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #93c5fd;
+        }
+
+        button.align-btn:hover:not(:disabled) {
+            background: #dbeafe;
+        }
+
+        button.active-toggle {
+            background: var(--primary-light);
+            color: var(--primary);
+            border-color: var(--primary);
+            box-shadow: inset 0 0 0 1px var(--primary);
+        }
+
+        button.danger {
+            color: var(--danger);
+            border-color: #fecaca;
+            background: #ffffff;
+        }
+
+        button.danger:hover:not(:disabled) {
+            background: var(--danger-bg);
+        }
+
+        button.danger.confirming {
+            background: var(--danger);
+            color: #ffffff;
+            border-color: var(--danger);
+        }
+
+        .zoom-badge {
+            font-size: 11.5px;
+            font-weight: 700;
+            min-width: 38px;
+            text-align: center;
+            color: var(--text-main);
+        }
+
+        /* 메인 작업 공간 */
+        .workspace {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 뷰포트 */
+        #viewport {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background-color: var(--bg-canvas);
+            cursor: default;
+        }
+
+        #viewport.pan-mode {
+            cursor: grab;
+        }
+
+        #viewport.pan-mode.panning {
+            cursor: grabbing;
+        }
+
+        /* 20px 격자 월드 스테이지 */
+        #world {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 3800px;
+            height: 2800px;
+            transform-origin: 0 0;
+            background-color: var(--bg-canvas);
+            background-image:
+                linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* 캔버스 좌측 상단 문서 정보 카드 */
+        #doc-header-card {
+            position: absolute;
+            left: 30px;
+            top: 30px;
+            min-width: 280px;
+            max-width: 520px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid var(--border-color);
+            border-left: 5px solid var(--primary);
+            border-radius: 10px;
+            padding: 12px 16px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+            z-index: 15;
+            cursor: pointer;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        #doc-header-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.15);
+        }
+
+        .doc-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        #doc-card-title {
+            font-size: 15.5px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.3;
+            word-break: keep-all;
+        }
+
+        .doc-edit-pill {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 2px 8px;
+            border-radius: 99px;
+            flex-shrink: 0;
+        }
+
+        #doc-card-desc {
+            font-size: 12.5px;
+            color: var(--text-sub);
+            line-height: 1.48;
+            white-space: pre-wrap;
+            word-break: keep-all;
+        }
+
+        /* 1단계 하위 레이어: 영역 구분 박스 (z-index: 1) */
+        #zones-container {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .zone-box {
+            position: absolute;
+            pointer-events: auto;
+            border-radius: 12px;
+            cursor: grab;
+            transition: box-shadow 0.12s ease;
+        }
+
+        .zone-box:active {
+            cursor: grabbing;
+        }
+
+        .zone-box.selected {
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
+        }
+
+        .zone-title {
+            position: absolute;
+            top: 10px;
+            left: 12px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 700;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+            max-width: calc(100% - 28px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: text;
+        }
+
+        .zone-resize-handle {
+            position: absolute;
+            right: -3px;
+            bottom: -3px;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: var(--primary);
+            background: #ffffff;
+            border: 1.5px solid var(--primary);
+            border-radius: 6px;
+            cursor: nwse-resize;
+            opacity: 0.78;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+        }
+
+        .zone-box:hover .zone-resize-handle,
+        .zone-box.selected .zone-resize-handle {
+            opacity: 1;
+        }
+
+        /* 2단계 중간 레이어: SVG 연결선 (z-index: 2) */
+        #edge-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .edge-group {
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        .edge-hit {
+            fill: none;
+            stroke: transparent;
+            stroke-width: 16;
+            pointer-events: stroke;
+        }
+
+        .edge-path {
+            fill: none;
+            stroke-width: 2.3;
+            pointer-events: none;
+            transition: stroke-width 0.12s ease;
+        }
+
+        .edge-group:hover .edge-path {
+            stroke-width: 3.3;
+        }
+
+        .edge-group.selected .edge-path {
+            stroke-width: 3.8;
+            filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55));
+        }
+
+        .edge-label-bg {
+            fill: #ffffff;
+            stroke: #cbd5e1;
+            stroke-width: 1.3;
+            rx: 6;
+        }
+
+        .edge-label-text {
+            font-size: 11.5px;
+            font-weight: 700;
+            fill: #1e293b;
+            text-anchor: middle;
+            dominant-baseline: central;
+            pointer-events: none;
+        }
+
+        /* 3단계 최상단 레이어: 플로우차트 노드 (z-index: 5) */
+        #nodes-container {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .flow-node {
+            position: absolute;
+            pointer-events: auto;
+            cursor: grab;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.35;
+            word-break: keep-all;
+        }
+
+        .flow-node:active {
+            cursor: grabbing;
+        }
+
+        /* 시작/종료 (start_end) */
+        .flow-node.start_end {
+            width: 148px;
+            height: 54px;
+            border-radius: 999px;
+            border: 2.2px solid #334155;
+            background: #ffffff;
+            padding: 6px 16px;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+        }
+
+        /* 처리 (process) */
+        .flow-node.process {
+            width: 154px;
+            height: 64px;
+            border-radius: 8px;
+            border: 2.2px solid #334155;
+            background: #ffffff;
+            padding: 8px 12px;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+        }
+
+        /* 서브루틴 (subroutine) */
+        .flow-node.subroutine {
+            width: 160px;
+            height: 64px;
+            border-radius: 6px;
+            border: 2.2px solid #334155;
+            background: #ffffff;
+            padding: 8px 20px;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+        }
+
+        .flow-node.subroutine::before,
+        .flow-node.subroutine::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 10px;
+            border-color: inherit;
+            border-style: solid;
+            pointer-events: none;
+        }
+
+        .flow-node.subroutine::before {
+            left: 0;
+            border-width: 0 2px 0 0;
+        }
+
+        .flow-node.subroutine::after {
+            right: 0;
+            border-width: 0 0 0 2px;
+        }
+
+        .flow-node.start_end.selected,
+        .flow-node.process.selected,
+        .flow-node.subroutine.selected {
+            outline: 3px solid rgba(37, 99, 235, 0.5);
+            outline-offset: 2px;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+        }
+
+        /* 의사결정 (decision) */
+        .flow-node.decision {
+            width: 168px;
+            height: 100px;
+            padding: 16px 32px;
+        }
+
+        /* 입출력 (io) */
+        .flow-node.io {
+            width: 160px;
+            height: 64px;
+            padding: 8px 22px;
+        }
+
+        .flow-node svg.shape-bg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.09));
+        }
+
+        .flow-node.selected svg.shape-bg {
+            filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.8));
+        }
+
+        .node-text {
+            position: relative;
+            pointer-events: none;
+            z-index: 2;
+            max-width: 100%;
+            white-space: pre-wrap;
+            overflow: hidden;
+        }
+
+        /* 4방향 연결 포트 (+ 핸들) */
+        .connect-port {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
+            cursor: crosshair;
+            opacity: 0;
+            transition: opacity 0.14s ease, transform 0.14s ease;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+            z-index: 10;
+        }
+
+        .connect-port.port-top {
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .connect-port.port-bottom {
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .connect-port.port-left {
+            left: -10px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .connect-port.port-right {
+            right: -10px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .flow-node:hover .connect-port,
+        .flow-node.selected .connect-port {
+            opacity: 1;
+        }
+
+        .connect-port.port-top:hover,
+        .connect-port.port-bottom:hover {
+            transform: translateX(-50%) scale(1.22);
+            background: var(--primary-hover);
+        }
+
+        .connect-port.port-left:hover,
+        .connect-port.port-right:hover {
+            transform: translateY(-50%) scale(1.22);
+            background: var(--primary-hover);
+        }
+
+        /* 러버밴드 다중 선택 영역 사각형 */
+        #selection-marquee {
+            position: absolute;
+            border: 1.5px dashed var(--primary);
+            background: rgba(37, 99, 235, 0.12);
+            pointer-events: none;
+            z-index: 30;
+            display: none;
+        }
+
+        /* 인라인 더블클릭 플로팅 에디터 */
+        .inline-floating-editor {
+            position: absolute;
+            z-index: 60;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            font-family: inherit;
+            font-weight: 600;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+            outline: none;
+        }
+
+        textarea.inline-floating-editor {
+            padding: 8px 10px;
+            font-size: 13px;
+            line-height: 1.35;
+            text-align: center;
+            resize: none;
+        }
+
+        input.inline-floating-editor {
+            padding: 4px 10px;
+            font-size: 12.5px;
+            text-align: center;
+        }
+
+        /* 우측 속성 패널 (Inspector) */
+        aside {
+            width: 325px;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border-color);
+            padding: 14px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 30;
+            flex-shrink: 0;
+        }
+
+        aside.collapsed {
+            display: none;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--grid-color);
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .panel-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        #inspector-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-sub);
+        }
+
+        .row-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 7px 9px;
+            border: 1px solid var(--border-color);
+            border-radius: 7px;
+            font-size: 12.5px;
+            font-family: inherit;
+            color: var(--text-main);
+            background: #ffffff;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 60px;
+            line-height: 1.45;
+        }
+
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 5px;
+            border: 1px solid rgba(0, 0, 0, 0.22);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .swatch:hover {
+            transform: scale(1.12);
+        }
+
+        input[type="color"] {
+            width: 32px;
+            height: 26px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background: none;
+            cursor: pointer;
+            padding: 1px;
+        }
+
+        .conn-box {
+            background: #f8fafc;
+            border: 1px solid var(--grid-color);
+            border-radius: 7px;
+            padding: 7px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .conn-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            padding: 5px 7px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .conn-item-info {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            flex: 1;
+            gap: 2px;
+        }
+
+        .conn-item-title {
+            font-weight: 700;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .conn-item-path {
+            font-size: 11px;
+            color: var(--text-sub);
+            font-family: Consolas, "Courier New", monospace;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .conn-item button {
+            height: 24px;
+            padding: 0 7px;
+            font-size: 11px;
+            border-radius: 5px;
+            flex-shrink: 0;
+        }
+
+        .add-conn-row {
+            display: flex;
+            gap: 5px;
+            margin-top: 2px;
+        }
+
+        .add-conn-row select,
+        .add-conn-row input {
+            flex: 1;
+            padding: 5px 7px;
+            font-size: 12px;
+        }
+
+        .add-conn-row button {
+            height: 29px;
+            padding: 0 9px;
+            font-size: 12px;
+        }
+
+        .linked-add-form {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding-top: 4px;
+            border-top: 1px dashed var(--border-color);
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.55;
+            background: #f1f5f9;
+            padding: 10px 11px;
+            border-radius: 8px;
+            border: 1px solid var(--grid-color);
+        }
+
+        .hint b {
+            color: var(--text-main);
+        }
+
+        /* 토스트 알림 */
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #1e293b;
+            color: #ffffff;
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            z-index: 100;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 상단 그룹형 컴팩트 툴바 -->
+    <header>
+        <!-- Node 추가 그룹 -->
+        <section class="toolbar-section" aria-label="Node 추가">
+            <div class="toolbar-section-title">Node 추가</div>
+            <div class="toolbar-group">
+                <button class="primary" id="btn-add-start-end" title="시작/종료 노드 추가">+ 시작/종료</button>
+                <button class="primary" id="btn-add-process" title="처리 노드 추가">+ 처리</button>
+                <button class="primary" id="btn-add-decision" title="의사결정(분기) 노드 추가">+ 의사결정</button>
+                <button class="primary" id="btn-add-io" title="입출력 노드 추가">+ 입출력</button>
+                <button class="primary" id="btn-add-subroutine" title="서브루틴 노드 추가">+ 서브루틴</button>
+                <button class="zone-btn" id="btn-add-zone" title="영역 구분 박스 추가">+ 영역 박스</button>
+            </div>
+        </section>
+
+        <!-- 정렬 그룹 -->
+        <section class="toolbar-section" aria-label="정렬">
+            <div class="toolbar-section-title">정렬</div>
+            <div class="toolbar-group" id="align-toolbar-group">
+                <button class="align-btn" data-align="left" disabled title="선택 노드 왼쪽 맞춤">좌</button>
+                <button class="align-btn" data-align="centerH" disabled title="선택 노드 가로 중앙 맞춤">가로중앙</button>
+                <button class="align-btn" data-align="right" disabled title="선택 노드 오른쪽 맞춤">우</button>
+                <button class="align-btn" data-align="top" disabled title="선택 노드 위쪽 맞춤">상</button>
+                <button class="align-btn" data-align="middleV" disabled title="선택 노드 세로 중앙 맞춤">세로중앙</button>
+                <button class="align-btn" data-align="bottom" disabled title="선택 노드 아래쪽 맞춤">하</button>
+                <button class="align-btn" data-align="distH" disabled title="3개 이상 노드 가로 간격 균등 분배">가로균등</button>
+                <button class="align-btn" data-align="distV" disabled title="3개 이상 노드 세로 간격 균등 분배">세로균등</button>
+            </div>
+        </section>
+
+        <!-- 저장 그룹 -->
+        <section class="toolbar-section" aria-label="저장">
+            <div class="toolbar-section-title">저장</div>
+            <div class="toolbar-group">
+                <button id="btn-export-json" title="현재 플로우차트를 JSON 파일로 저장">JSON 저장</button>
+                <button id="btn-import-json" title="JSON 파일에서 플로우차트 불러오기">JSON 불러오기</button>
+                <input type="file" id="file-input" accept=".json" style="display:none" />
+                <input type="file" id="linked-file-fallback-input" accept=".json" style="display:none" />
+                <button id="btn-export-svg" title="SVG 벡터 이미지로 저장">SVG 저장</button>
+                <button id="btn-export-png" title="PNG 이미지로 저장">PNG 저장</button>
+            </div>
+        </section>
+
+        <!-- 기타 그룹 -->
+        <section class="toolbar-section" aria-label="기타">
+            <div class="toolbar-section-title">기타</div>
+            <div class="toolbar-group">
+                <button id="btn-routing-toggle" title="전체 연결선 라우팅 모드 전환 (직교선/곡선)">직교선</button>
+                <div class="sub-divider"></div>
+                <button id="btn-undo" title="실행취소 (Ctrl+Z)">실행취소</button>
+                <button id="btn-redo" title="다시실행 (Ctrl+Y)">다시실행</button>
+                <div class="sub-divider"></div>
+                <button id="btn-zoom-out" title="축소">-</button>
+                <span class="zoom-badge" id="zoom-display">100%</span>
+                <button id="btn-zoom-in" title="확대">+</button>
+                <button id="btn-fit" title="전체 다이어그램 화면 맞춤 (Fit)">화면맞춤</button>
+                <button id="btn-pan-mode" title="화면 이동 모드 전환 (또는 마우스 우클릭 드래그 / Space+드래그)">✋ 이동</button>
+                <div class="sub-divider"></div>
+                <button id="btn-toggle-inspector" title="우측 속성 패널 접기/펼치기">패널</button>
+                <button class="danger" id="btn-reset" title="캔버스 전체 초기화">초기화</button>
+            </div>
+        </section>
+    </header>
+
+    <!-- 메인 작업 공간 -->
+    <div class="workspace">
+        <div id="viewport">
+            <div id="world">
+                <!-- 캔버스 좌측 상단 문서 정보 카드 -->
+                <div id="doc-header-card" title="클릭하여 플로우차트 제목, 설명 및 연결 JSON을 편집합니다">
+                    <div class="doc-card-header">
+                        <div id="doc-card-title">업무 승인 및 처리 프로세스</div>
+                        <span class="doc-edit-pill">문서 설정</span>
+                    </div>
+                    <div id="doc-card-desc">요청 접수 후 조건 검증 및 분기 처리를 수행하는 표준 업무 흐름도</div>
+                </div>
+
+                <!-- 1단계 하위 레이어: 영역 구분 박스 -->
+                <div id="zones-container"></div>
+
+                <!-- 2단계 중간 레이어: SVG 연결선 -->
+                <svg id="edge-layer">
+                    <defs id="svg-defs"></defs>
+                    <g id="edges-container"></g>
+                    <path id="temp-wire" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6,4"
+                        style="display:none; pointer-events:none;" />
+                </svg>
+
+                <!-- 3단계 최상단 레이어: 플로우차트 노드 -->
+                <div id="nodes-container"></div>
+
+                <!-- 러버밴드 다중 선택 영역 사각형 -->
+                <div id="selection-marquee"></div>
+            </div>
+        </div>
+
+        <!-- 우측 속성 및 문서 설정 패널 -->
+        <aside id="inspector">
+            <div class="panel-header">
+                <span class="panel-title">속성 및 문서 설정</span>
+                <span class="panel-badge" id="selection-badge">문서 정보</span>
+            </div>
+            <div id="inspector-content"></div>
+        </aside>
+    </div>
+
+    <!-- 상태 안내 토스트 메시지 -->
+    <div id="toast"></div>
+
+    <script>
+        /**
+         * Flowchart Studio Pro (Windows Desktop Optimized)
+         * - 외부 라이브러리 의존성 없는 단일 HTML/CSS/JS 애플리케이션
+         * - 상대 경로 JSON 연결 관리 (N건 추가/삭제 및 확인 버튼으로 즉시 로드·재렌더링)
+         * - 마우스 우클릭 화면 이동, 러버밴드 다중 선택, 8종 정렬/균등 분배, 더블클릭 인라인 편집
+         */
+        const STORAGE_KEY = 'flowchart_studio_pro_win_v2';
+        const LINKED_FILES_KEY = 'flowchart_studio_linked_files_v2';
+        const SNAP_SIZE = 10;
+
+        const DEFAULT_TITLE = '업무 승인 및 처리 프로세스';
+        const DEFAULT_DESC = '요청 접수 후 조건 검증 및 분기 처리를 수행하는 표준 업무 흐름도';
+
+        const DEFAULT_STATE = {
+            title: DEFAULT_TITLE,
+            description: DEFAULT_DESC,
+            routingMode: 'orthogonal',
+            zones: [
+                {
+                    id: 'z1',
+                    title: '1단계: 접수 및 조건 심사 영역',
+                    x: 60,
+                    y: 120,
+                    width: 540,
+                    height: 310,
+                    borderStyle: 'dashed',
+                    borderColor: '#3b82f6',
+                    bgColor: '#eff6ff',
+                    opacity: 0.45
+                },
+                {
+                    id: 'z2',
+                    title: '2단계: 후속 처리 및 통보 영역',
+                    x: 60,
+                    y: 450,
+                    width: 540,
+                    height: 170,
+                    borderStyle: 'solid',
+                    borderColor: '#10b981',
+                    bgColor: '#ecfdf5',
+                    opacity: 0.45
+                }
+            ],
+            nodes: [
+                { id: 'n1', type: 'start_end', text: '업무 요청 시작', x: 150, y: 165, bgColor: '#e0e7ff', borderColor: '#4f46e5' },
+                { id: 'n2', type: 'io', text: '신청서 데이터 입력', x: 144, y: 245, bgColor: '#f1f5f9', borderColor: '#475569' },
+                { id: 'n3', type: 'decision', text: '승인 기준 충족 여부?', x: 140, y: 335, bgColor: '#fef3c7', borderColor: '#d97706' },
+                { id: 'n4', type: 'subroutine', text: '결재 완료 및 DB 반영', x: 144, y: 495, bgColor: '#dcfce7', borderColor: '#16a34a' },
+                { id: 'n5', type: 'process', text: '반려 사유 안내 발송', x: 390, y: 353, bgColor: '#fee2e2', borderColor: '#dc2626' }
+            ],
+            edges: [
+                { id: 'e1', from: 'n1', to: 'n2', style: 'solid', routing: 'auto', color: '#475569', label: '' },
+                { id: 'e2', from: 'n2', to: 'n3', style: 'solid', routing: 'auto', color: '#475569', label: '' },
+                { id: 'e3', from: 'n3', to: 'n4', style: 'solid', routing: 'auto', color: '#16a34a', label: 'Yes' },
+                { id: 'e4', from: 'n3', to: 'n5', style: 'dashed', routing: 'auto', color: '#dc2626', label: 'No' }
+            ]
+        };
+
+        let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let linkedFiles = [
+            { id: 'lf_sample_1', alias: '세부 승인 프로세스', path: './sub_approval_flow.json' }
+        ];
+
+        // 선택 상태 관리 (노드 다중 선택 지원)
+        let selectedNodeIds = new Set();
+        let selectedEdgeId = null;
+        let selectedZoneId = null;
+
+        // 실행 취소 / 다시 실행 스택
+        let undoStack = [];
+        let redoStack = [];
+        const MAX_HISTORY = 40;
+
+        // 뷰 변환(Zoom & Pan) 상태
+        let view = { scale: 1, panX: 0, panY: 0 };
+        let isPanMode = false;
+        let isSpacePressed = false;
+        let addOffset = 0;
+
+        // 포인터 인터랙션 상태
+        let dragNodesInfo = null;
+        let dragZoneInfo = null;
+        let resizeZoneInfo = null;
+        let wireInfo = null;
+        let panInfo = null;
+        let marqueeInfo = null;
+        let activeInlineEditor = null;
+
+        let resetConfirmTimer = null;
+        let toastTimer = null;
+
+        // DOM 요소 캐싱
+        const viewport = document.getElementById('viewport');
+        const world = document.getElementById('world');
+        const docHeaderCard = document.getElementById('doc-header-card');
+        const docCardTitle = document.getElementById('doc-card-title');
+        const docCardDesc = document.getElementById('doc-card-desc');
+        const zonesContainer = document.getElementById('zones-container');
+        const nodesContainer = document.getElementById('nodes-container');
+        const edgesContainer = document.getElementById('edges-container');
+        const svgDefs = document.getElementById('svg-defs');
+        const tempWire = document.getElementById('temp-wire');
+        const selectionMarquee = document.getElementById('selection-marquee');
+        const inspector = document.getElementById('inspector');
+        const inspectorContent = document.getElementById('inspector-content');
+        const selectionBadge = document.getElementById('selection-badge');
+        const zoomDisplay = document.getElementById('zoom-display');
+        const btnRoutingToggle = document.getElementById('btn-routing-toggle');
+        const btnPanMode = document.getElementById('btn-pan-mode');
+        const btnUndo = document.getElementById('btn-undo');
+        const btnRedo = document.getElementById('btn-redo');
+        const btnReset = document.getElementById('btn-reset');
+        const toastEl = document.getElementById('toast');
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function escapeXml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&apos;');
+        }
+
+        function sanitizeFilename(title) {
+            const clean = (title || 'flowchart')
+                .trim()
+                .replace(/[\\/:*?"<>|]/g, '_')
+                .replace(/\s+/g, '_');
+            return clean || 'flowchart';
+        }
+
+        // 로컬 스토리지 저장 및 로드
+        function saveLocal() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                localStorage.setItem(LINKED_FILES_KEY, JSON.stringify(linkedFiles));
+            } catch (e) { }
+        }
+
+        function loadLocal() {
+            try {
+                const savedLinked = localStorage.getItem(LINKED_FILES_KEY);
+                if (savedLinked) {
+                    const parsedLinks = JSON.parse(savedLinked);
+                    if (Array.isArray(parsedLinks)) {
+                        linkedFiles = parsedLinks;
+                    }
+                }
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+                        state = {
+                            title: typeof parsed.title === 'string' ? parsed.title : DEFAULT_TITLE,
+                            description: typeof parsed.description === 'string' ? parsed.description : DEFAULT_DESC,
+                            routingMode: parsed.routingMode || 'orthogonal',
+                            zones: Array.isArray(parsed.zones) ? parsed.zones : [],
+                            nodes: parsed.nodes.map(n => ({ ...n, type: n.type === 'terminator' ? 'start_end' : n.type })),
+                            edges: parsed.edges
+                        };
+                        if (Array.isArray(parsed.linkedFiles)) {
+                            linkedFiles = mergeLinkedFiles(linkedFiles, parsed.linkedFiles);
+                        }
+                    }
+                }
+            } catch (e) { }
+        }
+
+        // 실행 취소 / 다시 실행 히스토리 관리
+        function pushHistory() {
+            undoStack.push(JSON.stringify(state));
+            if (undoStack.length > MAX_HISTORY) undoStack.shift();
+            redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            redoStack.push(JSON.stringify(state));
+            state = JSON.parse(undoStack.pop());
+            clearSelection();
+            render();
+            updateHistoryButtons();
+            showToast('실행 취소되었습니다.');
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            undoStack.push(JSON.stringify(state));
+            state = JSON.parse(redoStack.pop());
+            clearSelection();
+            render();
+            updateHistoryButtons();
+            showToast('다시 실행되었습니다.');
+        }
+
+        function updateHistoryButtons() {
+            btnUndo.disabled = undoStack.length === 0;
+            btnRedo.disabled = redoStack.length === 0;
+        }
+
+        function clearSelection() {
+            selectedNodeIds.clear();
+            selectedEdgeId = null;
+            selectedZoneId = null;
+        }
+
+        // 화면 좌표(clientX, clientY) -> 월드(캔버스) 좌표 변환
+        function clientToWorld(clientX, clientY) {
+            const rect = viewport.getBoundingClientRect();
+            return {
+                x: (clientX - rect.left - view.panX) / view.scale,
+                y: (clientY - rect.top - view.panY) / view.scale
+            };
+        }
+
+        function applyViewTransform() {
+            world.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`;
+            zoomDisplay.textContent = Math.round(view.scale * 100) + '%';
+        }
+
+        function setZoom(newScale, centerX, centerY) {
+            const clamped = Math.min(2.5, Math.max(0.25, newScale));
+            const rect = viewport.getBoundingClientRect();
+            const cx = centerX !== undefined ? centerX - rect.left : rect.width / 2;
+            const cy = centerY !== undefined ? centerY - rect.top : rect.height / 2;
+
+            const wx = (cx - view.panX) / view.scale;
+            const wy = (cy - view.panY) / view.scale;
+
+            view.scale = clamped;
+            view.panX = cx - wx * view.scale;
+            view.panY = cy - wy * view.scale;
+            applyViewTransform();
+        }
+
+        // 전체 다이어그램이 뷰포트 중앙에 들어오도록 자동 맞춤
+        function fitToScreen() {
+            const bounds = getDiagramBounds();
+            const rect = viewport.getBoundingClientRect();
+            const padding = 50;
+            const contentW = Math.max(300, bounds.maxX - bounds.minX);
+            const contentH = Math.max(200, bounds.maxY - bounds.minY);
+
+            const scaleX = (rect.width - padding * 2) / contentW;
+            const scaleY = (rect.height - padding * 2) / contentH;
+            const targetScale = Math.min(1.15, Math.max(0.3, Math.min(scaleX, scaleY)));
+
+            view.scale = targetScale;
+            view.panX = (rect.width - contentW * targetScale) / 2 - bounds.minX * targetScale;
+            view.panY = (rect.height - contentH * targetScale) / 2 - bounds.minY * targetScale;
+            applyViewTransform();
+        }
+
+        // 배경색 명도 기반 자동 글자색 계산
+        function getContrastText(hex) {
+            if (!hex || !hex.startsWith('#') || hex.length < 7) return '#1e293b';
+            const c = hex.replace('#', '');
+            const r = parseInt(c.substr(0, 2), 16);
+            const g = parseInt(c.substr(2, 2), 16);
+            const b = parseInt(c.substr(4, 2), 16);
+            const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+            return yiq >= 145 ? '#1e293b' : '#ffffff';
+        }
+
+        function hexToRgba(hex, alpha) {
+            const c = (hex || '#eff6ff').replace('#', '');
+            if (c.length < 6) return `rgba(239, 246, 255, ${alpha})`;
+            const r = parseInt(c.substr(0, 2), 16);
+            const g = parseInt(c.substr(2, 2), 16);
+            const b = parseInt(c.substr(4, 2), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        // 노드 타입별 크기 반환
+        function getNodeSize(node) {
+            switch (node.type) {
+                case 'start_end':
+                case 'terminator': return { w: 148, h: 54 };
+                case 'decision': return { w: 168, h: 100 };
+                case 'io': return { w: 160, h: 64 };
+                case 'subroutine': return { w: 160, h: 64 };
+                case 'process':
+                default: return { w: 154, h: 64 };
+            }
+        }
+
+        // 선 색상별 SVG 화살표 마커 동적 생성
+        function ensureMarker(color) {
+            const cleanId = 'arrow-' + color.replace('#', '');
+            if (!document.getElementById(cleanId)) {
+                const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+                marker.setAttribute('id', cleanId);
+                marker.setAttribute('viewBox', '0 0 10 10');
+                marker.setAttribute('refX', '9');
+                marker.setAttribute('refY', '5');
+                marker.setAttribute('markerWidth', '7');
+                marker.setAttribute('markerHeight', '7');
+                marker.setAttribute('orient', 'auto-start-reverse');
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', 'M 0 1.5 L 9 5 L 0 8.5 z');
+                path.setAttribute('fill', color);
+                marker.appendChild(path);
+                svgDefs.appendChild(marker);
+            }
+            return `url(#${cleanId})`;
+        }
+
+        // 두 노드 간 최적의 상하좌우 연결 앵커 포인트 계산
+        function getAnchors(fromNode, toNode) {
+            const s1 = getNodeSize(fromNode);
+            const s2 = getNodeSize(toNode);
+            const c1 = { x: fromNode.x + s1.w / 2, y: fromNode.y + s1.h / 2 };
+            const c2 = { x: toNode.x + s2.w / 2, y: toNode.y + s2.h / 2 };
+            const dx = c2.x - c1.x;
+            const dy = c2.y - c1.y;
+
+            let p1, p2, dir1, dir2;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > 0) {
+                    p1 = { x: fromNode.x + s1.w, y: c1.y };
+                    p2 = { x: toNode.x, y: c2.y };
+                    dir1 = 'R'; dir2 = 'L';
+                } else {
+                    p1 = { x: fromNode.x, y: c1.y };
+                    p2 = { x: toNode.x + s2.w, y: c2.y };
+                    dir1 = 'L'; dir2 = 'R';
+                }
+            } else {
+                if (dy > 0) {
+                    p1 = { x: c1.x, y: fromNode.y + s1.h };
+                    p2 = { x: c2.x, y: toNode.y };
+                    dir1 = 'B'; dir2 = 'T';
+                } else {
+                    p1 = { x: c1.x, y: fromNode.y };
+                    p2 = { x: c2.x, y: toNode.y + s2.h };
+                    dir1 = 'T'; dir2 = 'B';
+                }
+            }
+            return { p1, p2, dir1, dir2 };
+        }
+
+        // 직교 꺾은선(Orthogonal) 및 곡선(Bezier) 경로 계산
+        function buildEdgeGeometry(fromNode, toNode, effectiveRouting) {
+            const { p1, p2, dir1, dir2 } = getAnchors(fromNode, toNode);
+            let d = '';
+            let mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+
+            if (effectiveRouting === 'orthogonal') {
+                if (dir1 === 'B' || dir1 === 'T') {
+                    const midY = (p1.y + p2.y) / 2;
+                    d = `M ${p1.x} ${p1.y} L ${p1.x} ${midY} L ${p2.x} ${midY} L ${p2.x} ${p2.y}`;
+                    mid = { x: (p1.x + p2.x) / 2, y: midY };
+                } else {
+                    const midX = (p1.x + p2.x) / 2;
+                    d = `M ${p1.x} ${p1.y} L ${midX} ${p1.y} L ${midX} ${p2.y} L ${p2.x} ${p2.y}`;
+                    mid = { x: midX, y: (p1.y + p2.y) / 2 };
+                }
+            } else {
+                const dx = Math.abs(p2.x - p1.x) * 0.45;
+                const dy = Math.abs(p2.y - p1.y) * 0.45;
+                const isHorizontal = (dir1 === 'L' || dir1 === 'R');
+                const cp1 = isHorizontal
+                    ? { x: p1.x + (p2.x > p1.x ? dx : -dx), y: p1.y }
+                    : { x: p1.x, y: p1.y + (p2.y > p1.y ? dy : -dy) };
+                const cp2 = isHorizontal
+                    ? { x: p2.x - (p2.x > p1.x ? dx : -dx), y: p2.y }
+                    : { x: p2.x, y: p2.y - (p2.y > p1.y ? dy : -dy) };
+                d = `M ${p1.x} ${p1.y} C ${cp1.x} ${cp1.y}, ${cp2.x} ${cp2.y}, ${p2.x} ${p2.y}`;
+                mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+            }
+            return { d, mid, p1, p2 };
+        }
+
+        // 캔버스 상단 문서 카드 갱신
+        function renderDocumentHeader() {
+            docCardTitle.textContent = state.title && state.title.trim() ? state.title : '제목 없는 플로우차트';
+            if (state.description && state.description.trim()) {
+                docCardDesc.textContent = state.description;
+                docCardDesc.style.display = 'block';
+            } else {
+                docCardDesc.textContent = '설명을 입력하려면 클릭하세요.';
+                docCardDesc.style.display = 'block';
+            }
+        }
+
+        // 다중 선택 정렬 버튼 상태 동기화
+        function updateAlignToolbarState() {
+            const count = selectedNodeIds.size;
+            document.querySelectorAll('#align-toolbar-group .align-btn').forEach(btn => {
+                const mode = btn.dataset.align;
+                if (mode === 'distH' || mode === 'distV') {
+                    btn.disabled = count < 3;
+                } else {
+                    btn.disabled = count < 2;
+                }
+            });
+        }
+
+        // 전체 렌더링
+        function render() {
+            renderDocumentHeader();
+            renderZones();
+            renderNodes();
+            renderEdges();
+            renderInspector();
+            updateAlignToolbarState();
+            btnRoutingToggle.textContent = state.routingMode === 'orthogonal' ? '직교선' : '곡선';
+            saveLocal();
+        }
+
+        // 1) 하위 레이어: 영역 구분 박스 렌더링
+        function renderZones() {
+            zonesContainer.innerHTML = '';
+            state.zones.forEach(zone => {
+                const el = document.createElement('div');
+                el.className = 'zone-box' + (zone.id === selectedZoneId ? ' selected' : '');
+                el.style.left = zone.x + 'px';
+                el.style.top = zone.y + 'px';
+                el.style.width = zone.width + 'px';
+                el.style.height = zone.height + 'px';
+                el.style.border = `2.2px ${zone.borderStyle} ${zone.borderColor}`;
+                el.style.backgroundColor = hexToRgba(zone.bgColor, zone.opacity ?? 0.4);
+
+                const titleBadge = document.createElement('div');
+                titleBadge.className = 'zone-title';
+                titleBadge.style.backgroundColor = zone.borderColor;
+                titleBadge.style.color = getContrastText(zone.borderColor);
+                titleBadge.textContent = zone.title || '영역 구분';
+                el.appendChild(titleBadge);
+
+                // 우측 하단 크기 조절 핸들
+                const resizeHandle = document.createElement('div');
+                resizeHandle.className = 'zone-resize-handle';
+                resizeHandle.title = '드래그하여 영역 크기 조절';
+                resizeHandle.textContent = '◢';
+                resizeHandle.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    pushHistory();
+                    const wp = clientToWorld(e.clientX, e.clientY);
+                    selectedZoneId = zone.id;
+                    selectedNodeIds.clear();
+                    selectedEdgeId = null;
+                    resizeZoneInfo = {
+                        id: zone.id,
+                        startX: wp.x,
+                        startY: wp.y,
+                        origW: zone.width,
+                        origH: zone.height
+                    };
+                    render();
+                });
+                el.appendChild(resizeHandle);
+
+                // 영역 박스 선택 및 이동
+                el.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    closeInlineEditor();
+                    pushHistory();
+                    const wp = clientToWorld(e.clientX, e.clientY);
+                    selectedZoneId = zone.id;
+                    selectedNodeIds.clear();
+                    selectedEdgeId = null;
+                    dragZoneInfo = {
+                        id: zone.id,
+                        offsetX: wp.x - zone.x,
+                        offsetY: wp.y - zone.y
+                    };
+                    render();
+                });
+
+                // 영역 타이틀 더블클릭 즉시 편집
+                el.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    openInlineEditor({
+                        type: 'zone',
+                        id: zone.id,
+                        x: zone.x + 12,
+                        y: zone.y + 8,
+                        w: Math.min(280, Math.max(160, zone.width - 30)),
+                        h: 30,
+                        value: zone.title || ''
+                    });
+                });
+
+                zonesContainer.appendChild(el);
+            });
+        }
+
+        // 2) 최상단 레이어: 플로우차트 노드 렌더링
+        function renderNodes() {
+            nodesContainer.innerHTML = '';
+            state.nodes.forEach(node => {
+                const size = getNodeSize(node);
+                const isSelected = selectedNodeIds.has(node.id);
+                const normalizedType = node.type === 'terminator' ? 'start_end' : node.type;
+                const el = document.createElement('div');
+                el.className = `flow-node ${normalizedType}` + (isSelected ? ' selected' : '');
+                el.style.left = node.x + 'px';
+                el.style.top = node.y + 'px';
+                el.style.width = size.w + 'px';
+                el.style.height = size.h + 'px';
+                el.style.color = getContrastText(node.bgColor);
+
+                if (normalizedType === 'decision') {
+                    el.innerHTML = `
+          <svg class="shape-bg" viewBox="0 0 168 100" preserveAspectRatio="none">
+            <polygon points="84,2 166,50 84,98 2,50" fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="2.4" />
+          </svg>
+        `;
+                } else if (normalizedType === 'io') {
+                    el.innerHTML = `
+          <svg class="shape-bg" viewBox="0 0 160 64" preserveAspectRatio="none">
+            <polygon points="24,2 158,2 136,62 2,62" fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="2.4" />
+          </svg>
+        `;
+                } else {
+                    el.style.backgroundColor = node.bgColor;
+                    el.style.borderColor = node.borderColor;
+                }
+
+                const textDiv = document.createElement('div');
+                textDiv.className = 'node-text';
+                textDiv.textContent = node.text;
+                el.appendChild(textDiv);
+
+                // 4방향 연결 포트 (+ 핸들)
+                const portDefs = [
+                    { pos: 'top', px: node.x + size.w / 2, py: node.y },
+                    { pos: 'right', px: node.x + size.w, py: node.y + size.h / 2 },
+                    { pos: 'bottom', px: node.x + size.w / 2, py: node.y + size.h },
+                    { pos: 'left', px: node.x, py: node.y + size.h / 2 }
+                ];
+
+                portDefs.forEach(pd => {
+                    const port = document.createElement('div');
+                    port.className = `connect-port port-${pd.pos}`;
+                    port.title = '드래그하여 다음 노드에 연결';
+                    port.textContent = '+';
+                    port.addEventListener('pointerdown', (e) => {
+                        if (e.button !== 0) return;
+                        e.stopPropagation();
+                        closeInlineEditor();
+                        wireInfo = {
+                            fromId: node.id,
+                            startX: pd.px,
+                            startY: pd.py
+                        };
+                    });
+                    el.appendChild(port);
+                });
+
+                // 노드 클릭 선택 (Shift 다중 선택 및 그룹 드래그 지원)
+                el.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    closeInlineEditor();
+                    const wp = clientToWorld(e.clientX, e.clientY);
+
+                    selectedEdgeId = null;
+                    selectedZoneId = null;
+
+                    if (e.shiftKey) {
+                        if (selectedNodeIds.has(node.id)) {
+                            selectedNodeIds.delete(node.id);
+                        } else {
+                            selectedNodeIds.add(node.id);
+                        }
+                        render();
+                        return;
+                    }
+
+                    if (!selectedNodeIds.has(node.id)) {
+                        selectedNodeIds.clear();
+                        selectedNodeIds.add(node.id);
+                    }
+
+                    pushHistory();
+                    const origins = new Map();
+                    selectedNodeIds.forEach(sid => {
+                        const n = state.nodes.find(item => item.id === sid);
+                        if (n) origins.set(sid, { x: n.x, y: n.y });
+                    });
+
+                    dragNodesInfo = {
+                        startWorldX: wp.x,
+                        startWorldY: wp.y,
+                        origins
+                    };
+                    render();
+                });
+
+                // 노드 더블클릭 즉시 텍스트 편집
+                el.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    openInlineEditor({
+                        type: 'node',
+                        id: node.id,
+                        x: node.x,
+                        y: node.y,
+                        w: size.w,
+                        h: size.h,
+                        value: node.text
+                    });
+                });
+
+                // 드래그 와이어 드롭 수신
+                el.addEventListener('pointerup', (e) => {
+                    if (wireInfo && wireInfo.fromId !== node.id) {
+                        e.stopPropagation();
+                        createEdge(wireInfo.fromId, node.id);
+                        wireInfo = null;
+                        tempWire.style.display = 'none';
+                    }
+                });
+
+                nodesContainer.appendChild(el);
+            });
+        }
+
+        // 3) 중간 레이어: SVG 연결선 렌더링
+        function renderEdges() {
+            edgesContainer.innerHTML = '';
+            state.edges.forEach(edge => {
+                const fromNode = state.nodes.find(n => n.id === edge.from);
+                const toNode = state.nodes.find(n => n.id === edge.to);
+                if (!fromNode || !toNode) return;
+
+                const effectiveRouting = (!edge.routing || edge.routing === 'auto') ? state.routingMode : edge.routing;
+                const { d, mid } = buildEdgeGeometry(fromNode, toNode, effectiveRouting);
+
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('class', 'edge-group' + (edge.id === selectedEdgeId ? ' selected' : ''));
+
+                const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                hit.setAttribute('class', 'edge-hit');
+                hit.setAttribute('d', d);
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('class', 'edge-path');
+                path.setAttribute('d', d);
+                path.setAttribute('stroke', edge.color);
+                path.setAttribute('marker-end', ensureMarker(edge.color));
+
+                if (edge.style === 'dashed') path.setAttribute('stroke-dasharray', '7,5');
+                else if (edge.style === 'dotted') path.setAttribute('stroke-dasharray', '2,4');
+
+                g.appendChild(hit);
+                g.appendChild(path);
+
+                if (edge.label && edge.label.trim() !== '') {
+                    const labelStr = edge.label.trim();
+                    const boxW = Math.max(36, measureTextUnits(labelStr) * 7.5 + 16);
+
+                    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    rect.setAttribute('class', 'edge-label-bg');
+                    rect.setAttribute('x', mid.x - boxW / 2);
+                    rect.setAttribute('y', mid.y - 11);
+                    rect.setAttribute('width', boxW);
+                    rect.setAttribute('height', 22);
+
+                    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    txt.setAttribute('class', 'edge-label-text');
+                    txt.setAttribute('x', mid.x);
+                    txt.setAttribute('y', mid.y);
+                    txt.textContent = labelStr;
+
+                    g.appendChild(rect);
+                    g.appendChild(txt);
+                }
+
+                g.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    closeInlineEditor();
+                    selectedEdgeId = edge.id;
+                    selectedNodeIds.clear();
+                    selectedZoneId = null;
+                    render();
+                });
+
+                g.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    openInlineEditor({
+                        type: 'edge',
+                        id: edge.id,
+                        x: mid.x - 65,
+                        y: mid.y - 15,
+                        w: 130,
+                        h: 30,
+                        value: edge.label || ''
+                    });
+                });
+
+                edgesContainer.appendChild(g);
+            });
+        }
+
+        // 인라인 플로팅 텍스트 에디터 열기 / 닫기
+        function closeInlineEditor(commit = true) {
+            if (!activeInlineEditor) return;
+            const { el, type, id, origValue } = activeInlineEditor;
+            activeInlineEditor = null;
+            const newVal = el.value;
+            if (el.parentNode) el.parentNode.removeChild(el);
+
+            if (commit && newVal !== origValue) {
+                pushHistory();
+                if (type === 'node') {
+                    const node = state.nodes.find(n => n.id === id);
+                    if (node) node.text = newVal;
+                } else if (type === 'edge') {
+                    const edge = state.edges.find(e => e.id === id);
+                    if (edge) edge.label = newVal;
+                } else if (type === 'zone') {
+                    const zone = state.zones.find(z => z.id === id);
+                    if (zone) zone.title = newVal;
+                }
+                render();
+            }
+        }
+
+        function openInlineEditor({ type, id, x, y, w, h, value }) {
+            closeInlineEditor(true);
+            const isMultiLine = (type === 'node');
+            const el = document.createElement(isMultiLine ? 'textarea' : 'input');
+            if (!isMultiLine) el.type = 'text';
+            el.className = 'inline-floating-editor';
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.width = w + 'px';
+            el.style.height = h + 'px';
+            el.value = value;
+
+            el.addEventListener('pointerdown', (e) => e.stopPropagation());
+            el.addEventListener('keydown', (e) => {
+                if (e.isComposing) return;
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeInlineEditor(false);
+                } else if (e.key === 'Enter' && (!isMultiLine || !e.shiftKey)) {
+                    e.preventDefault();
+                    closeInlineEditor(true);
+                }
+            });
+            el.addEventListener('blur', () => closeInlineEditor(true));
+
+            world.appendChild(el);
+            activeInlineEditor = { el, type, id, origValue: value };
+            el.focus();
+            el.select();
+        }
+
+        // 우측 속성 및 문서 설정 패널 렌더링
+        function renderInspector() {
+            if (selectedNodeIds.size > 1) {
+                selectionBadge.textContent = `${selectedNodeIds.size}개 노드 선택됨`;
+                const presets = ['#ffffff', '#e0e7ff', '#dbeafe', '#dcfce7', '#fef3c7', '#fee2e2', '#1e293b'];
+
+                inspectorContent.innerHTML = `
+        <div class="hint">
+          현재 <b>${selectedNodeIds.size}개의 노드</b>가 다중 선택되었습니다.<br/>
+          캔버스에서 드래그하여 함께 이동하거나 상단 정렬 툴바로 줄을 맞출 수 있습니다.
+        </div>
+
+        <div class="field">
+          <label>선택 노드 일괄 배경 색상 변경</label>
+          <div class="color-row">
+            ${presets.map(c => `<div class="swatch" data-bulk-bg="${c}" style="background:${c}"></div>`).join('')}
+            <input type="color" id="insp-bulk-bg" value="#dbeafe" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>선택 노드 일괄 테두리 색상 변경</label>
+          <div class="color-row">
+            <input type="color" id="insp-bulk-border" value="#2563eb" />
+          </div>
+        </div>
+
+        <button class="danger" id="btn-bulk-del-nodes" style="margin-top:4px;">선택된 ${selectedNodeIds.size}개 노드 삭제 (Del)</button>
+      `;
+
+                inspectorContent.querySelectorAll('.swatch[data-bulk-bg]').forEach(sw => {
+                    sw.addEventListener('click', () => bulkUpdateSelectedNodes('bgColor', sw.dataset.bulkBg));
+                });
+                const bulkBg = document.getElementById('insp-bulk-bg');
+                bulkBg.addEventListener('input', (e) => bulkUpdateSelectedNodes('bgColor', e.target.value));
+                bulkBg.addEventListener('change', (e) => bulkUpdateSelectedNodes('bgColor', e.target.value));
+
+                const bulkBorder = document.getElementById('insp-bulk-border');
+                bulkBorder.addEventListener('input', (e) => bulkUpdateSelectedNodes('borderColor', e.target.value));
+                bulkBorder.addEventListener('change', (e) => bulkUpdateSelectedNodes('borderColor', e.target.value));
+
+                document.getElementById('btn-bulk-del-nodes').addEventListener('click', deleteSelectedItems);
+
+            } else if (selectedNodeIds.size === 1) {
+                const singleId = Array.from(selectedNodeIds)[0];
+                const node = state.nodes.find(n => n.id === singleId);
+                if (!node) return;
+                const normalizedType = node.type === 'terminator' ? 'start_end' : node.type;
+                selectionBadge.textContent = '노드 속성';
+
+                const fromEdges = state.edges.filter(e => e.to === node.id);
+                const toEdges = state.edges.filter(e => e.from === node.id);
+                const candidateNodes = state.nodes.filter(n => n.id !== node.id);
+                const presets = ['#ffffff', '#e0e7ff', '#dbeafe', '#dcfce7', '#fef3c7', '#fee2e2', '#1e293b'];
+
+                inspectorContent.innerHTML = `
+        <div class="field">
+          <label>노드 유형</label>
+          <select id="insp-node-type">
+            <option value="start_end" ${normalizedType === 'start_end' ? 'selected' : ''}>시작/종료 (Start/End)</option>
+            <option value="process" ${normalizedType === 'process' ? 'selected' : ''}>처리 (Process)</option>
+            <option value="decision" ${normalizedType === 'decision' ? 'selected' : ''}>의사결정 (Decision)</option>
+            <option value="io" ${normalizedType === 'io' ? 'selected' : ''}>입출력 (I/O)</option>
+            <option value="subroutine" ${normalizedType === 'subroutine' ? 'selected' : ''}>서브루틴 (Subroutine)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>노드 텍스트 (캔버스 더블클릭 편집 가능)</label>
+          <textarea id="insp-node-text">${escapeHtml(node.text)}</textarea>
+        </div>
+
+        <div class="field">
+          <label>배경 색상</label>
+          <div class="color-row">
+            ${presets.map(c => `<div class="swatch" data-bg="${c}" style="background:${c}"></div>`).join('')}
+            <input type="color" id="insp-node-bg" value="${node.bgColor}" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>테두리 색상</label>
+          <div class="color-row">
+            <input type="color" id="insp-node-border" value="${node.borderColor}" />
+            <span style="font-size:12px; color:#64748b;">${node.borderColor}</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>FROM (이전 노드에서 들어오는 연결)</label>
+          <div class="conn-box">
+            ${fromEdges.length === 0
+                        ? '<span style="font-size:12px;color:#94a3b8;">연결된 이전 노드 없음</span>'
+                        : fromEdges.map(e => {
+                            const src = state.nodes.find(n => n.id === e.from);
+                            const srcName = src ? escapeHtml(src.text) : e.from;
+                            const lbl = e.label ? ` (${escapeHtml(e.label)})` : '';
+                            return `<div class="conn-item">
+                    <span>← ${srcName}${lbl}</span>
+                    <button class="danger" data-del-edge="${e.id}">해제</button>
+                  </div>`;
+                        }).join('')}
+            <div class="add-conn-row">
+              <select id="sel-from">
+                <option value="">+ 이전 노드 선택...</option>
+                ${candidateNodes.map(n => `<option value="${n.id}">${escapeHtml(n.text)}</option>`).join('')}
+              </select>
+              <button id="btn-add-from">연결</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>TO (다음 노드로 나가는 연결)</label>
+          <div class="conn-box">
+            ${toEdges.length === 0
+                        ? '<span style="font-size:12px;color:#94a3b8;">연결된 다음 노드 없음</span>'
+                        : toEdges.map(e => {
+                            const dst = state.nodes.find(n => n.id === e.to);
+                            const dstName = dst ? escapeHtml(dst.text) : e.to;
+                            const lbl = e.label ? ` (${escapeHtml(e.label)})` : '';
+                            return `<div class="conn-item">
+                    <span>→ ${dstName}${lbl}</span>
+                    <button class="danger" data-del-edge="${e.id}">해제</button>
+                  </div>`;
+                        }).join('')}
+            <div class="add-conn-row">
+              <select id="sel-to">
+                <option value="">+ 다음 노드 선택...</option>
+                ${candidateNodes.map(n => `<option value="${n.id}">${escapeHtml(n.text)}</option>`).join('')}
+              </select>
+              <button id="btn-add-to">연결</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="danger" id="btn-del-node" style="margin-top:4px;">현재 노드 삭제 (Del)</button>
+      `;
+
+                document.getElementById('insp-node-type').addEventListener('change', (e) => updateNode(node.id, 'type', e.target.value, true));
+                document.getElementById('insp-node-text').addEventListener('input', (e) => updateNode(node.id, 'text', e.target.value, false));
+                inspectorContent.querySelectorAll('.swatch[data-bg]').forEach(sw => {
+                    sw.addEventListener('click', () => updateNode(node.id, 'bgColor', sw.dataset.bg, true));
+                });
+                const bgPicker = document.getElementById('insp-node-bg');
+                bgPicker.addEventListener('input', (e) => updateNode(node.id, 'bgColor', e.target.value, false));
+                bgPicker.addEventListener('change', (e) => updateNode(node.id, 'bgColor', e.target.value, true));
+
+                const borderPicker = document.getElementById('insp-node-border');
+                borderPicker.addEventListener('input', (e) => updateNode(node.id, 'borderColor', e.target.value, false));
+                borderPicker.addEventListener('change', (e) => updateNode(node.id, 'borderColor', e.target.value, true));
+
+                inspectorContent.querySelectorAll('button[data-del-edge]').forEach(btn => {
+                    btn.addEventListener('click', () => deleteEdge(btn.dataset.delEdge));
+                });
+                document.getElementById('btn-add-from').addEventListener('click', () => {
+                    const tid = document.getElementById('sel-from').value;
+                    if (tid) createEdge(tid, node.id);
+                });
+                document.getElementById('btn-add-to').addEventListener('click', () => {
+                    const tid = document.getElementById('sel-to').value;
+                    if (tid) createEdge(node.id, tid);
+                });
+                document.getElementById('btn-del-node').addEventListener('click', deleteSelectedItems);
+
+            } else if (selectedEdgeId) {
+                const edge = state.edges.find(e => e.id === selectedEdgeId);
+                if (!edge) return;
+                selectionBadge.textContent = '연결선 속성';
+                const src = state.nodes.find(n => n.id === edge.from);
+                const dst = state.nodes.find(n => n.id === edge.to);
+                const edgePresets = ['#475569', '#2563eb', '#16a34a', '#d97706', '#dc2626', '#9333ea'];
+
+                inspectorContent.innerHTML = `
+        <div class="field">
+          <label>연결 경로 (FROM → TO)</label>
+          <div style="font-size:12.5px; font-weight:700; padding:7px 9px; background:#f8fafc; border:1px solid var(--grid-color); border-radius:7px;">
+            ${src ? escapeHtml(src.text) : ''} → ${dst ? escapeHtml(dst.text) : ''}
+          </div>
+        </div>
+
+        <div class="field">
+          <label>분기/조건 라벨 (예: Yes, No)</label>
+          <input type="text" id="insp-edge-label" value="${escapeHtml(edge.label || '')}" placeholder="라벨 입력..." />
+        </div>
+
+        <div class="field">
+          <label>연결선 타입 (실선/점선)</label>
+          <select id="insp-edge-style">
+            <option value="solid" ${edge.style === 'solid' ? 'selected' : ''}>실선 (Solid)</option>
+            <option value="dashed" ${edge.style === 'dashed' ? 'selected' : ''}>점선 (Dashed)</option>
+            <option value="dotted" ${edge.style === 'dotted' ? 'selected' : ''}>촘촘한 점선 (Dotted)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>경로 스타일 (직교선/곡선)</label>
+          <select id="insp-edge-routing">
+            <option value="auto" ${(!edge.routing || edge.routing === 'auto') ? 'selected' : ''}>전체 설정 따름</option>
+            <option value="orthogonal" ${edge.routing === 'orthogonal' ? 'selected' : ''}>직교선 (꺾은선)</option>
+            <option value="bezier" ${edge.routing === 'bezier' ? 'selected' : ''}>곡선 (Bezier)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>연결선 색상</label>
+          <div class="color-row">
+            ${edgePresets.map(c => `<div class="swatch" data-ecolor="${c}" style="background:${c}"></div>`).join('')}
+            <input type="color" id="insp-edge-color" value="${edge.color}" />
+          </div>
+        </div>
+
+        <button class="danger" id="btn-del-edge-main" style="margin-top:4px;">연결선 삭제 (Del)</button>
+      `;
+
+                document.getElementById('insp-edge-label').addEventListener('input', (e) => updateEdge(edge.id, 'label', e.target.value, false));
+                document.getElementById('insp-edge-style').addEventListener('change', (e) => updateEdge(edge.id, 'style', e.target.value, true));
+                document.getElementById('insp-edge-routing').addEventListener('change', (e) => updateEdge(edge.id, 'routing', e.target.value, true));
+                inspectorContent.querySelectorAll('.swatch[data-ecolor]').forEach(sw => {
+                    sw.addEventListener('click', () => updateEdge(edge.id, 'color', sw.dataset.ecolor, true));
+                });
+                const ecPicker = document.getElementById('insp-edge-color');
+                ecPicker.addEventListener('input', (e) => updateEdge(edge.id, 'color', e.target.value, false));
+                ecPicker.addEventListener('change', (e) => updateEdge(edge.id, 'color', e.target.value, true));
+                document.getElementById('btn-del-edge-main').addEventListener('click', deleteSelectedItems);
+
+            } else if (selectedZoneId) {
+                const zone = state.zones.find(z => z.id === selectedZoneId);
+                if (!zone) return;
+                selectionBadge.textContent = '영역 박스 속성';
+                const zonePresets = ['#eff6ff', '#ecfdf5', '#fefce8', '#fef2f2', '#f3e8ff', '#f1f5f9'];
+
+                inspectorContent.innerHTML = `
+        <div class="field">
+          <label>영역 타이틀</label>
+          <input type="text" id="insp-zone-title" value="${escapeHtml(zone.title || '')}" placeholder="예: 1단계 접수 영역" />
+        </div>
+
+        <div class="field">
+          <label>테두리 스타일</label>
+          <select id="insp-zone-bstyle">
+            <option value="solid" ${zone.borderStyle === 'solid' ? 'selected' : ''}>실선 (Solid)</option>
+            <option value="dashed" ${zone.borderStyle === 'dashed' ? 'selected' : ''}>점선 (Dashed)</option>
+            <option value="dotted" ${zone.borderStyle === 'dotted' ? 'selected' : ''}>촘촘한 점선 (Dotted)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>테두리 및 타이틀 라벨 색상</label>
+          <div class="color-row">
+            ${['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#475569'].map(c =>
+                    `<div class="swatch" data-zbcolor="${c}" style="background:${c}"></div>`
+                ).join('')}
+            <input type="color" id="insp-zone-bcolor" value="${zone.borderColor}" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>영역 내부 배경 색상</label>
+          <div class="color-row">
+            ${zonePresets.map(c => `<div class="swatch" data-zbg="${c}" style="background:${c}"></div>`).join('')}
+            <input type="color" id="insp-zone-bg" value="${zone.bgColor}" />
+          </div>
+        </div>
+
+        <div class="row-2col">
+          <div class="field">
+            <label>너비 (px)</label>
+            <input type="number" id="insp-zone-w" min="120" step="10" value="${zone.width}" />
+          </div>
+          <div class="field">
+            <label>높이 (px)</label>
+            <input type="number" id="insp-zone-h" min="80" step="10" value="${zone.height}" />
+          </div>
+        </div>
+
+        <button class="danger" id="btn-del-zone" style="margin-top:4px;">영역 박스 삭제 (Del)</button>
+      `;
+
+                document.getElementById('insp-zone-title').addEventListener('input', (e) => updateZone(zone.id, 'title', e.target.value, false));
+                document.getElementById('insp-zone-bstyle').addEventListener('change', (e) => updateZone(zone.id, 'borderStyle', e.target.value, true));
+                inspectorContent.querySelectorAll('.swatch[data-zbcolor]').forEach(sw => {
+                    sw.addEventListener('click', () => updateZone(zone.id, 'borderColor', sw.dataset.zbcolor, true));
+                });
+                const zbPicker = document.getElementById('insp-zone-bcolor');
+                zbPicker.addEventListener('input', (e) => updateZone(zone.id, 'borderColor', e.target.value, false));
+                zbPicker.addEventListener('change', (e) => updateZone(zone.id, 'borderColor', e.target.value, true));
+
+                inspectorContent.querySelectorAll('.swatch[data-zbg]').forEach(sw => {
+                    sw.addEventListener('click', () => updateZone(zone.id, 'bgColor', sw.dataset.zbg, true));
+                });
+                const zbgPicker = document.getElementById('insp-zone-bg');
+                zbgPicker.addEventListener('input', (e) => updateZone(zone.id, 'bgColor', e.target.value, false));
+                zbgPicker.addEventListener('change', (e) => updateZone(zone.id, 'bgColor', e.target.value, true));
+
+                document.getElementById('insp-zone-w').addEventListener('change', (e) => {
+                    updateZone(zone.id, 'width', Math.max(120, parseInt(e.target.value, 10) || 120), true);
+                });
+                document.getElementById('insp-zone-h').addEventListener('change', (e) => {
+                    updateZone(zone.id, 'height', Math.max(80, parseInt(e.target.value, 10) || 80), true);
+                });
+                document.getElementById('btn-del-zone').addEventListener('click', deleteSelectedItems);
+
+            } else {
+                selectionBadge.textContent = '문서 정보';
+                const isFileProtocol = window.location.protocol === 'file:';
+
+                inspectorContent.innerHTML = `
+        <div class="field">
+          <label>플로우차트 제목 (Title)</label>
+          <input type="text" id="insp-doc-title" value="${escapeHtml(state.title || '')}" placeholder="예: 신규 업무 승인 프로세스" />
+        </div>
+
+        <div class="field">
+          <label>플로우차트 설명 (Description)</label>
+          <textarea id="insp-doc-desc" rows="3" placeholder="업무 흐름의 목적, 버전, 담당 부서 등 상세 설명을 입력하세요...">${escapeHtml(state.description || '')}</textarea>
+        </div>
+
+        <div class="field">
+          <label>상대 경로 JSON 연결 관리 (${linkedFiles.length}건)</label>
+          <div class="conn-box">
+            ${linkedFiles.length === 0
+                        ? '<span style="font-size:12px;color:#94a3b8;">등록된 상대 경로 JSON 파일이 없습니다.</span>'
+                        : linkedFiles.map(item => `
+                <div class="conn-item">
+                  <div class="conn-item-info" title="${escapeHtml(item.path)}">
+                    <span class="conn-item-title">${escapeHtml(item.alias || item.path)}</span>
+                    ${item.alias ? `<span class="conn-item-path">${escapeHtml(item.path)}</span>` : ''}
+                  </div>
+                  <div style="display:flex; gap:4px; flex-shrink:0;">
+                    <button class="primary" data-load-linked="${item.id}" title="이 경로의 JSON 파일을 로드하여 현재 화면을 다시 렌더링합니다">확인</button>
+                    <button class="danger" data-del-linked="${item.id}" title="목록에서 삭제">삭제</button>
+                  </div>
+                </div>
+              `).join('')}
+
+            <div class="linked-add-form">
+              <input type="text" id="inp-linked-alias" placeholder="별칭/메모 (선택, 예: 하위 결제 흐름)" />
+              <div class="add-conn-row" style="margin-top:0;">
+                <input type="text" id="inp-linked-path" placeholder="상대 경로 (예: ./sub_flow.json)" />
+                <button id="btn-add-linked">+ 추가</button>
+              </div>
+            </div>
+
+            ${isFileProtocol
+                        ? '<div style="font-size:11px;color:#64748b;line-height:1.4;margin-top:2px;">※ 로컬 직접 실행(file://) 시 브라우저 보안으로 차단되면 파일 선택창으로 자동 연결됩니다.</div>'
+                        : ''}
+          </div>
+        </div>
+
+        <div class="hint">
+          <b>Windows 데스크톱 빠른 조작 팁</b><br/>
+          • <b>화면 이동</b>: 마우스 <b>우클릭 드래그</b> 또는 <code>Space + 좌클릭 드래그</code><br/>
+          • <b>다중 선택</b>: 빈 캔버스 <b>좌클릭 드래그</b> 또는 <code>Shift + 클릭</code><br/>
+          • <b>즉시 편집</b>: 노드·연결선·영역 타이틀 <b>더블클릭</b><br/>
+          • <b>단축키</b>: <code>Ctrl+Z</code>(실행취소), <code>Ctrl+Y</code>(다시실행), <code>Ctrl+D</code>(복제), <code>Del</code>(삭제)
+        </div>
+      `;
+
+                document.getElementById('insp-doc-title').addEventListener('input', (e) => {
+                    updateDocumentMeta('title', e.target.value);
+                });
+                document.getElementById('insp-doc-desc').addEventListener('input', (e) => {
+                    updateDocumentMeta('description', e.target.value);
+                });
+
+                const aliasInput = document.getElementById('inp-linked-alias');
+                const pathInput = document.getElementById('inp-linked-path');
+                const handleAddLinked = () => {
+                    addLinkedJsonPath(pathInput.value, aliasInput.value);
+                };
+
+                document.getElementById('btn-add-linked').addEventListener('click', handleAddLinked);
+                pathInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddLinked();
+                    }
+                });
+                aliasInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        pathInput.focus();
+                    }
+                });
+
+                inspectorContent.querySelectorAll('button[data-load-linked]').forEach(btn => {
+                    btn.addEventListener('click', () => loadLinkedJsonById(btn.dataset.loadLinked));
+                });
+                inspectorContent.querySelectorAll('button[data-del-linked]').forEach(btn => {
+                    btn.addEventListener('click', () => removeLinkedJsonById(btn.dataset.delLinked));
+                });
+            }
+        }
+
+        // 상대 경로 JSON 연결 관리 CRUD 및 로더
+        function mergeLinkedFiles(baseList, incomingList) {
+            const result = [];
+            const seen = new Set();
+            [...(Array.isArray(baseList) ? baseList : []), ...(Array.isArray(incomingList) ? incomingList : [])].forEach((item, idx) => {
+                if (!item || !item.path) return;
+                const cleanPath = String(item.path).trim();
+                if (!cleanPath || seen.has(cleanPath)) return;
+                seen.add(cleanPath);
+                result.push({
+                    id: item.id || ('lf_' + Date.now() + '_' + idx),
+                    alias: String(item.alias || '').trim(),
+                    path: cleanPath
+                });
+            });
+            return result;
+        }
+
+        function addLinkedJsonPath(rawPath, rawAlias) {
+            const cleanPath = String(rawPath || '').trim();
+            const cleanAlias = String(rawAlias || '').trim();
+            if (!cleanPath) {
+                showToast('상대 경로를 입력해주세요. (예: ./sub_flow.json)');
+                return;
+            }
+            if (linkedFiles.some(item => item.path === cleanPath)) {
+                showToast('이미 목록에 등록된 상대 경로입니다.');
+                return;
+            }
+            linkedFiles.push({
+                id: 'lf_' + Date.now(),
+                alias: cleanAlias,
+                path: cleanPath
+            });
+            saveLocal();
+            renderInspector();
+            showToast('상대 경로 JSON이 목록에 추가되었습니다.');
+        }
+
+        function removeLinkedJsonById(id) {
+            linkedFiles = linkedFiles.filter(item => item.id !== id);
+            saveLocal();
+            renderInspector();
+            showToast('연결 목록에서 삭제되었습니다.');
+        }
+
+        function applyLoadedFlowchartData(parsed, fallbackTitle) {
+            if (!parsed || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+                showToast('올바른 플로우차트 JSON 형식이 아닙니다.');
+                return;
+            }
+            pushHistory();
+            state = {
+                title: typeof parsed.title === 'string' ? parsed.title : (fallbackTitle || DEFAULT_TITLE),
+                description: typeof parsed.description === 'string' ? parsed.description : '',
+                routingMode: parsed.routingMode || 'orthogonal',
+                zones: Array.isArray(parsed.zones) ? parsed.zones : [],
+                nodes: parsed.nodes.map(n => ({ ...n, type: n.type === 'terminator' ? 'start_end' : n.type })),
+                edges: parsed.edges
+            };
+            if (Array.isArray(parsed.linkedFiles)) {
+                linkedFiles = mergeLinkedFiles(linkedFiles, parsed.linkedFiles);
+            }
+            clearSelection();
+            render();
+            fitToScreen();
+            showToast(`'${state.title || fallbackTitle}' 로드 및 화면 렌더링 완료`);
+        }
+
+        async function loadLinkedJsonById(id) {
+            const item = linkedFiles.find(entry => entry.id === id);
+            if (!item || !item.path) return;
+
+            try {
+                const response = await fetch(item.path, { cache: 'no-store' });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const parsed = await response.json();
+                applyLoadedFlowchartData(parsed, item.alias || item.path);
+            } catch (err) {
+                if (window.location.protocol === 'file:') {
+                    showToast(`로컬(file://) 보안 정책으로 '${item.path}' 파일을 직접 선택해주세요.`);
+                    const fallbackInput = document.getElementById('linked-file-fallback-input');
+                    fallbackInput.dataset.expectedAlias = item.alias || item.path;
+                    fallbackInput.click();
+                } else {
+                    showToast(`JSON 파일을 불러올 수 없습니다. 경로를 확인하세요: ${item.path}`);
+                }
+            }
+        }
+
+        // 문서 메타데이터 업데이트
+        function updateDocumentMeta(key, val) {
+            state[key] = val;
+            renderDocumentHeader();
+            saveLocal();
+        }
+
+        // 다중 선택 정렬 및 균등 분배 알고리즘
+        function alignSelectedNodes(mode) {
+            const targets = state.nodes.filter(n => selectedNodeIds.has(n.id));
+            if (targets.length < 2) return;
+            if ((mode === 'distH' || mode === 'distV') && targets.length < 3) return;
+
+            pushHistory();
+            const items = targets.map(n => ({ node: n, size: getNodeSize(n) }));
+
+            if (mode === 'left') {
+                const minX = Math.min(...items.map(i => i.node.x));
+                items.forEach(i => { i.node.x = minX; });
+            } else if (mode === 'centerH') {
+                const minX = Math.min(...items.map(i => i.node.x));
+                const maxX = Math.max(...items.map(i => i.node.x + i.size.w));
+                const midX = (minX + maxX) / 2;
+                items.forEach(i => {
+                    i.node.x = Math.round((midX - i.size.w / 2) / SNAP_SIZE) * SNAP_SIZE;
+                });
+            } else if (mode === 'right') {
+                const maxX = Math.max(...items.map(i => i.node.x + i.size.w));
+                items.forEach(i => { i.node.x = maxX - i.size.w; });
+            } else if (mode === 'top') {
+                const minY = Math.min(...items.map(i => i.node.y));
+                items.forEach(i => { i.node.y = minY; });
+            } else if (mode === 'middleV') {
+                const minY = Math.min(...items.map(i => i.node.y));
+                const maxY = Math.max(...items.map(i => i.node.y + i.size.h));
+                const midY = (minY + maxY) / 2;
+                items.forEach(i => {
+                    i.node.y = Math.round((midY - i.size.h / 2) / SNAP_SIZE) * SNAP_SIZE;
+                });
+            } else if (mode === 'bottom') {
+                const maxY = Math.max(...items.map(i => i.node.y + i.size.h));
+                items.forEach(i => { i.node.y = maxY - i.size.h; });
+            } else if (mode === 'distH') {
+                items.sort((a, b) => a.node.x - b.node.x);
+                const firstX = items[0].node.x;
+                const lastRight = items[items.length - 1].node.x + items[items.length - 1].size.w;
+                const totalNodeW = items.reduce((sum, i) => sum + i.size.w, 0);
+                const gap = (lastRight - firstX - totalNodeW) / (items.length - 1);
+                let cursorX = firstX;
+                items.forEach((i, idx) => {
+                    if (idx > 0 && idx < items.length - 1) {
+                        i.node.x = Math.round(cursorX / SNAP_SIZE) * SNAP_SIZE;
+                    }
+                    cursorX += i.size.w + gap;
+                });
+            } else if (mode === 'distV') {
+                items.sort((a, b) => a.node.y - b.node.y);
+                const firstY = items[0].node.y;
+                const lastBottom = items[items.length - 1].node.y + items[items.length - 1].size.h;
+                const totalNodeH = items.reduce((sum, i) => sum + i.size.h, 0);
+                const gap = (lastBottom - firstY - totalNodeH) / (items.length - 1);
+                let cursorY = firstY;
+                items.forEach((i, idx) => {
+                    if (idx > 0 && idx < items.length - 1) {
+                        i.node.y = Math.round(cursorY / SNAP_SIZE) * SNAP_SIZE;
+                    }
+                    cursorY += i.size.h + gap;
+                });
+            }
+
+            renderNodes();
+            renderEdges();
+            saveLocal();
+            showToast('선택된 노드 정렬이 완료되었습니다.');
+        }
+
+        // 뷰포트 마우스/포인터 이벤트 (우클릭 패닝, 좌클릭 러버밴드 다중 선택)
+        viewport.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+
+        viewport.addEventListener('pointerdown', (e) => {
+            closeInlineEditor();
+
+            // 마우스 우클릭(2) 또는 휠 클릭(1) 또는 화면 이동 모드 / Space+좌클릭(0) -> 화면 이동
+            if (e.button === 2 || e.button === 1 || (e.button === 0 && (isPanMode || isSpacePressed))) {
+                e.preventDefault();
+                panInfo = {
+                    startX: e.clientX - view.panX,
+                    startY: e.clientY - view.panY
+                };
+                viewport.classList.add('pan-mode', 'panning');
+                return;
+            }
+
+            // 빈 캔버스 좌클릭 드래그 -> 러버밴드 다중 선택 시작
+            if (e.button === 0) {
+                const wp = clientToWorld(e.clientX, e.clientY);
+                if (!e.shiftKey) {
+                    clearSelection();
+                }
+                marqueeInfo = {
+                    startX: wp.x,
+                    startY: wp.y,
+                    addMode: e.shiftKey,
+                    baseSelection: new Set(selectedNodeIds)
+                };
+                selectionMarquee.style.left = wp.x + 'px';
+                selectionMarquee.style.top = wp.y + 'px';
+                selectionMarquee.style.width = '0px';
+                selectionMarquee.style.height = '0px';
+                selectionMarquee.style.display = 'block';
+                render();
+            }
+        });
+
+        // 빈 캔버스 더블클릭 시 즉시 처리 노드 추가
+        viewport.addEventListener('dblclick', (e) => {
+            if (e.target !== viewport && e.target !== world) return;
+            const wp = clientToWorld(e.clientX, e.clientY);
+            addNodeAt('process', Math.round((wp.x - 77) / SNAP_SIZE) * SNAP_SIZE, Math.round((wp.y - 32) / SNAP_SIZE) * SNAP_SIZE);
+        });
+
+        // 전역 포인터 이동 및 종료 처리
+        window.addEventListener('pointermove', (e) => {
+            if (panInfo) {
+                view.panX = e.clientX - panInfo.startX;
+                view.panY = e.clientY - panInfo.startY;
+                applyViewTransform();
+            } else if (marqueeInfo) {
+                const wp = clientToWorld(e.clientX, e.clientY);
+                const minX = Math.min(marqueeInfo.startX, wp.x);
+                const minY = Math.min(marqueeInfo.startY, wp.y);
+                const maxX = Math.max(marqueeInfo.startX, wp.x);
+                const maxY = Math.max(marqueeInfo.startY, wp.y);
+
+                selectionMarquee.style.left = minX + 'px';
+                selectionMarquee.style.top = minY + 'px';
+                selectionMarquee.style.width = (maxX - minX) + 'px';
+                selectionMarquee.style.height = (maxY - minY) + 'px';
+
+                const nextSet = marqueeInfo.addMode ? new Set(marqueeInfo.baseSelection) : new Set();
+                state.nodes.forEach(n => {
+                    const s = getNodeSize(n);
+                    const overlaps = !(n.x + s.w < minX || n.x > maxX || n.y + s.h < minY || n.y > maxY);
+                    if (overlaps) nextSet.add(n.id);
+                });
+                selectedNodeIds = nextSet;
+                renderNodes();
+                updateAlignToolbarState();
+            } else if (dragNodesInfo) {
+                const wp = clientToWorld(e.clientX, e.clientY);
+                const dx = wp.x - dragNodesInfo.startWorldX;
+                const dy = wp.y - dragNodesInfo.startWorldY;
+                dragNodesInfo.origins.forEach((orig, nid) => {
+                    const node = state.nodes.find(n => n.id === nid);
+                    if (node) {
+                        node.x = Math.max(0, Math.round((orig.x + dx) / SNAP_SIZE) * SNAP_SIZE);
+                        node.y = Math.max(0, Math.round((orig.y + dy) / SNAP_SIZE) * SNAP_SIZE);
+                    }
+                });
+                renderNodes();
+                renderEdges();
+            } else if (dragZoneInfo) {
+                const zone = state.zones.find(z => z.id === dragZoneInfo.id);
+                if (zone) {
+                    const wp = clientToWorld(e.clientX, e.clientY);
+                    zone.x = Math.max(0, Math.round((wp.x - dragZoneInfo.offsetX) / SNAP_SIZE) * SNAP_SIZE);
+                    zone.y = Math.max(0, Math.round((wp.y - dragZoneInfo.offsetY) / SNAP_SIZE) * SNAP_SIZE);
+                    renderZones();
+                }
+            } else if (resizeZoneInfo) {
+                const zone = state.zones.find(z => z.id === resizeZoneInfo.id);
+                if (zone) {
+                    const wp = clientToWorld(e.clientX, e.clientY);
+                    const dw = wp.x - resizeZoneInfo.startX;
+                    const dh = wp.y - resizeZoneInfo.startY;
+                    zone.width = Math.max(120, Math.round((resizeZoneInfo.origW + dw) / SNAP_SIZE) * SNAP_SIZE);
+                    zone.height = Math.max(80, Math.round((resizeZoneInfo.origH + dh) / SNAP_SIZE) * SNAP_SIZE);
+                    renderZones();
+                }
+            } else if (wireInfo) {
+                const wp = clientToWorld(e.clientX, e.clientY);
+                tempWire.style.display = 'block';
+                tempWire.setAttribute('d', `M ${wireInfo.startX} ${wireInfo.startY} L ${wp.x} ${wp.y}`);
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (panInfo) {
+                panInfo = null;
+                viewport.classList.remove('panning');
+                if (!isPanMode && !isSpacePressed) viewport.classList.remove('pan-mode');
+            }
+            if (marqueeInfo) {
+                marqueeInfo = null;
+                selectionMarquee.style.display = 'none';
+                renderInspector();
+                updateAlignToolbarState();
+            }
+            if (dragNodesInfo) {
+                dragNodesInfo = null;
+                saveLocal();
+            }
+            if (dragZoneInfo) {
+                dragZoneInfo = null;
+                saveLocal();
+            }
+            if (resizeZoneInfo) {
+                resizeZoneInfo = null;
+                renderInspector();
+                saveLocal();
+            }
+            if (wireInfo) {
+                wireInfo = null;
+                tempWire.style.display = 'none';
+            }
+        });
+
+        // 마우스 휠 확대/축소
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            setZoom(view.scale * factor, e.clientX, e.clientY);
+        }, { passive: false });
+
+        // Windows 키보드 단축키
+        window.addEventListener('keydown', (e) => {
+            const tag = document.activeElement ? document.activeElement.tagName : '';
+            const isTyping = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+            if (isTyping) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                isSpacePressed = true;
+                viewport.classList.add('pan-mode');
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redo();
+                else undo();
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                redo();
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                e.preventDefault();
+                duplicateSelected();
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+                e.preventDefault();
+                selectedNodeIds = new Set(state.nodes.map(n => n.id));
+                selectedEdgeId = null;
+                selectedZoneId = null;
+                render();
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                deleteSelectedItems();
+            } else if (e.key === 'Escape') {
+                clearSelection();
+                render();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                isSpacePressed = false;
+                if (!isPanMode && !panInfo) viewport.classList.remove('pan-mode');
+            }
+        });
+
+        // 노드 / 영역 박스 / 연결선 CRUD 함수
+        function addNodeAt(type, x, y) {
+            pushHistory();
+            const id = 'n' + Date.now();
+            const presets = {
+                start_end: { text: '시작 / 종료', bg: '#e0e7ff', border: '#4f46e5' },
+                process: { text: '새 처리 단계', bg: '#ffffff', border: '#334155' },
+                decision: { text: '조건 분기?', bg: '#fef3c7', border: '#d97706' },
+                io: { text: '데이터 입출력', bg: '#f1f5f9', border: '#475569' },
+                subroutine: { text: '서브루틴 호출', bg: '#dcfce7', border: '#16a34a' }
+            };
+            const p = presets[type] || presets.process;
+            state.nodes.push({
+                id,
+                type,
+                text: p.text,
+                x,
+                y,
+                bgColor: p.bg,
+                borderColor: p.border
+            });
+            selectedNodeIds = new Set([id]);
+            selectedEdgeId = null;
+            selectedZoneId = null;
+            render();
+        }
+
+        function addNode(type) {
+            addOffset = (addOffset + 20) % 160;
+            const x = Math.round(((180 - view.panX) / view.scale + addOffset) / SNAP_SIZE) * SNAP_SIZE;
+            const y = Math.round(((160 - view.panY) / view.scale + addOffset) / SNAP_SIZE) * SNAP_SIZE;
+            addNodeAt(type, Math.max(20, x), Math.max(20, y));
+        }
+
+        function addZone() {
+            pushHistory();
+            addOffset = (addOffset + 20) % 140;
+            const id = 'z' + Date.now();
+            const x = Math.round(((140 - view.panX) / view.scale + addOffset) / SNAP_SIZE) * SNAP_SIZE;
+            const y = Math.round(((140 - view.panY) / view.scale + addOffset) / SNAP_SIZE) * SNAP_SIZE;
+            state.zones.push({
+                id,
+                title: '새 영역 구분',
+                x: Math.max(20, x),
+                y: Math.max(20, y),
+                width: 380,
+                height: 240,
+                borderStyle: 'dashed',
+                borderColor: '#3b82f6',
+                bgColor: '#eff6ff',
+                opacity: 0.45
+            });
+            clearSelection();
+            selectedZoneId = id;
+            render();
+            showToast('영역 구분 박스가 하위 레이어에 추가되었습니다.');
+        }
+
+        function updateNode(id, key, val, recordHist) {
+            const node = state.nodes.find(n => n.id === id);
+            if (!node) return;
+            if (recordHist) pushHistory();
+            node[key] = val;
+            renderNodes();
+            renderEdges();
+            if (key === 'type' || key === 'bgColor' || key === 'borderColor') {
+                renderInspector();
+            }
+            saveLocal();
+        }
+
+        function bulkUpdateSelectedNodes(key, val) {
+            if (selectedNodeIds.size === 0) return;
+            pushHistory();
+            state.nodes.forEach(n => {
+                if (selectedNodeIds.has(n.id)) n[key] = val;
+            });
+            renderNodes();
+            saveLocal();
+        }
+
+        function updateEdge(id, key, val, recordHist) {
+            const edge = state.edges.find(e => e.id === id);
+            if (!edge) return;
+            if (recordHist) pushHistory();
+            edge[key] = val;
+            renderEdges();
+            if (key === 'color') renderInspector();
+            saveLocal();
+        }
+
+        function updateZone(id, key, val, recordHist) {
+            const zone = state.zones.find(z => z.id === id);
+            if (!zone) return;
+            if (recordHist) pushHistory();
+            zone[key] = val;
+            renderZones();
+            if (key === 'borderColor' || key === 'bgColor') renderInspector();
+            saveLocal();
+        }
+
+        function createEdge(fromId, toId) {
+            if (!fromId || !toId || fromId === toId) return;
+            if (state.edges.some(e => e.from === fromId && e.to === toId)) {
+                showToast('이미 연결된 경로입니다.');
+                return;
+            }
+            pushHistory();
+            state.edges.push({
+                id: 'e' + Date.now(),
+                from: fromId,
+                to: toId,
+                style: 'solid',
+                routing: 'auto',
+                color: '#475569',
+                label: ''
+            });
+            render();
+            showToast('노드가 연결되었습니다.');
+        }
+
+        function deleteEdge(id) {
+            pushHistory();
+            state.edges = state.edges.filter(e => e.id !== id);
+            if (selectedEdgeId === id) selectedEdgeId = null;
+            render();
+            showToast('연결선이 삭제되었습니다.');
+        }
+
+        function deleteSelectedItems() {
+            if (selectedNodeIds.size > 0) {
+                pushHistory();
+                const count = selectedNodeIds.size;
+                state.nodes = state.nodes.filter(n => !selectedNodeIds.has(n.id));
+                state.edges = state.edges.filter(e => !selectedNodeIds.has(e.from) && !selectedNodeIds.has(e.to));
+                selectedNodeIds.clear();
+                render();
+                showToast(`${count}개 노드가 삭제되었습니다.`);
+            } else if (selectedEdgeId) {
+                deleteEdge(selectedEdgeId);
+            } else if (selectedZoneId) {
+                pushHistory();
+                state.zones = state.zones.filter(z => z.id !== selectedZoneId);
+                selectedZoneId = null;
+                render();
+                showToast('영역 박스가 삭제되었습니다.');
+            }
+        }
+
+        function duplicateSelected() {
+            if (selectedNodeIds.size > 0) {
+                pushHistory();
+                const nextSet = new Set();
+                let idx = 0;
+                selectedNodeIds.forEach(sid => {
+                    const orig = state.nodes.find(n => n.id === sid);
+                    if (orig) {
+                        const copy = JSON.parse(JSON.stringify(orig));
+                        copy.id = 'n' + (Date.now() + idx++);
+                        copy.x += 30;
+                        copy.y += 30;
+                        state.nodes.push(copy);
+                        nextSet.add(copy.id);
+                    }
+                });
+                selectedNodeIds = nextSet;
+                render();
+                showToast(`${nextSet.size}개 노드가 복제되었습니다.`);
+            } else if (selectedZoneId) {
+                const orig = state.zones.find(z => z.id === selectedZoneId);
+                if (!orig) return;
+                pushHistory();
+                const copy = JSON.parse(JSON.stringify(orig));
+                copy.id = 'z' + Date.now();
+                copy.x += 30;
+                copy.y += 30;
+                state.zones.push(copy);
+                selectedZoneId = copy.id;
+                render();
+                showToast('영역 박스가 복제되었습니다.');
+            }
+        }
+
+        // 한글/영문 너비 계산 기반 자동 줄바꿈 유틸리티 (SVG / PNG 내보내기용)
+        function measureTextUnits(str) {
+            let units = 0;
+            for (const ch of str) {
+                const code = ch.codePointAt(0);
+                if (code > 0x2E80) units += 1.72;
+                else if (code >= 0x41 && code <= 0x5A) units += 1.15;
+                else units += 0.95;
+            }
+            return units;
+        }
+
+        function wrapTextByUnits(rawText, maxUnits, maxLines = 6) {
+            const paragraphs = String(rawText || '').split('\n');
+            const lines = [];
+            for (const para of paragraphs) {
+                if (para === '') {
+                    lines.push('');
+                    continue;
+                }
+                let curLine = '';
+                let curUnits = 0;
+                for (const ch of para) {
+                    const u = measureTextUnits(ch);
+                    if (curUnits + u > maxUnits && curLine.length > 0) {
+                        lines.push(curLine);
+                        curLine = ch;
+                        curUnits = u;
+                    } else {
+                        curLine += ch;
+                        curUnits += u;
+                    }
+                }
+                if (curLine) lines.push(curLine);
+            }
+            if (lines.length > maxLines) {
+                const trimmed = lines.slice(0, maxLines);
+                trimmed[maxLines - 1] = trimmed[maxLines - 1].slice(0, -1) + '…';
+                return trimmed;
+            }
+            return lines;
+        }
+
+        // 다이어그램 전체 바운딩 박스 계산
+        function getDiagramBounds() {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            state.zones.forEach(z => {
+                minX = Math.min(minX, z.x);
+                minY = Math.min(minY, z.y);
+                maxX = Math.max(maxX, z.x + z.width);
+                maxY = Math.max(maxY, z.y + z.height);
+            });
+            state.nodes.forEach(n => {
+                const s = getNodeSize(n);
+                minX = Math.min(minX, n.x);
+                minY = Math.min(minY, n.y);
+                maxX = Math.max(maxX, n.x + s.w);
+                maxY = Math.max(maxY, n.y + s.h);
+            });
+            if (!isFinite(minX)) return { minX: 40, minY: 120, maxX: 640, maxY: 460 };
+            return { minX, minY, maxX, maxY };
+        }
+
+        // 순수 벡터 SVG 문자열 빌드 (문서 제목/설명 상단 배너 + 한글 줄바꿈 반영)
+        function buildExportSVGString() {
+            const bounds = getDiagramBounds();
+            const pad = 40;
+            const rawDiagramW = bounds.maxX - bounds.minX;
+            const rawDiagramH = bounds.maxY - bounds.minY;
+
+            const titleStr = (state.title || '').trim();
+            const descStr = (state.description || '').trim();
+            const hasHeader = titleStr.length > 0 || descStr.length > 0;
+
+            const totalW = Math.max(660, rawDiagramW + pad * 2);
+            const maxHeaderUnits = (totalW - pad * 2 - 28) / 7.2;
+            const descLines = descStr ? wrapTextByUnits(descStr, maxHeaderUnits, 8) : [];
+
+            let headerHeight = 0;
+            if (hasHeader) {
+                headerHeight = 24 + (titleStr ? 30 : 0) + (descLines.length * 20) + 18;
+            }
+
+            const totalH = headerHeight + rawDiagramH + pad * 2;
+            const offsetX = pad - bounds.minX + Math.max(0, (totalW - pad * 2 - rawDiagramW) / 2);
+            const offsetY = headerHeight + pad - bounds.minY;
+
+            const usedColors = new Set(state.edges.map(e => e.color));
+            let defsXml = '';
+            usedColors.forEach(color => {
+                const cid = 'exp-arrow-' + color.replace('#', '');
+                defsXml += `<marker id="${cid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="${color}" />
+      </marker>`;
+            });
+
+            let headerXml = '';
+            if (hasHeader) {
+                headerXml += `<rect x="0" y="0" width="${totalW}" height="${headerHeight}" fill="#f8fafc" />`;
+                headerXml += `<line x1="0" y1="${headerHeight}" x2="${totalW}" y2="${headerHeight}" stroke="#cbd5e1" stroke-width="1.5" />`;
+                headerXml += `<rect x="${pad}" y="20" width="5" height="${headerHeight - 36}" rx="2.5" fill="#2563eb" />`;
+
+                let cursorY = 40;
+                if (titleStr) {
+                    headerXml += `<text x="${pad + 16}" y="${cursorY}" font-family="Malgun Gothic, sans-serif" font-size="20" font-weight="800" fill="#0f172a">${escapeXml(titleStr)}</text>`;
+                    cursorY += 26;
+                }
+                descLines.forEach(line => {
+                    headerXml += `<text x="${pad + 16}" y="${cursorY}" font-family="Malgun Gothic, sans-serif" font-size="13.5" fill="#475569">${escapeXml(line)}</text>`;
+                    cursorY += 20;
+                });
+            }
+
+            let zonesXml = '';
+            state.zones.forEach(z => {
+                const dash = z.borderStyle === 'dashed' ? 'stroke-dasharray="8,5"' : (z.borderStyle === 'dotted' ? 'stroke-dasharray="2,4"' : '');
+                const tText = z.title || '영역 구분';
+                const badgeW = Math.max(60, measureTextUnits(tText) * 7.8 + 20);
+                zonesXml += `<g>
+        <rect x="${z.x + offsetX}" y="${z.y + offsetY}" width="${z.width}" height="${z.height}" rx="12"
+              fill="${hexToRgba(z.bgColor, z.opacity ?? 0.4)}" stroke="${z.borderColor}" stroke-width="2.2" ${dash} />
+        <rect x="${z.x + offsetX + 12}" y="${z.y + offsetY + 10}" width="${badgeW}" height="24" rx="6" fill="${z.borderColor}" />
+        <text x="${z.x + offsetX + 22}" y="${z.y + offsetY + 26}" font-family="Malgun Gothic, sans-serif" font-size="12.5" font-weight="700" fill="${getContrastText(z.borderColor)}">${escapeXml(tText)}</text>
+      </g>`;
+            });
+
+            let edgesXml = '';
+            state.edges.forEach(e => {
+                const fn = state.nodes.find(n => n.id === e.from);
+                const tn = state.nodes.find(n => n.id === e.to);
+                if (!fn || !tn) return;
+                const eff = (!e.routing || e.routing === 'auto') ? state.routingMode : e.routing;
+                const { d, mid } = buildEdgeGeometry(
+                    { ...fn, x: fn.x + offsetX, y: fn.y + offsetY },
+                    { ...tn, x: tn.x + offsetX, y: tn.y + offsetY },
+                    eff
+                );
+                const dash = e.style === 'dashed' ? 'stroke-dasharray="7,5"' : (e.style === 'dotted' ? 'stroke-dasharray="2,4"' : '');
+                const cid = 'exp-arrow-' + e.color.replace('#', '');
+                edgesXml += `<path d="${d}" fill="none" stroke="${e.color}" stroke-width="2.3" ${dash} marker-end="url(#${cid})" />`;
+                if (e.label && e.label.trim()) {
+                    const lbl = e.label.trim();
+                    const bw = Math.max(36, measureTextUnits(lbl) * 7.5 + 16);
+                    edgesXml += `<rect x="${mid.x - bw / 2}" y="${mid.y - 11}" width="${bw}" height="22" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />`;
+                    edgesXml += `<text x="${mid.x}" y="${mid.y + 4}" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="11.5" font-weight="700" fill="#1e293b">${escapeXml(lbl)}</text>`;
+                }
+            });
+
+            let nodesXml = '';
+            state.nodes.forEach(n => {
+                const s = getNodeSize(n);
+                const nx = n.x + offsetX;
+                const ny = n.y + offsetY;
+                const tc = getContrastText(n.bgColor);
+                const normalizedType = n.type === 'terminator' ? 'start_end' : n.type;
+
+                if (normalizedType === 'decision') {
+                    nodesXml += `<polygon points="${nx + s.w / 2},${ny + 2} ${nx + s.w - 2},${ny + s.h / 2} ${nx + s.w / 2},${ny + s.h - 2} ${nx + 2},${ny + s.h / 2}" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                } else if (normalizedType === 'io') {
+                    nodesXml += `<polygon points="${nx + 24},${ny + 2} ${nx + s.w - 2},${ny + 2} ${nx + s.w - 24},${ny + s.h - 2} ${nx + 2},${ny + s.h - 2}" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                } else if (normalizedType === 'start_end') {
+                    nodesXml += `<rect x="${nx}" y="${ny}" width="${s.w}" height="${s.h}" rx="${s.h / 2}" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                } else {
+                    nodesXml += `<rect x="${nx}" y="${ny}" width="${s.w}" height="${s.h}" rx="8" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                    if (normalizedType === 'subroutine') {
+                        nodesXml += `<line x1="${nx + 10}" y1="${ny}" x2="${nx + 10}" y2="${ny + s.h}" stroke="${n.borderColor}" stroke-width="2" />`;
+                        nodesXml += `<line x1="${nx + s.w - 10}" y1="${ny}" x2="${nx + s.w - 10}" y2="${ny + s.h}" stroke="${n.borderColor}" stroke-width="2" />`;
+                    }
+                }
+
+                const maxUnits = normalizedType === 'decision' ? 12.5 : (normalizedType === 'io' ? 14.5 : 17.5);
+                const lines = wrapTextByUnits(n.text, maxUnits, normalizedType === 'decision' ? 4 : 3);
+                const lineH = 17;
+                const startTextY = ny + s.h / 2 - ((lines.length - 1) * lineH) / 2 + 4.5;
+                lines.forEach((line, idx) => {
+                    nodesXml += `<text x="${nx + s.w / 2}" y="${startTextY + idx * lineH}" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="13" font-weight="600" fill="${tc}">${escapeXml(line)}</text>`;
+                });
+            });
+
+            return {
+                svg: `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">
+  <defs>${defsXml}</defs>
+  <rect width="100%" height="100%" fill="#ffffff" />
+  ${headerXml}
+  ${zonesXml}
+  ${edgesXml}
+  ${nodesXml}
+</svg>`,
+                width: totalW,
+                height: totalH
+            };
+        }
+
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+        }
+
+        function exportJSON() {
+            const baseName = sanitizeFilename(state.title);
+            const payload = {
+                title: state.title || '',
+                description: state.description || '',
+                routingMode: state.routingMode || 'orthogonal',
+                linkedFiles: linkedFiles,
+                zones: state.zones,
+                nodes: state.nodes,
+                edges: state.edges
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            triggerDownload(blob, `${baseName}_${new Date().toISOString().slice(0, 10)}.json`);
+            showToast('JSON 파일로 저장되었습니다.');
+        }
+
+        function exportSVG() {
+            const baseName = sanitizeFilename(state.title);
+            const { svg } = buildExportSVGString();
+            const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+            triggerDownload(blob, `${baseName}_${new Date().toISOString().slice(0, 10)}.svg`);
+            showToast('SVG 벡터 파일로 저장되었습니다.');
+        }
+
+        function exportPNG() {
+            const baseName = sanitizeFilename(state.title);
+            const { svg, width, height } = buildExportSVGString();
+            const img = new Image();
+            const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+
+            img.onload = () => {
+                const scale = 2; // 2배율 고해상도 출력
+                const canvas = document.createElement('canvas');
+                canvas.width = width * scale;
+                canvas.height = height * scale;
+                const ctx = canvas.getContext('2d');
+                ctx.scale(scale, scale);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0);
+                URL.revokeObjectURL(url);
+
+                canvas.toBlob((pngBlob) => {
+                    if (pngBlob) {
+                        triggerDownload(pngBlob, `${baseName}_${new Date().toISOString().slice(0, 10)}.png`);
+                        showToast('고해상도 PNG 이미지로 저장되었습니다.');
+                    }
+                }, 'image/png');
+            };
+            img.src = url;
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    applyLoadedFlowchartData(parsed, file.name.replace(/\.json$/i, ''));
+                } catch (err) {
+                    showToast('JSON 파일을 읽는 중 오류가 발생했습니다.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function handleResetClick() {
+            if (!btnReset.classList.contains('confirming')) {
+                btnReset.classList.add('confirming');
+                btnReset.textContent = '정말 초기화?';
+                clearTimeout(resetConfirmTimer);
+                resetConfirmTimer = setTimeout(() => {
+                    btnReset.classList.remove('confirming');
+                    btnReset.textContent = '초기화';
+                }, 3000);
+            } else {
+                clearTimeout(resetConfirmTimer);
+                btnReset.classList.remove('confirming');
+                btnReset.textContent = '초기화';
+                pushHistory();
+                state = {
+                    title: '새 플로우차트',
+                    description: '',
+                    routingMode: 'orthogonal',
+                    zones: [],
+                    nodes: [],
+                    edges: []
+                };
+                clearSelection();
+                render();
+                showToast('캔버스가 초기화되었습니다.');
+            }
+        }
+
+        // 상단 툴바 및 문서 카드 이벤트 연결
+        function openDocumentPanel() {
+            clearSelection();
+            inspector.classList.remove('collapsed');
+            render();
+            const titleInp = document.getElementById('insp-doc-title');
+            if (titleInp) titleInp.focus();
+        }
+
+        docHeaderCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+        docHeaderCard.addEventListener('click', openDocumentPanel);
+
+        document.getElementById('btn-add-start-end').addEventListener('click', () => addNode('start_end'));
+        document.getElementById('btn-add-process').addEventListener('click', () => addNode('process'));
+        document.getElementById('btn-add-decision').addEventListener('click', () => addNode('decision'));
+        document.getElementById('btn-add-io').addEventListener('click', () => addNode('io'));
+        document.getElementById('btn-add-subroutine').addEventListener('click', () => addNode('subroutine'));
+        document.getElementById('btn-add-zone').addEventListener('click', addZone);
+
+        document.querySelectorAll('#align-toolbar-group .align-btn').forEach(btn => {
+            btn.addEventListener('click', () => alignSelectedNodes(btn.dataset.align));
+        });
+
+        btnRoutingToggle.addEventListener('click', () => {
+            pushHistory();
+            state.routingMode = state.routingMode === 'orthogonal' ? 'bezier' : 'orthogonal';
+            render();
+        });
+
+        btnUndo.addEventListener('click', undo);
+        btnRedo.addEventListener('click', redo);
+        document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(view.scale + 0.15));
+        document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(view.scale - 0.15));
+        document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+
+        btnPanMode.addEventListener('click', () => {
+            isPanMode = !isPanMode;
+            btnPanMode.classList.toggle('active-toggle', isPanMode);
+            viewport.classList.toggle('pan-mode', isPanMode);
+        });
+
+        document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
+            inspector.classList.toggle('collapsed');
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+        document.getElementById('btn-import-json').addEventListener('click', () => {
+            document.getElementById('file-input').click();
+        });
+        document.getElementById('file-input').addEventListener('change', importJSON);
+        document.getElementById('linked-file-fallback-input').addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const expectedAlias = event.target.dataset.expectedAlias || file.name.replace(/\.json$/i, '');
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    applyLoadedFlowchartData(parsed, expectedAlias);
+                } catch (err) {
+                    showToast('선택한 JSON 파일을 읽는 중 오류가 발생했습니다.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        });
+
+        document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
+        document.getElementById('btn-export-png').addEventListener('click', exportPNG);
+        btnReset.addEventListener('click', handleResetClick);
+
+        // 앱 초기화
+        loadLocal();
+        applyViewTransform();
+        updateHistoryButtons();
+        render();
+    </script>
+</body>
+
+</html>
