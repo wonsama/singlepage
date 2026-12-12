@@ -338,6 +338,12 @@
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
         }
 
+        .zone-box.zone-drag-child {
+            outline: 2px dashed rgba(37, 99, 235, 0.72);
+            outline-offset: 2px;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
         .zone-title {
             position: absolute;
             top: 10px;
@@ -522,6 +528,14 @@
             box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
         }
 
+        .flow-node.start_end.zone-drag-child,
+        .flow-node.process.zone-drag-child,
+        .flow-node.subroutine.zone-drag-child {
+            outline: 2px dashed rgba(37, 99, 235, 0.75);
+            outline-offset: 2px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+        }
+
         /* 의사결정 (decision) */
         .flow-node.decision {
             width: 168px;
@@ -547,6 +561,10 @@
 
         .flow-node.selected svg.shape-bg {
             filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.8));
+        }
+
+        .flow-node.zone-drag-child svg.shape-bg {
+            filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.65));
         }
 
         .node-text {
@@ -749,24 +767,59 @@
             line-height: 1.45;
         }
 
-        .color-row {
+        .color-palette-wrap {
             display: flex;
-            align-items: center;
-            gap: 5px;
-            flex-wrap: wrap;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 4px;
         }
 
         .swatch {
-            width: 24px;
-            height: 24px;
-            border-radius: 5px;
-            border: 1px solid rgba(0, 0, 0, 0.22);
+            width: 100%;
+            height: 22px;
+            border-radius: 4px;
+            border: 1px solid rgba(15, 23, 42, 0.22);
             cursor: pointer;
-            transition: transform 0.1s ease;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
         }
 
         .swatch:hover {
-            transform: scale(1.12);
+            transform: scale(1.14);
+            z-index: 2;
+        }
+
+        .swatch.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 3px var(--primary);
+            z-index: 1;
+        }
+
+        .color-custom-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .color-custom-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-sub);
+        }
+
+        .color-hex-code {
+            font-size: 11.5px;
+            font-family: Consolas, "Courier New", monospace;
+            color: var(--text-main);
+            background: #f8fafc;
+            border: 1px solid var(--grid-color);
+            border-radius: 4px;
+            padding: 2px 6px;
+            text-transform: uppercase;
         }
 
         input[type="color"] {
@@ -1425,6 +1478,35 @@
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
         }
 
+        // 테두리 색상으로부터 어울리는 파스텔 배경색 자동 산출 (커스텀 HEX 포함)
+        function derivePastelBg(borderHex, whiteMix = 0.84) {
+            let c = (borderHex || '#2563eb').replace('#', '').trim();
+            if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
+            if (!/^[0-9a-f]{6}$/i.test(c)) return '#eff6ff';
+            const r = parseInt(c.substr(0, 2), 16);
+            const g = parseInt(c.substr(2, 2), 16);
+            const b = parseInt(c.substr(4, 2), 16);
+            const mix = (ch) => Math.round(ch * (1 - whiteMix) + 255 * whiteMix);
+            const toHex = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+            return `#${toHex(mix(r))}${toHex(mix(g))}${toHex(mix(b))}`;
+        }
+
+        function deriveZoneBgColor(borderHex) {
+            return derivePastelBg(borderHex, 0.78);
+        }
+
+        function deriveNodeBgColor(borderHex) {
+            return derivePastelBg(borderHex, 0.86);
+        }
+
+        function getZoneFillRgba(zone) {
+            return hexToRgba(deriveZoneBgColor(zone.borderColor), zone.opacity ?? 0.5);
+        }
+
+        function getNodeBgColor(node) {
+            return deriveNodeBgColor(node.borderColor);
+        }
+
         // 노드 타입별 크기 반환
         function getNodeSize(node) {
             switch (node.type) {
@@ -1436,6 +1518,54 @@
                 case 'process':
                 default: return { w: 154, h: 64 };
             }
+        }
+
+        // 영역 박스 내부에 완전히 포함된 하위 노드 및 하위 영역 박스 추출
+        function getContainedItemsForZone(parentZone) {
+            const px1 = parentZone.x;
+            const py1 = parentZone.y;
+            const px2 = parentZone.x + parentZone.width;
+            const py2 = parentZone.y + parentZone.height;
+
+            const childNodes = [];
+            state.nodes.forEach(node => {
+                const s = getNodeSize(node);
+                const isFullyInside =
+                    node.x >= px1 &&
+                    node.y >= py1 &&
+                    node.x + s.w <= px2 &&
+                    node.y + s.h <= py2;
+                if (isFullyInside) {
+                    childNodes.push({ id: node.id, origX: node.x, origY: node.y });
+                }
+            });
+
+            const childZones = [];
+            state.zones.forEach(z => {
+                if (z.id === parentZone.id) return;
+                const isSameRect =
+                    z.x === parentZone.x &&
+                    z.y === parentZone.y &&
+                    z.width === parentZone.width &&
+                    z.height === parentZone.height;
+                if (isSameRect) return;
+
+                const isFullyInside =
+                    z.x >= px1 &&
+                    z.y >= py1 &&
+                    z.x + z.width <= px2 &&
+                    z.y + z.height <= py2;
+                if (isFullyInside) {
+                    childZones.push({ id: z.id, origX: z.x, origY: z.y });
+                }
+            });
+
+            return {
+                childNodes,
+                childZones,
+                childNodeIdSet: new Set(childNodes.map(c => c.id)),
+                childZoneIdSet: new Set(childZones.map(c => c.id))
+            };
         }
 
         // 선 색상별 SVG 화살표 마커 동적 생성
@@ -1568,14 +1698,15 @@
         function renderZones() {
             zonesContainer.innerHTML = '';
             state.zones.forEach(zone => {
+                const isDragChild = Boolean(dragZoneInfo && dragZoneInfo.childZoneIdSet.has(zone.id));
                 const el = document.createElement('div');
-                el.className = 'zone-box' + (zone.id === selectedZoneId ? ' selected' : '');
+                el.className = 'zone-box' + (zone.id === selectedZoneId ? ' selected' : '') + (isDragChild ? ' zone-drag-child' : '');
                 el.style.left = zone.x + 'px';
                 el.style.top = zone.y + 'px';
                 el.style.width = zone.width + 'px';
                 el.style.height = zone.height + 'px';
                 el.style.border = `2.2px ${zone.borderStyle} ${zone.borderColor}`;
-                el.style.backgroundColor = hexToRgba(zone.bgColor, zone.opacity ?? 0.4);
+                el.style.backgroundColor = getZoneFillRgba(zone);
 
                 const titleBadge = document.createElement('div');
                 titleBadge.className = 'zone-title';
@@ -1608,20 +1739,27 @@
                 });
                 el.appendChild(resizeHandle);
 
-                // 영역 박스 선택 및 이동
+                // 영역 박스 선택 및 이동 (완전히 포함된 하위 노드·하위 영역 박스 동시 이동)
                 el.addEventListener('pointerdown', (e) => {
                     if (e.button !== 0) return;
                     e.stopPropagation();
                     closeInlineEditor();
                     pushHistory();
                     const wp = clientToWorld(e.clientX, e.clientY);
+                    const contained = getContainedItemsForZone(zone);
                     selectedZoneId = zone.id;
                     selectedNodeIds.clear();
                     selectedEdgeId = null;
                     dragZoneInfo = {
                         id: zone.id,
+                        origX: zone.x,
+                        origY: zone.y,
                         offsetX: wp.x - zone.x,
-                        offsetY: wp.y - zone.y
+                        offsetY: wp.y - zone.y,
+                        childNodes: contained.childNodes,
+                        childZones: contained.childZones,
+                        childNodeIdSet: contained.childNodeIdSet,
+                        childZoneIdSet: contained.childZoneIdSet
                     };
                     render();
                 });
@@ -1650,29 +1788,31 @@
             state.nodes.forEach(node => {
                 const size = getNodeSize(node);
                 const isSelected = selectedNodeIds.has(node.id);
+                const isDragChild = Boolean(dragZoneInfo && dragZoneInfo.childNodeIdSet.has(node.id));
                 const normalizedType = node.type === 'terminator' ? 'start_end' : node.type;
                 const el = document.createElement('div');
-                el.className = `flow-node ${normalizedType}` + (isSelected ? ' selected' : '');
+                el.className = `flow-node ${normalizedType}` + (isSelected ? ' selected' : '') + (isDragChild ? ' zone-drag-child' : '');
+                const nodeBg = getNodeBgColor(node);
                 el.style.left = node.x + 'px';
                 el.style.top = node.y + 'px';
                 el.style.width = size.w + 'px';
                 el.style.height = size.h + 'px';
-                el.style.color = getContrastText(node.bgColor);
+                el.style.color = getContrastText(nodeBg);
 
                 if (normalizedType === 'decision') {
                     el.innerHTML = `
           <svg class="shape-bg" viewBox="0 0 168 100" preserveAspectRatio="none">
-            <polygon points="84,2 166,50 84,98 2,50" fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="2.4" />
+            <polygon points="84,2 166,50 84,98 2,50" fill="${nodeBg}" stroke="${node.borderColor}" stroke-width="2.4" />
           </svg>
         `;
                 } else if (normalizedType === 'io') {
                     el.innerHTML = `
           <svg class="shape-bg" viewBox="0 0 160 64" preserveAspectRatio="none">
-            <polygon points="24,2 158,2 136,62 2,62" fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="2.4" />
+            <polygon points="24,2 158,2 136,62 2,62" fill="${nodeBg}" stroke="${node.borderColor}" stroke-width="2.4" />
           </svg>
         `;
                 } else {
-                    el.style.backgroundColor = node.bgColor;
+                    el.style.backgroundColor = nodeBg;
                     el.style.borderColor = node.borderColor;
                 }
 
@@ -1908,11 +2048,84 @@
             el.select();
         }
 
+        // 공통 색상 팔레트 템플릿 (10계열 x 3단계 + Custom 1)
+        // 열: Slate, Red, Orange, Amber, Emerald, Teal, Sky, Blue, Indigo, Purple
+        const BORDER_PALETTE_30 = [
+            // 1행: 밝은 원색 (400)
+            '#94a3b8', '#f87171', '#fb923c', '#fbbf24', '#34d399', '#2dd4bf', '#38bdf8', '#60a5fa', '#818cf8', '#c084fc',
+            // 2행: 표준 원색 (600)
+            '#475569', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#9333ea',
+            // 3행: 진한 톤 (800)
+            '#1e293b', '#991b1b', '#9a3412', '#92400e', '#166534', '#115e59', '#075985', '#1e40af', '#3730a3', '#6b21a8'
+        ];
+
+        function renderColorPalette({ colors, dataAttr, inputId, currentColor }) {
+            const normalized = (currentColor || '').toLowerCase();
+            const safeVal = /^#[0-9a-f]{6}$/i.test(normalized) ? normalized : '#2563eb';
+            return `
+          <div class="color-palette-wrap" data-palette-for="${inputId}">
+            <div class="color-grid">
+              ${colors.map(c => {
+                  const isActive = c.toLowerCase() === normalized ? ' active' : '';
+                  return `<div class="swatch${isActive}" role="button" tabindex="0" ${dataAttr}="${c}" style="background:${c}" title="${c.toUpperCase()}" aria-label="색상 ${c.toUpperCase()}"></div>`;
+              }).join('')}
+            </div>
+            <div class="color-custom-row">
+              <input type="color" id="${inputId}" value="${safeVal}" title="사용자 지정 색상 선택" />
+              <span class="color-custom-label">Custom</span>
+              <span class="color-hex-code" id="${inputId}-hex">${safeVal.toUpperCase()}</span>
+            </div>
+          </div>`;
+        }
+
+        function bindColorPalette({ dataAttr, inputId, onInput, onChange }) {
+            const wrap = inspectorContent.querySelector(`[data-palette-for="${inputId}"]`);
+            const picker = document.getElementById(inputId);
+            const hexBadge = document.getElementById(`${inputId}-hex`);
+            if (!wrap || !picker) return;
+
+            const syncUI = (val) => {
+                const lower = (val || '').toLowerCase();
+                if (/^#[0-9a-f]{6}$/i.test(lower)) {
+                    picker.value = lower;
+                    if (hexBadge) hexBadge.textContent = lower.toUpperCase();
+                }
+                wrap.querySelectorAll('.swatch').forEach(sw => {
+                    sw.classList.toggle('active', (sw.getAttribute(dataAttr) || '').toLowerCase() === lower);
+                });
+            };
+
+            wrap.querySelectorAll(`.swatch[${dataAttr}]`).forEach(sw => {
+                const applySwatch = () => {
+                    const color = sw.getAttribute(dataAttr);
+                    syncUI(color);
+                    onChange(color);
+                };
+                sw.addEventListener('click', applySwatch);
+                sw.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        applySwatch();
+                    }
+                });
+            });
+
+            picker.addEventListener('input', (e) => {
+                syncUI(e.target.value);
+                onInput(e.target.value);
+            });
+            picker.addEventListener('change', (e) => {
+                syncUI(e.target.value);
+                onChange(e.target.value);
+            });
+        }
+
         // 우측 속성 및 문서 설정 패널 렌더링
         function renderInspector() {
             if (selectedNodeIds.size > 1) {
                 selectionBadge.textContent = `${selectedNodeIds.size}개 노드 선택됨`;
-                const presets = ['#ffffff', '#e0e7ff', '#dbeafe', '#dcfce7', '#fef3c7', '#fee2e2', '#1e293b'];
+                const firstSelected = state.nodes.find(n => selectedNodeIds.has(n.id));
+                const sampleBorder = firstSelected ? firstSelected.borderColor : '#2563eb';
 
                 inspectorContent.innerHTML = `
         <div class="hint">
@@ -1921,33 +2134,19 @@
         </div>
 
         <div class="field">
-          <label>선택 노드 일괄 배경 색상 변경</label>
-          <div class="color-row">
-            ${presets.map(c => `<div class="swatch" data-bulk-bg="${c}" style="background:${c}"></div>`).join('')}
-            <input type="color" id="insp-bulk-bg" value="#dbeafe" />
-          </div>
-        </div>
-
-        <div class="field">
-          <label>선택 노드 일괄 테두리 색상 변경</label>
-          <div class="color-row">
-            <input type="color" id="insp-bulk-border" value="#2563eb" />
-          </div>
+          <label>선택 노드 일괄 색상 변경 (테두리·배경 자동 연동)</label>
+          ${renderColorPalette({ colors: BORDER_PALETTE_30, dataAttr: 'data-bulk-border', inputId: 'insp-bulk-border', currentColor: sampleBorder })}
         </div>
 
         <button class="danger" id="btn-bulk-del-nodes" style="margin-top:4px;">${iconSvg('ic-delete')}선택된 ${selectedNodeIds.size}개 노드 삭제 (Del)</button>
       `;
 
-                inspectorContent.querySelectorAll('.swatch[data-bulk-bg]').forEach(sw => {
-                    sw.addEventListener('click', () => bulkUpdateSelectedNodes('bgColor', sw.dataset.bulkBg));
+                bindColorPalette({
+                    dataAttr: 'data-bulk-border',
+                    inputId: 'insp-bulk-border',
+                    onInput: (val) => bulkUpdateSelectedNodes('borderColor', val, false),
+                    onChange: (val) => bulkUpdateSelectedNodes('borderColor', val, true)
                 });
-                const bulkBg = document.getElementById('insp-bulk-bg');
-                bulkBg.addEventListener('input', (e) => bulkUpdateSelectedNodes('bgColor', e.target.value));
-                bulkBg.addEventListener('change', (e) => bulkUpdateSelectedNodes('bgColor', e.target.value));
-
-                const bulkBorder = document.getElementById('insp-bulk-border');
-                bulkBorder.addEventListener('input', (e) => bulkUpdateSelectedNodes('borderColor', e.target.value));
-                bulkBorder.addEventListener('change', (e) => bulkUpdateSelectedNodes('borderColor', e.target.value));
 
                 document.getElementById('btn-bulk-del-nodes').addEventListener('click', deleteSelectedItems);
 
@@ -1961,7 +2160,6 @@
                 const fromEdges = state.edges.filter(e => e.to === node.id);
                 const toEdges = state.edges.filter(e => e.from === node.id);
                 const candidateNodes = state.nodes.filter(n => n.id !== node.id);
-                const presets = ['#ffffff', '#e0e7ff', '#dbeafe', '#dcfce7', '#fef3c7', '#fee2e2', '#1e293b'];
 
                 inspectorContent.innerHTML = `
         <div class="field">
@@ -1981,19 +2179,8 @@
         </div>
 
         <div class="field">
-          <label>배경 색상</label>
-          <div class="color-row">
-            ${presets.map(c => `<div class="swatch" data-bg="${c}" style="background:${c}"></div>`).join('')}
-            <input type="color" id="insp-node-bg" value="${node.bgColor}" />
-          </div>
-        </div>
-
-        <div class="field">
-          <label>테두리 색상</label>
-          <div class="color-row">
-            <input type="color" id="insp-node-border" value="${node.borderColor}" />
-            <span style="font-size:12px; color:#64748b;">${node.borderColor}</span>
-          </div>
+          <label>노드 색상 (테두리·배경 자동 연동)</label>
+          ${renderColorPalette({ colors: BORDER_PALETTE_30, dataAttr: 'data-nborder', inputId: 'insp-node-border', currentColor: node.borderColor })}
         </div>
 
         <div class="field">
@@ -2049,16 +2236,12 @@
 
                 document.getElementById('insp-node-type').addEventListener('change', (e) => updateNode(node.id, 'type', e.target.value, true));
                 document.getElementById('insp-node-text').addEventListener('input', (e) => updateNode(node.id, 'text', e.target.value, false));
-                inspectorContent.querySelectorAll('.swatch[data-bg]').forEach(sw => {
-                    sw.addEventListener('click', () => updateNode(node.id, 'bgColor', sw.dataset.bg, true));
+                bindColorPalette({
+                    dataAttr: 'data-nborder',
+                    inputId: 'insp-node-border',
+                    onInput: (val) => updateNode(node.id, 'borderColor', val, false),
+                    onChange: (val) => updateNode(node.id, 'borderColor', val, true)
                 });
-                const bgPicker = document.getElementById('insp-node-bg');
-                bgPicker.addEventListener('input', (e) => updateNode(node.id, 'bgColor', e.target.value, false));
-                bgPicker.addEventListener('change', (e) => updateNode(node.id, 'bgColor', e.target.value, true));
-
-                const borderPicker = document.getElementById('insp-node-border');
-                borderPicker.addEventListener('input', (e) => updateNode(node.id, 'borderColor', e.target.value, false));
-                borderPicker.addEventListener('change', (e) => updateNode(node.id, 'borderColor', e.target.value, true));
 
                 inspectorContent.querySelectorAll('button[data-del-edge]').forEach(btn => {
                     btn.addEventListener('click', () => deleteEdge(btn.dataset.delEdge));
@@ -2079,7 +2262,6 @@
                 selectionBadge.textContent = '연결선 속성';
                 const src = state.nodes.find(n => n.id === edge.from);
                 const dst = state.nodes.find(n => n.id === edge.to);
-                const edgePresets = ['#475569', '#2563eb', '#16a34a', '#d97706', '#dc2626', '#9333ea'];
 
                 inspectorContent.innerHTML = `
         <div class="field">
@@ -2114,10 +2296,7 @@
 
         <div class="field">
           <label>연결선 색상</label>
-          <div class="color-row">
-            ${edgePresets.map(c => `<div class="swatch" data-ecolor="${c}" style="background:${c}"></div>`).join('')}
-            <input type="color" id="insp-edge-color" value="${edge.color}" />
-          </div>
+          ${renderColorPalette({ colors: BORDER_PALETTE_30, dataAttr: 'data-ecolor', inputId: 'insp-edge-color', currentColor: edge.color })}
         </div>
 
         <button class="danger" id="btn-del-edge-main" style="margin-top:4px;">${iconSvg('ic-delete')}연결선 삭제 (Del)</button>
@@ -2126,19 +2305,18 @@
                 document.getElementById('insp-edge-label').addEventListener('input', (e) => updateEdge(edge.id, 'label', e.target.value, false));
                 document.getElementById('insp-edge-style').addEventListener('change', (e) => updateEdge(edge.id, 'style', e.target.value, true));
                 document.getElementById('insp-edge-routing').addEventListener('change', (e) => updateEdge(edge.id, 'routing', e.target.value, true));
-                inspectorContent.querySelectorAll('.swatch[data-ecolor]').forEach(sw => {
-                    sw.addEventListener('click', () => updateEdge(edge.id, 'color', sw.dataset.ecolor, true));
+                bindColorPalette({
+                    dataAttr: 'data-ecolor',
+                    inputId: 'insp-edge-color',
+                    onInput: (val) => updateEdge(edge.id, 'color', val, false),
+                    onChange: (val) => updateEdge(edge.id, 'color', val, true)
                 });
-                const ecPicker = document.getElementById('insp-edge-color');
-                ecPicker.addEventListener('input', (e) => updateEdge(edge.id, 'color', e.target.value, false));
-                ecPicker.addEventListener('change', (e) => updateEdge(edge.id, 'color', e.target.value, true));
                 document.getElementById('btn-del-edge-main').addEventListener('click', deleteSelectedItems);
 
             } else if (selectedZoneId) {
                 const zone = state.zones.find(z => z.id === selectedZoneId);
                 if (!zone) return;
                 selectionBadge.textContent = '영역 박스 속성';
-                const zonePresets = ['#eff6ff', '#ecfdf5', '#fefce8', '#fef2f2', '#f3e8ff', '#f1f5f9'];
 
                 inspectorContent.innerHTML = `
         <div class="field">
@@ -2156,21 +2334,8 @@
         </div>
 
         <div class="field">
-          <label>테두리 및 타이틀 라벨 색상</label>
-          <div class="color-row">
-            ${['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#475569'].map(c =>
-                    `<div class="swatch" data-zbcolor="${c}" style="background:${c}"></div>`
-                ).join('')}
-            <input type="color" id="insp-zone-bcolor" value="${zone.borderColor}" />
-          </div>
-        </div>
-
-        <div class="field">
-          <label>영역 내부 배경 색상</label>
-          <div class="color-row">
-            ${zonePresets.map(c => `<div class="swatch" data-zbg="${c}" style="background:${c}"></div>`).join('')}
-            <input type="color" id="insp-zone-bg" value="${zone.bgColor}" />
-          </div>
+          <label>영역 색상 (테두리·타이틀·내부 자동 연동)</label>
+          ${renderColorPalette({ colors: BORDER_PALETTE_30, dataAttr: 'data-zbcolor', inputId: 'insp-zone-bcolor', currentColor: zone.borderColor })}
         </div>
 
         <div class="row-2col">
@@ -2189,19 +2354,12 @@
 
                 document.getElementById('insp-zone-title').addEventListener('input', (e) => updateZone(zone.id, 'title', e.target.value, false));
                 document.getElementById('insp-zone-bstyle').addEventListener('change', (e) => updateZone(zone.id, 'borderStyle', e.target.value, true));
-                inspectorContent.querySelectorAll('.swatch[data-zbcolor]').forEach(sw => {
-                    sw.addEventListener('click', () => updateZone(zone.id, 'borderColor', sw.dataset.zbcolor, true));
+                bindColorPalette({
+                    dataAttr: 'data-zbcolor',
+                    inputId: 'insp-zone-bcolor',
+                    onInput: (val) => updateZone(zone.id, 'borderColor', val, false),
+                    onChange: (val) => updateZone(zone.id, 'borderColor', val, true)
                 });
-                const zbPicker = document.getElementById('insp-zone-bcolor');
-                zbPicker.addEventListener('input', (e) => updateZone(zone.id, 'borderColor', e.target.value, false));
-                zbPicker.addEventListener('change', (e) => updateZone(zone.id, 'borderColor', e.target.value, true));
-
-                inspectorContent.querySelectorAll('.swatch[data-zbg]').forEach(sw => {
-                    sw.addEventListener('click', () => updateZone(zone.id, 'bgColor', sw.dataset.zbg, true));
-                });
-                const zbgPicker = document.getElementById('insp-zone-bg');
-                zbgPicker.addEventListener('input', (e) => updateZone(zone.id, 'bgColor', e.target.value, false));
-                zbgPicker.addEventListener('change', (e) => updateZone(zone.id, 'bgColor', e.target.value, true));
 
                 document.getElementById('insp-zone-w').addEventListener('change', (e) => {
                     updateZone(zone.id, 'width', Math.max(120, parseInt(e.target.value, 10) || 120), true);
@@ -2562,9 +2720,36 @@
                 const zone = state.zones.find(z => z.id === dragZoneInfo.id);
                 if (zone) {
                     const wp = clientToWorld(e.clientX, e.clientY);
-                    zone.x = Math.max(0, Math.round((wp.x - dragZoneInfo.offsetX) / SNAP_SIZE) * SNAP_SIZE);
-                    zone.y = Math.max(0, Math.round((wp.y - dragZoneInfo.offsetY) / SNAP_SIZE) * SNAP_SIZE);
-                    renderZones();
+                    const nextX = Math.max(0, Math.round((wp.x - dragZoneInfo.offsetX) / SNAP_SIZE) * SNAP_SIZE);
+                    const nextY = Math.max(0, Math.round((wp.y - dragZoneInfo.offsetY) / SNAP_SIZE) * SNAP_SIZE);
+                    if (nextX !== zone.x || nextY !== zone.y) {
+                        const dx = nextX - dragZoneInfo.origX;
+                        const dy = nextY - dragZoneInfo.origY;
+                        zone.x = nextX;
+                        zone.y = nextY;
+
+                        dragZoneInfo.childZones.forEach(item => {
+                            const childZone = state.zones.find(z => z.id === item.id);
+                            if (childZone) {
+                                childZone.x = item.origX + dx;
+                                childZone.y = item.origY + dy;
+                            }
+                        });
+
+                        dragZoneInfo.childNodes.forEach(item => {
+                            const childNode = state.nodes.find(n => n.id === item.id);
+                            if (childNode) {
+                                childNode.x = item.origX + dx;
+                                childNode.y = item.origY + dy;
+                            }
+                        });
+
+                        renderZones();
+                        if (dragZoneInfo.childNodes.length > 0) {
+                            renderNodes();
+                            renderEdges();
+                        }
+                    }
                 }
             } else if (resizeZoneInfo) {
                 const zone = state.zones.find(z => z.id === resizeZoneInfo.id);
@@ -2600,7 +2785,12 @@
                 saveLocal();
             }
             if (dragZoneInfo) {
+                const hadDraggedChildren = dragZoneInfo.childNodes.length > 0 || dragZoneInfo.childZones.length > 0;
                 dragZoneInfo = null;
+                if (hadDraggedChildren) {
+                    renderZones();
+                    renderNodes();
+                }
                 saveLocal();
             }
             if (resizeZoneInfo) {
@@ -2668,11 +2858,11 @@
             pushHistory();
             const id = 'n' + Date.now();
             const presets = {
-                start_end: { text: '시작 / 종료', bg: '#e0e7ff', border: '#4f46e5' },
-                process: { text: '새 처리 단계', bg: '#ffffff', border: '#334155' },
-                decision: { text: '조건 분기?', bg: '#fef3c7', border: '#d97706' },
-                io: { text: '데이터 입출력', bg: '#f1f5f9', border: '#475569' },
-                subroutine: { text: '서브루틴 호출', bg: '#dcfce7', border: '#16a34a' }
+                start_end: { text: '시작 / 종료', border: '#4f46e5' },
+                process: { text: '새 처리 단계', border: '#475569' },
+                decision: { text: '조건 분기?', border: '#d97706' },
+                io: { text: '데이터 입출력', border: '#0284c7' },
+                subroutine: { text: '서브루틴 호출', border: '#16a34a' }
             };
             const p = presets[type] || presets.process;
             state.nodes.push({
@@ -2681,7 +2871,7 @@
                 text: p.text,
                 x,
                 y,
-                bgColor: p.bg,
+                bgColor: deriveNodeBgColor(p.border),
                 borderColor: p.border
             });
             selectedNodeIds = new Set([id]);
@@ -2711,9 +2901,9 @@
                 width: 380,
                 height: 240,
                 borderStyle: 'dashed',
-                borderColor: '#3b82f6',
-                bgColor: '#eff6ff',
-                opacity: 0.45
+                borderColor: '#2563eb',
+                bgColor: deriveZoneBgColor('#2563eb'),
+                opacity: 0.5
             });
             clearSelection();
             selectedZoneId = id;
@@ -2726,19 +2916,27 @@
             if (!node) return;
             if (recordHist) pushHistory();
             node[key] = val;
+            if (key === 'borderColor') {
+                node.bgColor = deriveNodeBgColor(val);
+            }
             renderNodes();
             renderEdges();
-            if (key === 'type' || key === 'bgColor' || key === 'borderColor') {
+            if (key === 'type' || (recordHist && key === 'borderColor')) {
                 renderInspector();
             }
             saveLocal();
         }
 
-        function bulkUpdateSelectedNodes(key, val) {
+        function bulkUpdateSelectedNodes(key, val, recordHist = true) {
             if (selectedNodeIds.size === 0) return;
-            pushHistory();
+            if (recordHist) pushHistory();
             state.nodes.forEach(n => {
-                if (selectedNodeIds.has(n.id)) n[key] = val;
+                if (selectedNodeIds.has(n.id)) {
+                    n[key] = val;
+                    if (key === 'borderColor') {
+                        n.bgColor = deriveNodeBgColor(val);
+                    }
+                }
             });
             renderNodes();
             saveLocal();
@@ -2750,7 +2948,7 @@
             if (recordHist) pushHistory();
             edge[key] = val;
             renderEdges();
-            if (key === 'color') renderInspector();
+            if (recordHist && key === 'color') renderInspector();
             saveLocal();
         }
 
@@ -2759,8 +2957,11 @@
             if (!zone) return;
             if (recordHist) pushHistory();
             zone[key] = val;
+            if (key === 'borderColor') {
+                zone.bgColor = deriveZoneBgColor(val);
+            }
             renderZones();
-            if (key === 'borderColor' || key === 'bgColor') renderInspector();
+            if (recordHist && key === 'borderColor') renderInspector();
             saveLocal();
         }
 
@@ -2966,7 +3167,7 @@
                 const badgeW = Math.max(60, measureTextUnits(tText) * 7.8 + 20);
                 zonesXml += `<g>
         <rect x="${z.x + offsetX}" y="${z.y + offsetY}" width="${z.width}" height="${z.height}" rx="12"
-              fill="${hexToRgba(z.bgColor, z.opacity ?? 0.4)}" stroke="${z.borderColor}" stroke-width="2.2" ${dash} />
+              fill="${getZoneFillRgba(z)}" stroke="${z.borderColor}" stroke-width="2.2" ${dash} />
         <rect x="${z.x + offsetX + 12}" y="${z.y + offsetY + 10}" width="${badgeW}" height="24" rx="6" fill="${z.borderColor}" />
         <text x="${z.x + offsetX + 22}" y="${z.y + offsetY + 26}" font-family="Malgun Gothic, sans-serif" font-size="12.5" font-weight="700" fill="${getContrastText(z.borderColor)}">${escapeXml(tText)}</text>
       </g>`;
@@ -2999,17 +3200,18 @@
                 const s = getNodeSize(n);
                 const nx = n.x + offsetX;
                 const ny = n.y + offsetY;
-                const tc = getContrastText(n.bgColor);
+                const nodeBg = getNodeBgColor(n);
+                const tc = getContrastText(nodeBg);
                 const normalizedType = n.type === 'terminator' ? 'start_end' : n.type;
 
                 if (normalizedType === 'decision') {
-                    nodesXml += `<polygon points="${nx + s.w / 2},${ny + 2} ${nx + s.w - 2},${ny + s.h / 2} ${nx + s.w / 2},${ny + s.h - 2} ${nx + 2},${ny + s.h / 2}" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                    nodesXml += `<polygon points="${nx + s.w / 2},${ny + 2} ${nx + s.w - 2},${ny + s.h / 2} ${nx + s.w / 2},${ny + s.h - 2} ${nx + 2},${ny + s.h / 2}" fill="${nodeBg}" stroke="${n.borderColor}" stroke-width="2.4" />`;
                 } else if (normalizedType === 'io') {
-                    nodesXml += `<polygon points="${nx + 24},${ny + 2} ${nx + s.w - 2},${ny + 2} ${nx + s.w - 24},${ny + s.h - 2} ${nx + 2},${ny + s.h - 2}" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                    nodesXml += `<polygon points="${nx + 24},${ny + 2} ${nx + s.w - 2},${ny + 2} ${nx + s.w - 24},${ny + s.h - 2} ${nx + 2},${ny + s.h - 2}" fill="${nodeBg}" stroke="${n.borderColor}" stroke-width="2.4" />`;
                 } else if (normalizedType === 'start_end') {
-                    nodesXml += `<rect x="${nx}" y="${ny}" width="${s.w}" height="${s.h}" rx="${s.h / 2}" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                    nodesXml += `<rect x="${nx}" y="${ny}" width="${s.w}" height="${s.h}" rx="${s.h / 2}" fill="${nodeBg}" stroke="${n.borderColor}" stroke-width="2.4" />`;
                 } else {
-                    nodesXml += `<rect x="${nx}" y="${ny}" width="${s.w}" height="${s.h}" rx="8" fill="${n.bgColor}" stroke="${n.borderColor}" stroke-width="2.4" />`;
+                    nodesXml += `<rect x="${nx}" y="${ny}" width="${s.w}" height="${s.h}" rx="8" fill="${nodeBg}" stroke="${n.borderColor}" stroke-width="2.4" />`;
                     if (normalizedType === 'subroutine') {
                         nodesXml += `<line x1="${nx + 10}" y1="${ny}" x2="${nx + 10}" y2="${ny + s.h}" stroke="${n.borderColor}" stroke-width="2" />`;
                         nodesXml += `<line x1="${nx + s.w - 10}" y1="${ny}" x2="${nx + s.w - 10}" y2="${ny + s.h}" stroke="${n.borderColor}" stroke-width="2" />`;
