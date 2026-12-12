@@ -10,7 +10,16 @@
 - **최소 적재 원칙**: 외부 라이브러리를 통째로 복사·번들하지 않습니다. 필요한 기능만 바닐라 JS/CSS/인라인 SVG로 직접 구현하거나, 불가피하게 오픈소스 알고리즘 일부를 발췌할 경우 꼭 필요한 코드만 최소한으로 적재하고 출처와 라이선스를 주석으로 명시합니다.
 - **오프라인 단독 실행**: 모든 HTML 도구는 별도 서버나 빌드 과정 없이 로컬 파일(`file://`)로 직접 열어도 정상 동작해야 합니다.
 
-## 2. 폴더 및 파일 표준 구조
+## 2. 아이콘 전략 (Google Material Icons 인라인 SVG)
+
+- **필요 아이콘만 발췌**: 이모지·외부 아이콘 폰트(Google Fonts CDN 등)·웹폰트 Base64 통째 임베딩 대신 **Google Material Icons / Material Symbols**에서 실제로 사용하는 아이콘의 SVG `<path>`만 선별해 HTML 내부에 포함합니다.
+- **SVG Sprite 재사용 방식**:
+  - HTML 내에 숨김 `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">` 블록을 두고 필요한 아이콘만 `<symbol id="ic-<name>" viewBox="...">`로 등록합니다.
+  - UI에서는 `<svg class="icon" aria-hidden="true"><use href="#ic-<name>"/></svg>` 형태로 호출하고, `fill: currentColor`를 적용해 버튼 상태(`hover`, `disabled`, `active`, `danger`)와 색상이 자동 연동되도록 합니다.
+  - 아이콘 단독 버튼에는 반드시 `title` 및 `aria-label` 속성을 부여해 직관성과 접근성을 보장합니다.
+- **출처 및 라이선스 주석**: SVG Sprite 상단에 `<!-- Google Material Icons / Symbols (Apache-2.0) -->` 주석을 명시합니다.
+
+## 3. 폴더 및 파일 표준 구조
 
 각 도구는 워크스페이스 루트에 `<번호>_<이름>/` 형식의 폴더로 관리합니다.
 
@@ -35,7 +44,7 @@
 
 - 버전은 SemVer(`major.minor.patch`) 형식을 따르며, 신규 폴더 최초 배포 버전은 `0.1.0`으로 시작합니다.
 
-## 3. 워크스페이스 스킬
+## 4. 워크스페이스 스킬
 
 - **`todo` 스킬** (`.agents/skills/todo/SKILL.md`): `todo` 또는 `todo <번호>` 요청 시 대상 폴더의 `todo.md`를 분석·검토하고 작업 계획을 보고합니다.
 - **`push` 스킬** (`.agents/skills/push/SKILL.md`): `push` 또는 `push <번호> [major|minor|patch]` 요청 시 외부 의존성 점검, `info.json` 버전 상승, `history/<버전>.md` 기록, 해당 폴더 `todo.md` 초기화 후 커밋 및 푸시를 수행합니다.
