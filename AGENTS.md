@@ -25,12 +25,25 @@
 
 ```text
 <N>_<name>/
-├── <N>_<name>.html        # 메인 단일 HTML 파일
+├── <N>_<name>.html        # 메인 단일 HTML 파일 (개발·유지보수용)
+├── <N>_<name>.min.html    # 최대 압축 배포본 (스크립트 자동 생성)
 ├── info.json              # 버전(SemVer) 및 메타 정보
 ├── todo.md                # 할 일 및 요구사항 목록
 └── history/
     └── <major.minor.patch>.md  # 버전별 작업 이력
 ```
+
+### 배포용 압축본(`.min.html`) 자동 생성 규칙 (토큰 절감)
+
+- `<N>_<name>.html`을 신규 생성하거나 수정 완료한 뒤에는 반드시 동일한 폴더에 `<N>_<name>.min.html`을 함께 생성·동기화합니다.
+- **직접 수동 작성 금지**: 토큰 소모와 구문 오류를 막기 위해 에이전트가 `.min.html` 내용을 직접 작성하지 않고, 워크스페이스 공용 스크립트(`.agents/scripts/minify_html.mjs`)를 실행하여 생성합니다.
+  ```bash
+  node .agents/scripts/minify_html.mjs <N>_<name>/<N>_<name>.html
+  # 또는 전체 프로젝트 최신화
+  node .agents/scripts/minify_html.mjs --all --if-stale
+  ```
+- 스크립트는 외부 의존성 검사, `esbuild` AST 압축(오프라인 시 내장 fallback), `node --check` 구문 검증, DOM/SVG ID 일치 검증을 자동으로 수행합니다.
+- `.agents/scripts/`는 개발 보조 빌드 도구이며, 생성 결과물(`.html`, `.min.html`)은 모두 외부 의존성 없이 `file://` 단독 실행을 유지해야 합니다.
 
 ### `info.json` 기본 형식
 

@@ -25,12 +25,16 @@ description: >-
   - 프로젝트 폴더 외 루트/공통 파일(예: `AGENTS.md`, `.agents/`, `README.md`, `.gitignore`)에 변경사항이 있으면 별도 그룹으로 분류합니다.
   - 전체적으로 변경사항이 없으면 안내 후 중단합니다.
 
-## 2. 푸시 전 외부 의존성 검증 (대상 프로젝트 폴더별)
+## 2. 푸시 전 `.min.html` 동기화 및 외부 의존성 검증 (대상 프로젝트 폴더별)
 
-대상 폴더 내 `*.html` 파일에 금지된 외부 참조가 없는지 검사합니다.
-- 검사 대상: `<script[^>]+src=`, `<link[^>]+href=`, `@import`, `https?://`
-- 허용 예외: `http://www.w3.org/2000/svg`, `http://www.w3.org/1999/xlink`, `http://www.w3.org/1998/Math/MathML`
-- 위반 항목이 발견되면 **작업을 중단**하고 파일과 라인 번호를 사용자에게 보고합니다.
+1. **`.min.html` 자동 동기화**:
+   - 대상 폴더에 `<폴더>.html`이 존재할 때 `<폴더>.min.html`이 없거나 원본보다 오래된 경우 공용 스크립트를 실행해 최신화합니다:
+     `node .agents/scripts/minify_html.mjs --if-stale <폴더>`
+2. **외부 의존성 검증**:
+   - 대상 폴더 내 모든 `*.html`(`*.min.html` 포함) 파일에 금지된 외부 참조가 없는지 검사합니다.
+   - 검사 대상: `<script[^>]+src=`, `<link[^>]+href=`, `@import`, `https?://`
+   - 허용 예외: `http://www.w3.org/2000/svg`, `http://www.w3.org/1999/xlink`, `http://www.w3.org/1998/Math/MathML`
+   - 위반 항목이 발견되면 **작업을 중단**하고 파일과 라인 번호를 사용자에게 보고합니다.
 
 ## 3. 버전 결정 및 `info.json` 업데이트 (대상 프로젝트 폴더별)
 
