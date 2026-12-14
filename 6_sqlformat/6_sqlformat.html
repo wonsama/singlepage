@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>6_sqlformat - Oracle 9i SQL 포매터 / 미니파이어</title>
+    <style>
+        :root {
+            --bg-canvas: #f8fafc;
+            --grid-color: #e2e8f0;
+            --panel-bg: #ffffff;
+            --surface-sub: #f8fafc;
+            --surface-hover: #f1f5f9;
+            --border-color: #cbd5e1;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --card-title: #0f172a;
+            --hint-bg: #f1f5f9;
+            --editor-bg: #ffffff;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-light: #eff6ff;
+            --emerald: #059669;
+            --emerald-light: #ecfdf5;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --danger-border: #fecaca;
+            --warn-bg: #fffbeb;
+            --warn-text: #b45309;
+            /* Syntax Highlight (Light) */
+            --hl-sel: rgba(37, 99, 235, 0.22);
+            --tok-kw: #1d4ed8;
+            --tok-type: #0f766e;
+            --tok-fn: #7c3aed;
+            --tok-str: #047857;
+            --tok-num: #c2410c;
+            --tok-cmt: #64748b;
+            --tok-hint: #b45309;
+            --tok-hint-bg: rgba(245, 158, 11, 0.16);
+            --tok-oj: #be123c;
+            --tok-oj-bg: rgba(244, 63, 94, 0.12);
+            --tok-param: #db2777;
+            --tok-tag: #0284c7;
+            --tok-op: #475569;
+            --tok-qid: #9333ea;
+        }
+
+        body.dark-mode {
+            --bg-canvas: #0f172a;
+            --grid-color: #1e293b;
+            --panel-bg: #1e293b;
+            --surface-sub: #0f172a;
+            --surface-hover: #334155;
+            --border-color: #334155;
+            --text-main: #f1f5f9;
+            --text-sub: #cbd5e1;
+            --card-title: #f8fafc;
+            --hint-bg: #0f172a;
+            --editor-bg: #0f172a;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --primary-light: rgba(59, 130, 246, 0.22);
+            --emerald: #34d399;
+            --emerald-light: rgba(16, 185, 129, 0.2);
+            --danger: #f87171;
+            --danger-bg: rgba(239, 68, 68, 0.2);
+            --danger-border: rgba(248, 113, 113, 0.45);
+            --warn-bg: rgba(245, 158, 11, 0.16);
+            --warn-text: #fbbf24;
+            /* Syntax Highlight (Dark) */
+            --hl-sel: rgba(96, 165, 250, 0.28);
+            --tok-kw: #60a5fa;
+            --tok-type: #2dd4bf;
+            --tok-fn: #c084fc;
+            --tok-str: #34d399;
+            --tok-num: #fb923c;
+            --tok-cmt: #94a3b8;
+            --tok-hint: #fbbf24;
+            --tok-hint-bg: rgba(245, 158, 11, 0.2);
+            --tok-oj: #fb7185;
+            --tok-oj-bg: rgba(244, 63, 94, 0.2);
+            --tok-param: #f472b6;
+            --tok-tag: #38bdf8;
+            --tok-op: #cbd5e1;
+            --tok-qid: #d8b4fe;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: var(--text-main);
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: var(--bg-canvas);
+        }
+
+        /* 상단 반응형 그룹 툴바 (3_flowchart 구조) */
+        header {
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: stretch;
+            padding: 5px 10px;
+            gap: 6px;
+            z-index: 40;
+            flex-shrink: 0;
+        }
+
+        .toolbar-section {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 7px;
+            padding: 3px 6px 5px;
+        }
+
+        .toolbar-section-title {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-sub);
+            letter-spacing: 0.2px;
+            line-height: 1.1;
+            padding-left: 2px;
+            user-select: none;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .sub-divider {
+            width: 1px;
+            height: 18px;
+            background: var(--border-color);
+            margin: 0 2px;
+        }
+
+        .icon {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            flex-shrink: 0;
+            display: inline-block;
+            vertical-align: middle;
+            pointer-events: none;
+        }
+
+        .icon-sm {
+            width: 13px;
+            height: 13px;
+        }
+
+        button {
+            height: 30px;
+            padding: 0 9px;
+            border: 1px solid var(--border-color);
+            background: var(--panel-bg);
+            color: var(--text-main);
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: all 0.12s ease;
+        }
+
+        header button {
+            height: 26px;
+            padding: 0 7px;
+            border-radius: 5px;
+            font-size: 11.5px;
+        }
+
+        header button.icon-only {
+            width: 26px;
+            padding: 0;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--surface-hover);
+            border-color: var(--text-sub);
+        }
+
+        button:active:not(:disabled) {
+            transform: translateY(0.5px);
+        }
+
+        button:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+        }
+
+        button.active-toggle {
+            background: var(--primary-light);
+            color: var(--primary);
+            border-color: var(--primary);
+            box-shadow: inset 0 0 0 1px var(--primary);
+        }
+
+        button.danger {
+            color: var(--danger);
+            border-color: var(--danger-border);
+            background: var(--panel-bg);
+        }
+
+        button.danger:hover:not(:disabled) {
+            background: var(--danger-bg);
+        }
+
+        button.danger.confirming {
+            background: var(--danger);
+            color: #ffffff;
+            border-color: var(--danger);
+        }
+
+        /* 메인 작업 공간 */
+        .workspace {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        #stage {
+            flex: 1;
+            min-width: 0;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 10px;
+            background-color: var(--bg-canvas);
+            background-image:
+                linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+            background-size: 20px 20px;
+            min-height: 0;
+        }
+
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .card:focus-within {
+            border-color: var(--primary);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            background: var(--surface-sub);
+            border-bottom: 1px solid var(--grid-color);
+            flex-shrink: 0;
+        }
+
+        .card-title-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .card-title {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--card-title);
+            white-space: nowrap;
+        }
+
+        .card-title-wrap .icon.in {
+            color: var(--primary);
+        }
+
+        .card-title-wrap .icon.out {
+            color: var(--emerald);
+        }
+
+        .count-pill {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 8px;
+            border-radius: 99px;
+            background: var(--primary-light);
+            color: var(--primary);
+            white-space: nowrap;
+        }
+
+        .count-pill.out {
+            background: var(--emerald-light);
+            color: var(--emerald);
+        }
+
+        .card-tools {
+            display: inline-flex;
+            gap: 4px;
+        }
+
+        .card-tools button {
+            height: 24px;
+            padding: 0 7px;
+            font-size: 11px;
+        }
+
+        .code-editor {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+            background: var(--editor-bg);
+            overflow: hidden;
+        }
+
+        .line-gutter {
+            flex-shrink: 0;
+            min-width: 44px;
+            padding: 10px 8px 28px 6px;
+            background: var(--surface-sub);
+            border-right: 1px solid var(--grid-color);
+            color: var(--text-sub);
+            font-family: "D2Coding", Consolas, "Liberation Mono", Menlo, Monaco, monospace;
+            font-size: 13px;
+            line-height: 21px;
+            text-align: right;
+            user-select: none;
+            overflow: hidden;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .line-gutter .line-num {
+            display: block;
+            height: 21px;
+            line-height: 21px;
+            opacity: 0.6;
+        }
+
+        .line-gutter .line-num.active {
+            color: var(--primary);
+            font-weight: 800;
+            opacity: 1;
+        }
+
+        /* 구문 강조 오버레이 스택 */
+        .code-stack {
+            flex: 1;
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            background: var(--editor-bg);
+        }
+
+        .code-highlight,
+        .code-stack textarea {
+            font-family: "D2Coding", Consolas, "Liberation Mono", Menlo, Monaco, monospace;
+            font-size: 13px;
+            line-height: 21px;
+            padding: 10px 12px;
+            letter-spacing: 0;
+            font-kerning: none;
+            font-variant-ligatures: none;
+            white-space: pre;
+            tab-size: 4;
+            border: none;
+            margin: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .code-highlight {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            color: var(--text-main);
+            background: transparent;
+            z-index: 1;
+            display: none;
+        }
+
+        .code-editor.hl-on .code-highlight {
+            display: block;
+        }
+
+        .code-stack textarea {
+            position: relative;
+            z-index: 2;
+            color: var(--text-main);
+            background: transparent;
+            resize: none;
+            outline: none;
+            overflow: auto;
+            display: block;
+        }
+
+        .code-editor.hl-on .code-stack textarea {
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            caret-color: var(--text-main);
+        }
+
+        .code-editor.hl-on .code-stack textarea::selection {
+            background: var(--hl-sel);
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .code-stack textarea::placeholder {
+            color: var(--text-sub);
+            -webkit-text-fill-color: var(--text-sub);
+            opacity: 0.7;
+        }
+
+        /* SQL 토큰 색상 (한글 포함 가능한 주석은 기울임/굵기 배제하여 커서 정렬 100% 유지) */
+        .tok-kw {
+            color: var(--tok-kw);
+            font-weight: 700;
+        }
+
+        .tok-type {
+            color: var(--tok-type);
+            font-weight: 700;
+        }
+
+        .tok-fn {
+            color: var(--tok-fn);
+        }
+
+        .tok-str {
+            color: var(--tok-str);
+        }
+
+        .tok-num {
+            color: var(--tok-num);
+        }
+
+        .tok-cmt {
+            color: var(--tok-cmt);
+        }
+
+        .tok-hint {
+            color: var(--tok-hint);
+            background: var(--tok-hint-bg);
+            border-radius: 3px;
+        }
+
+        .tok-oj {
+            color: var(--tok-oj);
+            background: var(--tok-oj-bg);
+            font-weight: 700;
+            border-radius: 3px;
+        }
+
+        .tok-param {
+            color: var(--tok-param);
+        }
+
+        .tok-tag {
+            color: var(--tok-tag);
+        }
+
+        .tok-op {
+            color: var(--tok-op);
+        }
+
+        .tok-qid {
+            color: var(--tok-qid);
+        }
+
+        .card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 3px 10px;
+            background: var(--surface-sub);
+            border-top: 1px solid var(--grid-color);
+            font-size: 11px;
+            color: var(--text-sub);
+            flex-shrink: 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 우측 속성 패널 (Inspector) */
+        aside {
+            width: 325px;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border-color);
+            padding: 14px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 30;
+            flex-shrink: 0;
+        }
+
+        aside.collapsed {
+            display: none;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--grid-color);
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .panel-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        #inspector-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-sub);
+        }
+
+        .stat-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+
+        .stat-box b {
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chip-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 7px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .chip {
+            font-family: "D2Coding", Consolas, monospace;
+            font-size: 11.5px;
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--panel-bg);
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .chip:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .chip.param {
+            border-color: var(--tok-param);
+            color: var(--tok-param);
+        }
+
+        .chip small {
+            opacity: 0.7;
+            margin-left: 4px;
+        }
+
+        .legend-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px 8px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 7px 9px;
+            font-size: 11.5px;
+            font-family: "D2Coding", Consolas, monospace;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .link-empty {
+            font-size: 12px;
+            color: var(--text-sub);
+            padding: 4px;
+            line-height: 1.5;
+        }
+
+        .warn-box {
+            font-size: 12px;
+            line-height: 1.55;
+            background: var(--warn-bg);
+            color: var(--warn-text);
+            border: 1px solid var(--warn-text);
+            border-radius: 8px;
+            padding: 8px 10px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.58;
+            background: var(--hint-bg);
+            padding: 10px 11px;
+            border-radius: 8px;
+            border: 1px solid var(--grid-color);
+        }
+
+        .hint b {
+            color: var(--text-main);
+        }
+
+        .hint code {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 0 4px;
+            font-size: 11px;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            z-index: 100;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @media (max-width: 900px) {
+            aside {
+                position: absolute;
+                right: 0;
+                top: 0;
+                bottom: 0;
+                width: 300px;
+                box-shadow: -4px 0 18px rgba(15, 23, 42, 0.22);
+            }
+
+            #stage {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Google Material Icons / Symbols (Apache-2.0) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+        <symbol id="ic-format-align" viewBox="0 0 24 24">
+            <path d="M15 15H3v2h12v-2zm0-8H3v2h12V7zM3 13h18v-2H3v2zm0 8h18v-2H3v2zM3 3v2h18V3H3z" />
+        </symbol>
+        <symbol id="ic-compress" viewBox="0 0 24 24">
+            <path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
+        </symbol>
+        <symbol id="ic-play" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+        </symbol>
+        <symbol id="ic-sync" viewBox="0 0 24 24">
+            <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" />
+        </symbol>
+        <symbol id="ic-text-fields" viewBox="0 0 24 24">
+            <path d="M2.5 4v3h5v12h3V7h5V4h-13zm19 5h-9v3h3v7h3v-7h3V9z" />
+        </symbol>
+        <symbol id="ic-code" viewBox="0 0 24 24">
+            <path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
+        </symbol>
+        <symbol id="ic-wrap-text" viewBox="0 0 24 24">
+            <path d="M4 19h6v-2H4v2zM20 5H4v2h16V5zm-3 6H4v2h13.25c1.1 0 2 .9 2 2s-.9 2-2 2H15v-2l-3 3 3 3v-2h2c2.21 0 4-1.79 4-4s-1.79-4-4-4z" />
+        </symbol>
+        <symbol id="ic-comment" viewBox="0 0 24 24">
+            <path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM18 14H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z" />
+        </symbol>
+        <symbol id="ic-lightbulb" viewBox="0 0 24 24">
+            <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z" />
+        </symbol>
+        <symbol id="ic-upload-file" viewBox="0 0 24 24">
+            <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" />
+        </symbol>
+        <symbol id="ic-delete" viewBox="0 0 24 24">
+            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+        </symbol>
+        <symbol id="ic-arrow-back" viewBox="0 0 24 24">
+            <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+        </symbol>
+        <symbol id="ic-copy" viewBox="0 0 24 24">
+            <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+        </symbol>
+        <symbol id="ic-download" viewBox="0 0 24 24">
+            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+        </symbol>
+        <symbol id="ic-database" viewBox="0 0 24 24">
+            <path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z" />
+        </symbol>
+        <symbol id="ic-dark-mode" viewBox="0 0 24 24">
+            <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
+        </symbol>
+        <symbol id="ic-light-mode" viewBox="0 0 24 24">
+            <path
+                d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z" />
+        </symbol>
+        <symbol id="ic-panel" viewBox="0 0 24 24">
+            <path d="M16 20H2V4h14v16zm2-12h4V4h-4v4zm0 12h4v-4h-4v4zm0-6h4v-4h-4v4z" />
+        </symbol>
+        <symbol id="ic-restart" viewBox="0 0 24 24">
+            <path
+                d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6 0 2.97-2.17 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93 0-4.42-3.58-8-8-8zm-6 8c0-1.65.67-3.15 1.76-4.24L6.34 7.34A7.901 7.901 0 0 0 4 13c0 4.08 3.05 7.44 7 7.93v-2.02c-2.83-.48-5-2.94-5-5.91z" />
+        </symbol>
+    </svg>
+
+    <!-- 상단 그룹형 컴팩트 툴바 -->
+    <header>
+        <!-- 변환 그룹 -->
+        <section class="toolbar-section" aria-label="변환">
+            <div class="toolbar-section-title">변환 (Oracle 9i)</div>
+            <div class="toolbar-group">
+                <button id="mode-format" class="active-toggle" title="sql-formatter Oracle 9i(PL/SQL) 엔진으로 정렬"><svg class="icon" aria-hidden="true"><use href="#ic-format-align" /></svg>정렬</button>
+                <button id="mode-minify" title="SQL을 공백·줄바꿈 없이 한 줄로 압축"><svg class="icon" aria-hidden="true"><use href="#ic-compress" /></svg>압축</button>
+                <div class="sub-divider"></div>
+                <button id="btn-run" class="primary" title="현재 설정으로 변환 실행 (Ctrl+Enter)"><svg class="icon" aria-hidden="true"><use href="#ic-play" /></svg>실행</button>
+                <button id="opt-auto" class="active-toggle" title="입력 시 자동으로 변환"><svg class="icon" aria-hidden="true"><use href="#ic-sync" /></svg>자동</button>
+            </div>
+        </section>
+
+        <!-- 키워드 그룹 -->
+        <section class="toolbar-section" aria-label="키워드 대소문자">
+            <div class="toolbar-section-title">키워드</div>
+            <div class="toolbar-group">
+                <button id="kw-upper" class="active-toggle" title="키워드·함수·데이터타입을 대문자로"><svg class="icon" aria-hidden="true"><use href="#ic-text-fields" /></svg>UPPER</button>
+                <button id="kw-lower" title="키워드·함수·데이터타입을 소문자로">lower</button>
+                <button id="kw-keep" title="입력한 대소문자를 그대로 유지">유지</button>
+            </div>
+        </section>
+
+        <!-- 들여쓰기 그룹 -->
+        <section class="toolbar-section" aria-label="들여쓰기">
+            <div class="toolbar-section-title">들여쓰기</div>
+            <div class="toolbar-group">
+                <button id="ind-2" title="공백 2칸">2칸</button>
+                <button id="ind-4" class="active-toggle" title="공백 4칸">4칸</button>
+                <button id="ind-tab" title="탭 문자">Tab</button>
+            </div>
+        </section>
+
+        <!-- 정렬 스타일 그룹 (sql-formatter indentStyle + 옵션) -->
+        <section class="toolbar-section" aria-label="정렬 스타일">
+            <div class="toolbar-section-title">정렬 스타일</div>
+            <div class="toolbar-group">
+                <button id="style-standard" class="active-toggle" title="표준 들여쓰기 (standard)">표준</button>
+                <button id="style-tabularLeft" title="키워드 좌측 탭 정렬 (tabularLeft)">좌측</button>
+                <button id="style-tabularRight" title="키워드 우측 탭 정렬 (tabularRight)">우측</button>
+                <div class="sub-divider"></div>
+                <button id="opt-andor-pos" class="active-toggle" title="AND / OR 줄바꿈 위치 전환 (앞 / 뒤)"><svg class="icon" aria-hidden="true"><use href="#ic-wrap-text" /></svg><span id="andor-label">AND/OR 앞</span></button>
+                <button id="opt-comments" class="active-toggle" title="주석 유지 (Oracle /*+ 힌트 */는 항상 보존)"><svg class="icon" aria-hidden="true"><use href="#ic-comment" /></svg>주석 유지</button>
+                <button id="opt-highlight" class="active-toggle" title="입력·결과창 실시간 구문 강조 켜기/끄기"><svg class="icon" aria-hidden="true"><use href="#ic-code" /></svg>구문 강조</button>
+            </div>
+        </section>
+
+        <!-- 편집 그룹 -->
+        <section class="toolbar-section" aria-label="편집">
+            <div class="toolbar-section-title">편집</div>
+            <div class="toolbar-group">
+                <button id="btn-sample" title="Oracle 9i + MyBatis 예제 SQL 불러오기"><svg class="icon" aria-hidden="true"><use href="#ic-lightbulb" /></svg>예제</button>
+                <button id="btn-open" title="SQL 파일 열기"><svg class="icon" aria-hidden="true"><use href="#ic-upload-file" /></svg>파일</button>
+                <button id="btn-apply" title="결과를 입력창으로 가져와 이어서 변환"><svg class="icon" aria-hidden="true"><use href="#ic-arrow-back" /></svg>결과→입력</button>
+                <button class="danger" id="btn-clear" title="입력 지우기"><svg class="icon" aria-hidden="true"><use href="#ic-delete" /></svg>비우기</button>
+            </div>
+        </section>
+
+        <!-- 저장 그룹 -->
+        <section class="toolbar-section" aria-label="저장">
+            <div class="toolbar-section-title">저장</div>
+            <div class="toolbar-group">
+                <button id="btn-copy" title="결과를 클립보드에 복사"><svg class="icon" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                <button id="btn-download" title="결과를 .sql 파일로 저장"><svg class="icon" aria-hidden="true"><use href="#ic-download" /></svg>.sql</button>
+            </div>
+        </section>
+
+        <!-- 기타 그룹 -->
+        <section class="toolbar-section" aria-label="기타">
+            <div class="toolbar-section-title">기타</div>
+            <div class="toolbar-group">
+                <button class="icon-only" id="btn-theme-toggle" title="다크 모드로 전환" aria-label="다크/라이트 테마 전환"><svg class="icon" aria-hidden="true"><use id="theme-icon-use" href="#ic-dark-mode" /></svg></button>
+                <button class="icon-only" id="btn-toggle-inspector" title="우측 속성 패널 접기/펼치기" aria-label="속성 패널 접기/펼치기"><svg class="icon" aria-hidden="true"><use href="#ic-panel" /></svg></button>
+                <button class="danger" id="btn-reset" title="옵션과 입력을 모두 초기 상태로 되돌리기"><svg class="icon" aria-hidden="true"><use href="#ic-restart" /></svg><span id="reset-label">초기화</span></button>
+            </div>
+        </section>
+    </header>
+
+    <!-- 메인 작업 공간 -->
+    <div class="workspace">
+        <div id="stage">
+            <section class="card" aria-label="입력 SQL">
+                <div class="card-header">
+                    <div class="card-title-wrap">
+                        <svg class="icon in" aria-hidden="true"><use href="#ic-database" /></svg>
+                        <span class="card-title">입력 SQL</span>
+                        <span class="count-pill" id="in-count">0자 · 0줄</span>
+                    </div>
+                </div>
+                <div class="code-editor hl-on" id="in-editor">
+                    <div class="line-gutter" id="in-gutter" aria-hidden="true"></div>
+                    <div class="code-stack">
+                        <pre class="code-highlight" id="in-hl" aria-hidden="true"></pre>
+                        <textarea id="in-area" spellcheck="false" wrap="off" placeholder="Oracle 9i SQL을 붙여넣으세요.&#10;(+ ) 외부조인, CONNECT BY 계층쿼리, /*+ 힌트 */, MyBatis #{param} / &lt;if&gt; 태그를 지원합니다."></textarea>
+                    </div>
+                </div>
+                <div class="card-footer"><span id="in-note">Ctrl+Enter: 실행</span><span id="in-cursor">Ln 1, Col 1</span></div>
+            </section>
+
+            <section class="card" aria-label="변환 결과">
+                <div class="card-header">
+                    <div class="card-title-wrap">
+                        <svg class="icon out" aria-hidden="true"><use href="#ic-format-align" /></svg>
+                        <span class="card-title" id="out-title">정렬 결과</span>
+                        <span class="count-pill out" id="out-count">0자 · 0줄</span>
+                    </div>
+                    <div class="card-tools">
+                        <button id="btn-copy2" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                    </div>
+                </div>
+                <div class="code-editor hl-on" id="out-editor">
+                    <div class="line-gutter" id="out-gutter" aria-hidden="true"></div>
+                    <div class="code-stack">
+                        <pre class="code-highlight" id="out-hl" aria-hidden="true"></pre>
+                        <textarea id="out-area" spellcheck="false" wrap="off" readonly placeholder="변환 결과가 여기에 표시됩니다."></textarea>
+                    </div>
+                </div>
+                <div class="card-footer"><span id="out-note">대기 중</span><span id="out-cursor">Ln 1, Col 1</span></div>
+            </section>
+        </div>
+
+        <!-- 우측 속성 패널 -->
+        <aside id="inspector">
+            <div class="panel-header">
+                <span class="panel-title">Oracle 9i SQL 분석</span>
+                <span class="panel-badge" id="selection-badge">문장 0개</span>
+            </div>
+            <div id="inspector-content"></div>
+        </aside>
+    </div>
+
+    <input type="file" id="file-input" accept=".sql,.txt,.xml,.java,.log,text/*" style="display:none" />
+    <div id="toast"></div>
+
+    <script>
+        /*
+         * Embedded SQL Formatter Engine (Oracle PL/SQL dialect only)
+         * Source: sql-formatter v15.10.1 (github.com/sql-formatter-org/sql-formatter)
+         * License: MIT License (tree-shaken to core + plsql dialect only)
+         */
+        var __SQLF=(()=>{var Ze=Object.create;var Q=Object.defineProperty;var Je=Object.getOwnPropertyDescriptor;var et=Object.getOwnPropertyNames;var tt=Object.getPrototypeOf,st=Object.prototype.hasOwnProperty;var rt=(t,e)=>()=>{try{return e||t((e={exports:{}}).exports,e),e.exports}catch(s){throw e=0,s}},it=(t,e)=>{for(var s in e)Q(t,s,{get:e[s],enumerable:!0})},Ie=(t,e,s,r)=>{if(e&&typeof e=="object"||typeof e=="function")for(let E of et(e))!st.call(t,E)&&E!==s&&Q(t,E,{get:()=>e[E],enumerable:!(r=Je(e,E))||r.enumerable});return t};var at=(t,e,s)=>(s=t!=null?Ze(tt(t)):{},Ie(e||!t||!t.__esModule?Q(s,"default",{value:t,enumerable:!0}):s,t)),nt=t=>Ie(Q({},"__esModule",{value:!0}),t);var Ye=rt((We,re)=>{(function(t,e){typeof re=="object"&&re.exports?re.exports=e():t.nearley=e()})(We,function(){function t(n,o,l){return this.id=++t.highestId,this.name=n,this.symbols=o,this.postprocess=l,this}t.highestId=0,t.prototype.toString=function(n){var o=typeof n>"u"?this.symbols.map(d).join(" "):this.symbols.slice(0,n).map(d).join(" ")+" \u25CF "+this.symbols.slice(n).map(d).join(" ");return this.name+" \u2192 "+o};function e(n,o,l,p){this.rule=n,this.dot=o,this.reference=l,this.data=[],this.wantedBy=p,this.isComplete=this.dot===n.symbols.length}e.prototype.toString=function(){return"{"+this.rule.toString(this.dot)+"}, from: "+(this.reference||0)},e.prototype.nextState=function(n){var o=new e(this.rule,this.dot+1,this.reference,this.wantedBy);return o.left=this,o.right=n,o.isComplete&&(o.data=o.build(),o.right=void 0),o},e.prototype.build=function(){var n=[],o=this;do n.push(o.right.data),o=o.left;while(o.left);return n.reverse(),n},e.prototype.finish=function(){this.rule.postprocess&&(this.data=this.rule.postprocess(this.data,this.reference,h.fail))};function s(n,o){this.grammar=n,this.index=o,this.states=[],this.wants={},this.scannable=[],this.completed={}}s.prototype.process=function(n){for(var o=this.states,l=this.wants,p=this.completed,R=0;R<o.length;R++){var u=o[R];if(u.isComplete){if(u.finish(),u.data!==h.fail){for(var _=u.wantedBy,T=_.length;T--;){var O=_[T];this.complete(O,u)}if(u.reference===this.index){var N=u.rule.name;(this.completed[N]=this.completed[N]||[]).push(u)}}}else{var N=u.rule.symbols[u.dot];if(typeof N!="string"){this.scannable.push(u);continue}if(l[N]){if(l[N].push(u),p.hasOwnProperty(N))for(var x=p[N],T=0;T<x.length;T++){var H=x[T];this.complete(u,H)}}else l[N]=[u],this.predict(N)}}},s.prototype.predict=function(n){for(var o=this.grammar.byName[n]||[],l=0;l<o.length;l++){var p=o[l],R=this.wants[n],u=new e(p,0,this.index,R);this.states.push(u)}},s.prototype.complete=function(n,o){var l=n.nextState(o);this.states.push(l)};function r(n,o){this.rules=n,this.start=o||this.rules[0].name;var l=this.byName={};this.rules.forEach(function(p){l.hasOwnProperty(p.name)||(l[p.name]=[]),l[p.name].push(p)})}r.fromCompiled=function(p,o){var l=p.Lexer;p.ParserStart&&(o=p.ParserStart,p=p.ParserRules);var p=p.map(function(u){return new t(u.name,u.symbols,u.postprocess)}),R=new r(p,o);return R.lexer=l,R};function E(){this.reset("")}E.prototype.reset=function(n,o){this.buffer=n,this.index=0,this.line=o?o.line:1,this.lastLineBreak=o?-o.col:0},E.prototype.next=function(){if(this.index<this.buffer.length){var n=this.buffer[this.index++];return n===`
+`&&(this.line+=1,this.lastLineBreak=this.index),{value:n}}},E.prototype.save=function(){return{line:this.line,col:this.index-this.lastLineBreak}},E.prototype.formatError=function(n,o){var l=this.buffer;if(typeof l=="string"){var p=l.split(`
+`).slice(Math.max(0,this.line-5),this.line),R=l.indexOf(`
+`,this.index);R===-1&&(R=l.length);var u=this.index-this.lastLineBreak,_=String(this.line).length;return o+=" at line "+this.line+" col "+u+`:
+
+`,o+=p.map(function(O,N){return T(this.line-p.length+N+1,_)+" "+O},this).join(`
+`),o+=`
+`+T("",_+u)+`^
+`,o}else return o+" at index "+(this.index-1);function T(O,N){var x=String(O);return Array(N-x.length+1).join(" ")+x}};function h(n,o,l){if(n instanceof r)var p=n,l=o;else var p=r.fromCompiled(n,o);this.grammar=p,this.options={keepHistory:!1,lexer:p.lexer||new E};for(var R in l||{})this.options[R]=l[R];this.lexer=this.options.lexer,this.lexerState=void 0;var u=new s(p,0),_=this.table=[u];u.wants[p.start]=[],u.predict(p.start),u.process(),this.current=0}h.fail={},h.prototype.feed=function(n){var o=this.lexer;o.reset(n,this.lexerState);for(var l;;){try{if(l=o.next(),!l)break}catch(fe){var _=new s(this.grammar,this.current+1);this.table.push(_);var p=new Error(this.reportLexerError(fe));throw p.offset=this.current,p.token=fe.token,p}var R=this.table[this.current];this.options.keepHistory||delete this.table[this.current-1];var u=this.current+1,_=new s(this.grammar,u);this.table.push(_);for(var T=l.text!==void 0?l.text:l.value,O=o.constructor===E?l.value:l,N=R.scannable,x=N.length;x--;){var H=N[x],K=H.rule.symbols[H.dot];if(K.test?K.test(O):K.type?K.type===l.type:K.literal===T){var ze=H.nextState({data:O,token:l,isToken:!0,reference:u-1});_.states.push(ze)}}if(_.process(),_.states.length===0){var p=new Error(this.reportError(l));throw p.offset=this.current,p.token=l,p}this.options.keepHistory&&(R.lexerState=o.save()),this.current++}return R&&(this.lexerState=o.save()),this.results=this.finish(),this},h.prototype.reportLexerError=function(n){var o,l,p=n.token;return p?(o="input "+JSON.stringify(p.text[0])+" (lexer error)",l=this.lexer.formatError(p,"Syntax error")):(o="input (lexer error)",l=n.message),this.reportErrorCommon(l,o)},h.prototype.reportError=function(n){var o=(n.type?n.type+" token: ":"")+JSON.stringify(n.value!==void 0?n.value:n),l=this.lexer.formatError(n,"Syntax error");return this.reportErrorCommon(l,o)},h.prototype.reportErrorCommon=function(n,o){var l=[];l.push(n);var p=this.table.length-2,R=this.table[p],u=R.states.filter(function(T){var O=T.rule.symbols[T.dot];return O&&typeof O!="string"});if(u.length===0)l.push("Unexpected "+o+`. I did not expect any more input. Here is the state of my parse table:
+`),this.displayStateStack(R.states,l);else{l.push("Unexpected "+o+`. Instead, I was expecting to see one of the following:
+`);var _=u.map(function(T){return this.buildFirstStateStack(T,[])||[T]},this);_.forEach(function(T){var O=T[0],N=O.rule.symbols[O.dot],x=this.getSymbolDisplay(N);l.push("A "+x+" based on:"),this.displayStateStack(T,l)},this)}return l.push(""),l.join(`
+`)},h.prototype.displayStateStack=function(n,o){for(var l,p=0,R=0;R<n.length;R++){var u=n[R],_=u.rule.toString(u.dot);_===l?p++:(p>0&&o.push("    ^ "+p+" more lines identical to this"),p=0,o.push("    "+_)),l=_}},h.prototype.getSymbolDisplay=function(n){return A(n)},h.prototype.buildFirstStateStack=function(n,o){if(o.indexOf(n)!==-1)return null;if(n.wantedBy.length===0)return[n];var l=n.wantedBy[0],p=[n].concat(o),R=this.buildFirstStateStack(l,p);return R===null?null:[n].concat(R)},h.prototype.save=function(){var n=this.table[this.current];return n.lexerState=this.lexerState,n},h.prototype.restore=function(n){var o=n.index;this.current=o,this.table[o]=n,this.table.splice(o+1),this.lexerState=n.lexerState,this.results=this.finish()},h.prototype.rewind=function(n){if(!this.options.keepHistory)throw new Error("set option `keepHistory` to enable rewinding");this.restore(this.table[n])},h.prototype.finish=function(){var n=[],o=this.grammar.start,l=this.table[this.table.length-1];return l.states.forEach(function(p){p.rule.name===o&&p.dot===p.rule.symbols.length&&p.reference===0&&p.data!==h.fail&&n.push(p)}),n.map(function(p){return p.data})};function A(n){var o=typeof n;if(o==="string")return n;if(o==="object"){if(n.literal)return JSON.stringify(n.literal);if(n instanceof RegExp)return"character matching "+n;if(n.type)return n.type+" token";if(n.test)return"token matching "+String(n.test);throw new Error("Unknown symbol type: "+n)}}function d(n){var o=typeof n;if(o==="string")return n;if(o==="object"){if(n.literal)return JSON.stringify(n.literal);if(n instanceof RegExp)return n.toString();if(n.type)return"%"+n.type;if(n.test)return"<"+String(n.test)+">";throw new Error("Unknown symbol type: "+n)}}return{Parser:h,Grammar:r,Rule:t}})});var Zt={};it(Zt,{formatDialect:()=>Se,plsql:()=>pe});var b=t=>t.flatMap(ot),ot=t=>z(lt(t)).map(Et),Et=t=>t.replace(/ +/g," ").trim(),lt=t=>({type:"mandatory_block",items:ne(t,0)[0]}),ne=(t,e,s)=>{let r=[];for(;t[e];){let[E,h]=pt(t,e);if(r.push(E),e=h,t[e]==="|")e++;else if(t[e]==="}"||t[e]==="]"){if(s!==t[e])throw new Error(`Unbalanced parenthesis in: ${t}`);return e++,[r,e]}else if(e===t.length){if(s)throw new Error(`Unbalanced parenthesis in: ${t}`);return[r,e]}else throw new Error(`Unexpected "${t[e]}"`)}return[r,e]},pt=(t,e)=>{let s=[];for(;;){let[r,E]=ct(t,e);if(r)s.push(r),e=E;else break}return s.length===1?[s[0],e]:[{type:"concatenation",items:s},e]},ct=(t,e)=>{if(t[e]==="{")return mt(t,e+1);if(t[e]==="[")return ht(t,e+1);{let s="";for(;t[e]&&/[A-Za-z0-9_ ]/.test(t[e]);)s+=t[e],e++;return[s,e]}},mt=(t,e)=>{let[s,r]=ne(t,e,"}");return[{type:"mandatory_block",items:s},r]},ht=(t,e)=>{let[s,r]=ne(t,e,"]");return[{type:"optional_block",items:s},r]},z=t=>{if(typeof t=="string")return[t];if(t.type==="concatenation")return t.items.map(z).reduce(ut,[""]);if(t.type==="mandatory_block")return t.items.flatMap(z);if(t.type==="optional_block")return["",...t.items.flatMap(z)];throw new Error(`Unknown node type: ${t}`)},ut=(t,e)=>{let s=[];for(let r of t)for(let E of e)s.push(r+E);return s};var a;(function(t){t.QUOTED_IDENTIFIER="QUOTED_IDENTIFIER",t.IDENTIFIER="IDENTIFIER",t.STRING="STRING",t.VARIABLE="VARIABLE",t.RESERVED_DATA_TYPE="RESERVED_DATA_TYPE",t.RESERVED_PARAMETERIZED_DATA_TYPE="RESERVED_PARAMETERIZED_DATA_TYPE",t.RESERVED_KEYWORD="RESERVED_KEYWORD",t.RESERVED_FUNCTION_NAME="RESERVED_FUNCTION_NAME",t.RESERVED_KEYWORD_PHRASE="RESERVED_KEYWORD_PHRASE",t.RESERVED_DATA_TYPE_PHRASE="RESERVED_DATA_TYPE_PHRASE",t.RESERVED_SET_OPERATION="RESERVED_SET_OPERATION",t.RESERVED_CLAUSE="RESERVED_CLAUSE",t.RESERVED_SELECT="RESERVED_SELECT",t.RESERVED_JOIN="RESERVED_JOIN",t.ARRAY_IDENTIFIER="ARRAY_IDENTIFIER",t.ARRAY_KEYWORD="ARRAY_KEYWORD",t.CASE="CASE",t.END="END",t.WHEN="WHEN",t.ELSE="ELSE",t.THEN="THEN",t.LIMIT="LIMIT",t.BETWEEN="BETWEEN",t.AND="AND",t.OR="OR",t.XOR="XOR",t.OPERATOR="OPERATOR",t.COMMA="COMMA",t.ASTERISK="ASTERISK",t.PROPERTY_ACCESS_OPERATOR="PROPERTY_ACCESS_OPERATOR",t.OPEN_PAREN="OPEN_PAREN",t.CLOSE_PAREN="CLOSE_PAREN",t.LINE_COMMENT="LINE_COMMENT",t.BLOCK_COMMENT="BLOCK_COMMENT",t.DISABLE_COMMENT="DISABLE_COMMENT",t.NUMBER="NUMBER",t.NAMED_PARAMETER="NAMED_PARAMETER",t.QUOTED_PARAMETER="QUOTED_PARAMETER",t.NUMBERED_PARAMETER="NUMBERED_PARAMETER",t.POSITIONAL_PARAMETER="POSITIONAL_PARAMETER",t.CUSTOM_PARAMETER="CUSTOM_PARAMETER",t.DELIMITER="DELIMITER",t.EOF="EOF"})(a=a||(a={}));var oe=t=>({type:a.EOF,raw:"\xABEOF\xBB",text:"\xABEOF\xBB",start:t}),Oe=oe(1/0),U=t=>e=>e.type===t.type&&e.text===t.text,Ee={ARRAY:U({text:"ARRAY",type:a.RESERVED_DATA_TYPE}),BY:U({text:"BY",type:a.RESERVED_KEYWORD}),SET:U({text:"SET",type:a.RESERVED_CLAUSE}),STRUCT:U({text:"STRUCT",type:a.RESERVED_DATA_TYPE}),WINDOW:U({text:"WINDOW",type:a.RESERVED_CLAUSE}),VALUES:U({text:"VALUES",type:a.RESERVED_CLAUSE})},Z=t=>t===a.RESERVED_DATA_TYPE||t===a.RESERVED_KEYWORD||t===a.RESERVED_FUNCTION_NAME||t===a.RESERVED_KEYWORD_PHRASE||t===a.RESERVED_DATA_TYPE_PHRASE||t===a.RESERVED_CLAUSE||t===a.RESERVED_SELECT||t===a.RESERVED_SET_OPERATION||t===a.RESERVED_JOIN||t===a.ARRAY_KEYWORD||t===a.CASE||t===a.END||t===a.WHEN||t===a.ELSE||t===a.THEN||t===a.LIMIT||t===a.BETWEEN||t===a.AND||t===a.OR||t===a.XOR,ye=t=>t===a.AND||t===a.OR||t===a.XOR;var de=["ADD","AGENT","AGGREGATE","ALL","ALTER","AND","ANY","ARROW","AS","ASC","AT","ATTRIBUTE","AUTHID","AVG","BEGIN","BETWEEN","BLOCK","BODY","BOTH","BOUND","BULK","BY","BYTE","CALL","CALLING","CASCADE","CASE","CHARSET","CHARSETFORM","CHARSETID","CHECK","CLOSE","CLUSTER","CLUSTERS","COLAUTH","COLLECT","COLUMNS","COMMENT","COMMIT","COMMITTED","COMPILED","COMPRESS","CONNECT","CONSTANT","CONSTRUCTOR","CONTEXT","CONVERT","COUNT","CRASH","CREATE","CURRENT","CURSOR","CUSTOMDATUM","DANGLING","DATA","DAY","DECLARE","DEFAULT","DEFINE","DELETE","DESC","DETERMINISTIC","DISTINCT","DROP","DURATION","ELEMENT","ELSE","ELSIF","EMPTY","END","ESCAPE","EXCEPT","EXCEPTION","EXCEPTIONS","EXCLUSIVE","EXECUTE","EXISTS","EXIT","EXTERNAL","FETCH","FINAL","FIXED","FOR","FORALL","FORCE","FORM","FROM","FUNCTION","GENERAL","GOTO","GRANT","GROUP","HASH","HAVING","HEAP","HIDDEN","HOUR","IDENTIFIED","IF","IMMEDIATE","IN","INCLUDING","INDEX","INDEXES","INDICATOR","INDICES","INFINITE","INSERT","INSTANTIABLE","INTERFACE","INTERSECT","INTERVAL","INTO","INVALIDATE","IS","ISOLATION","JAVA","LANGUAGE","LARGE","LEADING","LENGTH","LEVEL","LIBRARY","LIKE","LIKE2","LIKE4","LIKEC","LIMIT","LIMITED","LOCAL","LOCK","LOOP","MAP","MAX","MAXLEN","MEMBER","MERGE","MIN","MINUS","MINUTE","MOD","MODE","MODIFY","MONTH","MULTISET","NAME","NAN","NATIONAL","NATIVE","NEW","NOCOMPRESS","NOCOPY","NOT","NOWAIT","NULL","OBJECT","OCICOLL","OCIDATE","OCIDATETIME","OCIDURATION","OCIINTERVAL","OCILOBLOCATOR","OCINUMBER","OCIRAW","OCIREF","OCIREFCURSOR","OCIROWID","OCISTRING","OCITYPE","OF","ON","ONLY","OPAQUE","OPEN","OPERATOR","OPTION","OR","ORACLE","ORADATA","ORDER","OVERLAPS","ORGANIZATION","ORLANY","ORLVARY","OTHERS","OUT","OVERRIDING","PACKAGE","PARALLEL_ENABLE","PARAMETER","PARAMETERS","PARTITION","PASCAL","PIPE","PIPELINED","PRAGMA","PRIOR","PRIVATE","PROCEDURE","PUBLIC","RAISE","RANGE","READ","RECORD","REF","REFERENCE","REM","REMAINDER","RENAME","RESOURCE","RESULT","RETURN","RETURNING","REVERSE","REVOKE","ROLLBACK","ROW","SAMPLE","SAVE","SAVEPOINT","SB1","SB2","SB4","SECOND","SEGMENT","SELECT","SELF","SEPARATE","SEQUENCE","SERIALIZABLE","SET","SHARE","SHORT","SIZE","SIZE_T","SOME","SPARSE","SQL","SQLCODE","SQLDATA","SQLNAME","SQLSTATE","STANDARD","START","STATIC","STDDEV","STORED","STRING","STRUCT","STYLE","SUBMULTISET","SUBPARTITION","SUBSTITUTABLE","SUBTYPE","SUM","SYNONYM","TABAUTH","TABLE","TDO","THE","THEN","TIME","TIMEZONE_ABBR","TIMEZONE_HOUR","TIMEZONE_MINUTE","TIMEZONE_REGION","TO","TRAILING","TRANSAC","TRANSACTIONAL","TRUSTED","TYPE","UB1","UB2","UB4","UNDER","UNION","UNIQUE","UNSIGNED","UNTRUSTED","UPDATE","USE","USING","VALIST","VALUE","VALUES","VARIABLE","VARIANCE","VARRAY","VIEW","VIEWS","VOID","WHEN","WHERE","WHILE","WITH","WORK","WRAPPED","WRITE","YEAR","ZONE"],xe=["ARRAY","BFILE_BASE","BINARY","BLOB_BASE","CHAR VARYING","CHAR_BASE","CHAR","CHARACTER VARYING","CHARACTER","CLOB_BASE","DATE_BASE","DATE","DECIMAL","DOUBLE","FLOAT","INT","INTERVAL DAY","INTERVAL YEAR","LONG","NATIONAL CHAR VARYING","NATIONAL CHAR","NATIONAL CHARACTER VARYING","NATIONAL CHARACTER","NCHAR VARYING","NCHAR","NCHAR","NUMBER_BASE","NUMBER","NUMBERIC","NVARCHAR","PRECISION","RAW","TIMESTAMP","UROWID","VARCHAR","VARCHAR2"];var Ce=["ABS","ACOS","ASIN","ATAN","ATAN2","BITAND","CEIL","COS","COSH","EXP","FLOOR","LN","LOG","MOD","NANVL","POWER","REMAINDER","ROUND","SIGN","SIN","SINH","SQRT","TAN","TANH","TRUNC","WIDTH_BUCKET","CHR","CONCAT","INITCAP","LOWER","LPAD","LTRIM","NLS_INITCAP","NLS_LOWER","NLSSORT","NLS_UPPER","REGEXP_REPLACE","REGEXP_SUBSTR","REPLACE","RPAD","RTRIM","SOUNDEX","SUBSTR","TRANSLATE","TREAT","TRIM","UPPER","NLS_CHARSET_DECL_LEN","NLS_CHARSET_ID","NLS_CHARSET_NAME","ASCII","INSTR","LENGTH","REGEXP_INSTR","ADD_MONTHS","CURRENT_DATE","CURRENT_TIMESTAMP","DBTIMEZONE","EXTRACT","FROM_TZ","LAST_DAY","LOCALTIMESTAMP","MONTHS_BETWEEN","NEW_TIME","NEXT_DAY","NUMTODSINTERVAL","NUMTOYMINTERVAL","ROUND","SESSIONTIMEZONE","SYS_EXTRACT_UTC","SYSDATE","SYSTIMESTAMP","TO_CHAR","TO_TIMESTAMP","TO_TIMESTAMP_TZ","TO_DSINTERVAL","TO_YMINTERVAL","TRUNC","TZ_OFFSET","GREATEST","LEAST","ASCIISTR","BIN_TO_NUM","CAST","CHARTOROWID","COMPOSE","CONVERT","DECOMPOSE","HEXTORAW","NUMTODSINTERVAL","NUMTOYMINTERVAL","RAWTOHEX","RAWTONHEX","ROWIDTOCHAR","ROWIDTONCHAR","SCN_TO_TIMESTAMP","TIMESTAMP_TO_SCN","TO_BINARY_DOUBLE","TO_BINARY_FLOAT","TO_CHAR","TO_CLOB","TO_DATE","TO_DSINTERVAL","TO_LOB","TO_MULTI_BYTE","TO_NCHAR","TO_NCLOB","TO_NUMBER","TO_DSINTERVAL","TO_SINGLE_BYTE","TO_TIMESTAMP","TO_TIMESTAMP_TZ","TO_YMINTERVAL","TO_YMINTERVAL","TRANSLATE","UNISTR","BFILENAME","EMPTY_BLOB,","EMPTY_CLOB","CARDINALITY","COLLECT","POWERMULTISET","POWERMULTISET_BY_CARDINALITY","SET","SYS_CONNECT_BY_PATH","CLUSTER_ID","CLUSTER_PROBABILITY","CLUSTER_SET","FEATURE_ID","FEATURE_SET","FEATURE_VALUE","PREDICTION","PREDICTION_COST","PREDICTION_DETAILS","PREDICTION_PROBABILITY","PREDICTION_SET","APPENDCHILDXML","DELETEXML","DEPTH","EXTRACT","EXISTSNODE","EXTRACTVALUE","INSERTCHILDXML","INSERTXMLBEFORE","PATH","SYS_DBURIGEN","SYS_XMLAGG","SYS_XMLGEN","UPDATEXML","XMLAGG","XMLCDATA","XMLCOLATTVAL","XMLCOMMENT","XMLCONCAT","XMLFOREST","XMLPARSE","XMLPI","XMLQUERY","XMLROOT","XMLSEQUENCE","XMLSERIALIZE","XMLTABLE","XMLTRANSFORM","DECODE","DUMP","ORA_HASH","VSIZE","COALESCE","LNNVL","NULLIF","NVL","NVL2","SYS_CONTEXT","SYS_GUID","SYS_TYPEID","UID","USER","USERENV","AVG","COLLECT","CORR","CORR_S","CORR_K","COUNT","COVAR_POP","COVAR_SAMP","CUME_DIST","DENSE_RANK","FIRST","GROUP_ID","GROUPING","GROUPING_ID","LAST","MAX","MEDIAN","MIN","PERCENTILE_CONT","PERCENTILE_DISC","PERCENT_RANK","RANK","REGR_SLOPE","REGR_INTERCEPT","REGR_COUNT","REGR_R2","REGR_AVGX","REGR_AVGY","REGR_SXX","REGR_SYY","REGR_SXY","STATS_BINOMIAL_TEST","STATS_CROSSTAB","STATS_F_TEST","STATS_KS_TEST","STATS_MODE","STATS_MW_TEST","STATS_ONE_WAY_ANOVA","STATS_T_TEST_ONE","STATS_T_TEST_PAIRED","STATS_T_TEST_INDEP","STATS_T_TEST_INDEPU","STATS_WSR_TEST","STDDEV","STDDEV_POP","STDDEV_SAMP","SUM","VAR_POP","VAR_SAMP","VARIANCE","FIRST_VALUE","LAG","LAST_VALUE","LEAD","NTILE","RATIO_TO_REPORT","ROW_NUMBER","DEREF","MAKE_REF","REF","REFTOHEX","VALUE","CV","ITERATION_NUMBER","PRESENTNNV","PRESENTV","PREVIOUS"];var Rt=b(["SELECT [ALL | DISTINCT | UNIQUE]"]),Tt=b(["WITH","FROM","WHERE","GROUP BY","HAVING","PARTITION BY","ORDER [SIBLINGS] BY","OFFSET","FETCH {FIRST | NEXT}","FOR UPDATE [OF]","INSERT [INTO | ALL INTO]","VALUES","SET","MERGE [INTO]","WHEN [NOT] MATCHED [THEN]","UPDATE SET","RETURNING"]),be=b(["CREATE [GLOBAL TEMPORARY | PRIVATE TEMPORARY | SHARDED | DUPLICATED | IMMUTABLE BLOCKCHAIN | BLOCKCHAIN | IMMUTABLE] TABLE"]),le=b(["CREATE [OR REPLACE] [NO FORCE | FORCE] [EDITIONING | EDITIONABLE | EDITIONABLE EDITIONING | NONEDITIONABLE] VIEW","CREATE MATERIALIZED VIEW","UPDATE [ONLY]","DELETE FROM [ONLY]","DROP TABLE","ALTER TABLE","ADD","DROP {COLUMN | UNUSED COLUMNS | COLUMNS CONTINUE}","MODIFY","RENAME TO","RENAME COLUMN","TRUNCATE TABLE","SET SCHEMA","BEGIN","CONNECT BY","DECLARE","EXCEPT","EXCEPTION","LOOP","START WITH"]),At=b(["UNION [ALL]","MINUS","INTERSECT"]),_t=b(["JOIN","{LEFT | RIGHT | FULL} [OUTER] JOIN","{INNER | CROSS} JOIN","NATURAL [INNER] JOIN","NATURAL {LEFT | RIGHT | FULL} [OUTER] JOIN","{CROSS | OUTER} APPLY"]),Nt=b(["ON {UPDATE | DELETE} [SET NULL]","ON COMMIT","{ROWS | RANGE} BETWEEN"]),St=b([]),pe={name:"plsql",tokenizerOptions:{reservedSelect:Rt,reservedClauses:[...Tt,...be,...le],reservedSetOperations:At,reservedJoins:_t,reservedKeywordPhrases:Nt,reservedDataTypePhrases:St,supportsXor:!0,reservedKeywords:de,reservedDataTypes:xe,reservedFunctionNames:Ce,stringTypes:[{quote:"''-qq",prefixes:["N"]},{quote:"q''",prefixes:["N"]}],identTypes:['""-qq'],identChars:{rest:"$#"},variableTypes:[{regex:"&{1,2}[A-Za-z][A-Za-z0-9_$#]*"}],paramTypes:{numbered:[":"],named:[":"]},operators:["**",":=","%","~=","^=",">>","<<","=>","@","||"],postProcess:ft},formatOptions:{alwaysDenseOperators:["@"],onelineClauses:[...be,...le],tabularOnelineClauses:le}};function ft(t){let e=Oe;return t.map(s=>Ee.SET(s)&&Ee.BY(e)?Object.assign(Object.assign({},s),{type:a.RESERVED_KEYWORD}):(Z(s.type)&&(e=s),s))}var D=t=>t[t.length-1],ce=t=>t.sort((e,s)=>s.length-e.length||e.localeCompare(s));var B=t=>t.replace(/\s+/gu," "),J=t=>/\n/.test(t);var y=t=>t.replace(/[.*+?^${}()|[\]\\]/gu,"\\$&"),me=/\s+/uy,L=t=>new RegExp(`(?:${t})`,"uy"),It=t=>t.split("").map(e=>/ /gu.test(e)?"\\s+":`[${e.toUpperCase()}${e.toLowerCase()}]`).join(""),De=t=>t+"(?:-"+t+")*",Le=({prefixes:t,requirePrefix:e})=>`(?:${t.map(It).join("|")}${e?"":"|"})`;var ge=t=>new RegExp(`(?:${t.map(y).join("|")}).*?(?=\r
+|\r|
+|$)`,"uy"),he=(t,e=[])=>{let s=t==="open"?0:1,r=["()",...e].map(E=>E[s]);return L(r.map(y).join("|"))},ue=t=>L(`${ce(t).map(y).join("|")}`),Ot=({rest:t,dashes:e})=>t||e?`(?![${t||""}${e?"-":""}])`:"",C=(t,e={})=>{if(t.length===0)return/^\b$/u;let s=Ot(e),r=ce(t).map(y).join("|").replace(/ /gu,"\\s+");return new RegExp(`(?:${r})${s}\\b`,"iuy")},ee=(t,e)=>{if(!t.length)return;let s=t.map(y).join("|");return L(`(?:${s})(?:${e})`)},yt=()=>{let t={"<":">","[":"]","(":")","{":"}"},e="{left}(?:(?!{right}').)*?{right}",s=Object.entries(t).map(([A,d])=>e.replace(/{left}/g,y(A)).replace(/{right}/g,y(d))),r=y(Object.keys(t).join(""));return`[Qq]'(?:${String.raw`(?<tag>[^\s${r}])(?:(?!\k<tag>').)*?\k<tag>`}|${s.join("|")})'`},Pe={"``":"(?:`[^`]*`)+","[]":String.raw`(?:\[[^\]]*\])(?:\][^\]]*\])*`,'""-qq':String.raw`(?:"[^"]*")+`,'""-bs':String.raw`(?:"[^"\\]*(?:\\.[^"\\]*)*")`,'""-qq-bs':String.raw`(?:"[^"\\]*(?:\\.[^"\\]*)*")+`,'""-raw':String.raw`(?:"[^"]*")`,"''-qq":String.raw`(?:'[^']*')+`,"''-bs":String.raw`(?:'[^'\\]*(?:\\.[^'\\]*)*')`,"''-qq-bs":String.raw`(?:'[^'\\]*(?:\\.[^'\\]*)*')+`,"''-raw":String.raw`(?:'[^']*')`,$$:String.raw`(?<tag>\$\w*\$)[\s\S]*?\k<tag>`,"'''..'''":String.raw`'''[^\\]*?(?:\\.[^\\]*?)*?'''`,'""".."""':String.raw`"""[^\\]*?(?:\\.[^\\]*?)*?"""`,"{}":String.raw`(?:\{[^\}]*\})`,"q''":yt()},Me=t=>typeof t=="string"?Pe[t]:"regex"in t?t.regex:Le(t)+Pe[t.quote],we=t=>L(t.map(e=>"regex"in e?e.regex:Me(e)).join("|")),Re=t=>t.map(Me).join("|"),Te=t=>L(Re(t)),$e=(t={})=>L(Ae(t)),Ae=({first:t,rest:e,dashes:s,allowFirstCharNumber:r}={})=>{let E="\\p{Alphabetic}\\p{Mark}_",h="\\p{Decimal_Number}",A=y(t??""),d=y(e??""),n=r?`[${E}${h}${A}][${E}${h}${d}]*`:`[${E}${A}][${E}${h}${d}]*`;return s?De(n):n};function te(t,e){let s=t.slice(0,e).split(/\n/);return{line:s.length,col:s[s.length-1].length+1}}var F=class{constructor(e,s){this.rules=e,this.dialectName=s,this.input="",this.index=0}tokenize(e){this.input=e,this.index=0;let s=[],r;for(;this.index<this.input.length;){let E=this.getWhitespace();if(this.index<this.input.length){if(r=this.getNextToken(),!r)throw this.createParseError();s.push(Object.assign(Object.assign({},r),{precedingWhitespace:E}))}}return s}createParseError(){let e=this.input.slice(this.index,this.index+10),{line:s,col:r}=te(this.input,this.index);return new Error(`Parse error: Unexpected "${e}" at line ${s} column ${r}.
+${this.dialectInfo()}`)}dialectInfo(){return this.dialectName==="sql"?`This likely happens because you're using the default "sql" dialect.
+If possible, please select a more specific dialect (like sqlite, postgresql, etc).`:`SQL dialect used: "${this.dialectName}".`}getWhitespace(){me.lastIndex=this.index;let e=me.exec(this.input);if(e)return this.index+=e[0].length,e[0]}getNextToken(){for(let e of this.rules){let s=this.match(e);if(s)return s}}match(e){e.regex.lastIndex=this.index;let s=e.regex.exec(this.input);if(s){let r=s[0],E={type:e.type,raw:r,text:e.text?e.text(r):r,start:this.index};return e.key&&(E.key=e.key(r)),this.index+=r.length,E}}};var ve=/\/\*/uy,xt=/[\s\S]/uy,Ct=/\*\//uy,se=class{constructor(){this.lastIndex=0}exec(e){let s="",r,E=0;if(r=this.matchSection(ve,e))s+=r,E++;else return null;for(;E>0;)if(r=this.matchSection(ve,e))s+=r,E++;else if(r=this.matchSection(Ct,e))s+=r,E--;else if(r=this.matchSection(xt,e))s+=r;else return null;return[s]}matchSection(e,s){e.lastIndex=this.lastIndex;let r=e.exec(s);return r&&(this.lastIndex+=r[0].length),r?r[0]:null}};var G=class{constructor(e,s){this.cfg=e,this.dialectName=s,this.rulesBeforeParams=this.buildRulesBeforeParams(e),this.rulesAfterParams=this.buildRulesAfterParams(e)}tokenize(e,s){let r=[...this.rulesBeforeParams,...this.buildParamRules(this.cfg,s),...this.rulesAfterParams],E=new F(r,this.dialectName).tokenize(e);return this.cfg.postProcess?this.cfg.postProcess(E):E}buildRulesBeforeParams(e){var s,r,E;return this.validRules([{type:a.DISABLE_COMMENT,regex:/(\/\* *sql-formatter-disable *\*\/[\s\S]*?(?:\/\* *sql-formatter-enable *\*\/|$))/uy},{type:a.BLOCK_COMMENT,regex:e.nestedBlockComments?new se:/(\/\*[^]*?\*\/)/uy},{type:a.LINE_COMMENT,regex:ge((s=e.lineCommentTypes)!==null&&s!==void 0?s:["--"])},{type:a.QUOTED_IDENTIFIER,regex:Te(e.identTypes)},{type:a.NUMBER,regex:e.underscoresInNumbers?/(?:0x[0-9a-fA-F_]+|0b[01_]+|(?:-\s*)?(?:[0-9_]*\.[0-9_]+|[0-9_]+(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9_]+(?:\.[0-9_]+)?)?)(?![\w\p{Alphabetic}])/uy:/(?:0x[0-9a-fA-F]+|0b[01]+|(?:-\s*)?(?:[0-9]*\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+(?:\.[0-9]+)?)?)(?![\w\p{Alphabetic}])/uy},{type:a.RESERVED_KEYWORD_PHRASE,regex:C((r=e.reservedKeywordPhrases)!==null&&r!==void 0?r:[],e.identChars),text:S},{type:a.RESERVED_DATA_TYPE_PHRASE,regex:C((E=e.reservedDataTypePhrases)!==null&&E!==void 0?E:[],e.identChars),text:S},{type:a.CASE,regex:/CASE\b/iuy,text:S},{type:a.END,regex:/END\b/iuy,text:S},{type:a.BETWEEN,regex:/BETWEEN\b/iuy,text:S},{type:a.LIMIT,regex:e.reservedClauses.includes("LIMIT")?/LIMIT\b/iuy:void 0,text:S},{type:a.RESERVED_CLAUSE,regex:C(e.reservedClauses,e.identChars),text:S},{type:a.RESERVED_SELECT,regex:C(e.reservedSelect,e.identChars),text:S},{type:a.RESERVED_SET_OPERATION,regex:C(e.reservedSetOperations,e.identChars),text:S},{type:a.WHEN,regex:/WHEN\b/iuy,text:S},{type:a.ELSE,regex:/ELSE\b/iuy,text:S},{type:a.THEN,regex:/THEN\b/iuy,text:S},{type:a.RESERVED_JOIN,regex:C(e.reservedJoins,e.identChars),text:S},{type:a.AND,regex:/AND\b/iuy,text:S},{type:a.OR,regex:/OR\b/iuy,text:S},{type:a.XOR,regex:e.supportsXor?/XOR\b/iuy:void 0,text:S},...e.operatorKeyword?[{type:a.OPERATOR,regex:/OPERATOR *\([^)]+\)/iuy}]:[],{type:a.RESERVED_FUNCTION_NAME,regex:C(e.reservedFunctionNames,e.identChars),text:S},{type:a.RESERVED_DATA_TYPE,regex:C(e.reservedDataTypes,e.identChars),text:S},{type:a.RESERVED_KEYWORD,regex:C(e.reservedKeywords,e.identChars),text:S},{type:a.STRING,regex:Te(e.stringTypes)}])}buildRulesAfterParams(e){var s,r;return this.validRules([{type:a.VARIABLE,regex:e.variableTypes?we(e.variableTypes):void 0},{type:a.IDENTIFIER,regex:$e(e.identChars)},{type:a.DELIMITER,regex:/[;]/uy},{type:a.COMMA,regex:/[,]/y},{type:a.OPEN_PAREN,regex:he("open",e.extraParens)},{type:a.CLOSE_PAREN,regex:he("close",e.extraParens)},{type:a.OPERATOR,regex:ue(["+","-","/",">","<","=","<>","<=",">=","!=",...(s=e.operators)!==null&&s!==void 0?s:[]])},{type:a.ASTERISK,regex:/[*]/uy},{type:a.PROPERTY_ACCESS_OPERATOR,regex:ue([".",...(r=e.propertyAccessOperators)!==null&&r!==void 0?r:[]])}])}buildParamRules(e,s){var r,E,h,A,d;let n={named:s?.named||((r=e.paramTypes)===null||r===void 0?void 0:r.named)||[],quoted:s?.quoted||((E=e.paramTypes)===null||E===void 0?void 0:E.quoted)||[],numbered:s?.numbered||((h=e.paramTypes)===null||h===void 0?void 0:h.numbered)||[],positional:typeof s?.positional=="boolean"?s.positional:(A=e.paramTypes)===null||A===void 0?void 0:A.positional,custom:s?.custom||((d=e.paramTypes)===null||d===void 0?void 0:d.custom)||[]};return this.validRules([{type:a.NAMED_PARAMETER,regex:ee(n.named,Ae(e.paramChars||e.identChars)),key:o=>o.slice(1)},{type:a.QUOTED_PARAMETER,regex:ee(n.quoted,Re(e.identTypes)),key:o=>(({tokenKey:l,quoteChar:p})=>l.replace(new RegExp(y("\\"+p),"gu"),p))({tokenKey:o.slice(2,-1),quoteChar:o.slice(-1)})},{type:a.NUMBERED_PARAMETER,regex:ee(n.numbered,"[0-9]+"),key:o=>o.slice(1)},{type:a.POSITIONAL_PARAMETER,regex:n.positional?/[?]/y:void 0},...n.custom.map(o=>{var l;return{type:a.CUSTOM_PARAMETER,regex:L(o.regex),key:(l=o.key)!==null&&l!==void 0?l:(p=>p)}})])}validRules(e){return e.filter(s=>!!s.regex)}},S=t=>B(t.toUpperCase());var Ue=new Map,Be=t=>{let e=Ue.get(t);return e||(e=bt(t),Ue.set(t,e)),e},bt=t=>({tokenizer:new G(t.tokenizerOptions,t.name),formatOptions:Dt(t)}),Dt=({tokenizerOptions:t,formatOptions:e})=>{var s,r;return{alwaysDenseOperators:e.alwaysDenseOperators||[],onelineClauses:Object.fromEntries(e.onelineClauses.map(E=>[E,!0])),tabularOnelineClauses:Object.fromEntries(((s=e.tabularOnelineClauses)!==null&&s!==void 0?s:e.onelineClauses).map(E=>[E,!0])),identifierDashes:!!(!((r=t.identChars)===null||r===void 0)&&r.dashes)}};function Ve(t){return t.indentStyle==="tabularLeft"||t.indentStyle==="tabularRight"?" ".repeat(10):t.useTabs?"	":" ".repeat(t.tabWidth)}function P(t){return t.indentStyle==="tabularLeft"||t.indentStyle==="tabularRight"}var k=class{constructor(e){this.params=e,this.index=0}get({key:e,text:s}){return this.params?e?this.params[e]:this.params[this.index++]:s}getPositionalParameterIndex(){return this.index}setPositionalParameterIndex(e){this.index=e}};var Xe=at(Ye(),1);function He(t){return t.map(Lt).map(Pt).map(wt).map($t).map(vt).map(Ut)}var Lt=(t,e,s)=>{if(Z(t.type)){let r=Ke(s,e);if(r&&r.type===a.PROPERTY_ACCESS_OPERATOR)return Object.assign(Object.assign({},t),{type:a.IDENTIFIER,text:t.raw});let E=V(s,e);if(E&&E.type===a.PROPERTY_ACCESS_OPERATOR)return Object.assign(Object.assign({},t),{type:a.IDENTIFIER,text:t.raw})}return t},Pt=(t,e,s)=>{if(Mt(t)){let r=Ke(s,e);if(r&&gt(r))return Object.assign(Object.assign({},t),{type:a.IDENTIFIER,text:t.raw})}return t},gt=t=>t.type===a.RESERVED_KEYWORD&&t.text==="AS",Mt=t=>t.type===a.RESERVED_SET_OPERATION||t.type===a.RESERVED_JOIN||t.type===a.LIMIT||t.type===a.BETWEEN||t.type===a.CASE||t.type===a.END||t.type===a.WHEN||t.type===a.ELSE||t.type===a.THEN||t.type===a.AND||t.type===a.OR||t.type===a.XOR||t.type===a.RESERVED_CLAUSE&&t.text==="SET",wt=(t,e,s)=>{if(t.type===a.RESERVED_FUNCTION_NAME){let r=V(s,e);if(!r||!Fe(r))return Object.assign(Object.assign({},t),{type:a.IDENTIFIER,text:t.raw})}return t},$t=(t,e,s)=>{if(t.type===a.RESERVED_DATA_TYPE){let r=V(s,e);if(r&&Fe(r))return Object.assign(Object.assign({},t),{type:a.RESERVED_PARAMETERIZED_DATA_TYPE})}return t},vt=(t,e,s)=>{if(t.type===a.IDENTIFIER){let r=V(s,e);if(r&&Ge(r))return Object.assign(Object.assign({},t),{type:a.ARRAY_IDENTIFIER})}return t},Ut=(t,e,s)=>{if(t.type===a.RESERVED_DATA_TYPE){let r=V(s,e);if(r&&Ge(r))return Object.assign(Object.assign({},t),{type:a.ARRAY_KEYWORD})}return t},Ke=(t,e)=>V(t,e,-1),V=(t,e,s=1)=>{let r=1;for(;t[e+r*s]&&Bt(t[e+r*s]);)r++;return t[e+r*s]},Fe=t=>t.type===a.OPEN_PAREN&&t.text==="(",Ge=t=>t.type===a.OPEN_PAREN&&t.text==="[",Bt=t=>t.type===a.BLOCK_COMMENT||t.type===a.LINE_COMMENT;var g=class{constructor(e){this.tokenize=e,this.index=0,this.tokens=[],this.input=""}reset(e,s){this.input=e,this.index=0,this.tokens=this.tokenize(e)}next(){return this.tokens[this.index++]}save(){}formatError(e){let{line:s,col:r}=te(this.input,e.start);return`Parse error at token: ${e.text} at line ${s} column ${r}`}has(e){return e in a}};var c;(function(t){t.statement="statement",t.clause="clause",t.set_operation="set_operation",t.function_call="function_call",t.parameterized_data_type="parameterized_data_type",t.array_subscript="array_subscript",t.property_access="property_access",t.parenthesis="parenthesis",t.between_predicate="between_predicate",t.case_expression="case_expression",t.case_when="case_when",t.case_else="case_else",t.limit_clause="limit_clause",t.all_columns_asterisk="all_columns_asterisk",t.literal="literal",t.identifier="identifier",t.keyword="keyword",t.data_type="data_type",t.parameter="parameter",t.operator="operator",t.comma="comma",t.line_comment="line_comment",t.block_comment="block_comment",t.disable_comment="disable_comment"})(c=c||(c={}));function ie(t){return t[0]}var m=new g(t=>[]),M=([[t]])=>t,f=t=>({type:c.keyword,tokenType:t.type,text:t.text,raw:t.raw}),ke=t=>({type:c.data_type,text:t.text,raw:t.raw}),w=t=>{let e=[];for(let s=t;s;s=s.previous)e.push(s.value);return e.reverse(),e},I=(t,{leading:e,trailing:s})=>(e?.length&&(t=Object.assign(Object.assign({},t),{leadingComments:e})),s?.length&&(t=Object.assign(Object.assign({},t),{trailingComments:s})),t),Vt=(t,{leading:e,trailing:s})=>{if(e?.length){let[r,...E]=t;t=[I(r,{leading:e}),...E]}if(s?.length){let r=t.slice(0,-1),E=t[t.length-1];t=[...r,I(E,{trailing:s})]}return t},Wt={Lexer:m,ParserRules:[{name:"main$ebnf$1",symbols:[]},{name:"main$ebnf$1",symbols:["main$ebnf$1","statement"],postprocess:t=>t[0].concat([t[1]])},{name:"main",symbols:["main$ebnf$1"],postprocess:([t])=>{let e=t[t.length-1];return e&&!e.hasSemicolon?e.children.length>0?t:t.slice(0,-1):t}},{name:"statement$subexpression$1",symbols:[m.has("DELIMITER")?{type:"DELIMITER"}:DELIMITER]},{name:"statement$subexpression$1",symbols:[m.has("EOF")?{type:"EOF"}:EOF]},{name:"statement",symbols:["expressions_or_clauses","statement$subexpression$1"],postprocess:([t,[e]])=>({type:c.statement,children:w(t),hasSemicolon:e.type===a.DELIMITER})},{name:"expressions_or_clauses",symbols:["expression_list"],postprocess:ie},{name:"expressions_or_clauses",symbols:["expressions_or_clauses","clause"],postprocess:([t,e])=>({previous:t,value:e})},{name:"expression_list",symbols:[],postprocess:()=>{}},{name:"expression_list",symbols:["expression_list","free_form_sql"],postprocess:([t,e])=>({previous:t,value:e})},{name:"clause$subexpression$1",symbols:["limit_clause"]},{name:"clause$subexpression$1",symbols:["select_clause"]},{name:"clause$subexpression$1",symbols:["other_clause"]},{name:"clause$subexpression$1",symbols:["set_operation"]},{name:"clause",symbols:["clause$subexpression$1"],postprocess:M},{name:"limit_clause$ebnf$1$subexpression$1$ebnf$1",symbols:["free_form_sql"]},{name:"limit_clause$ebnf$1$subexpression$1$ebnf$1",symbols:["limit_clause$ebnf$1$subexpression$1$ebnf$1","free_form_sql"],postprocess:t=>t[0].concat([t[1]])},{name:"limit_clause$ebnf$1$subexpression$1",symbols:[m.has("COMMA")?{type:"COMMA"}:COMMA,"limit_clause$ebnf$1$subexpression$1$ebnf$1"]},{name:"limit_clause$ebnf$1",symbols:["limit_clause$ebnf$1$subexpression$1"],postprocess:ie},{name:"limit_clause$ebnf$1",symbols:[],postprocess:()=>null},{name:"limit_clause",symbols:[m.has("LIMIT")?{type:"LIMIT"}:LIMIT,"_","expression_chain_","limit_clause$ebnf$1"],postprocess:([t,e,s,r])=>{if(r){let[E,h]=r;return{type:c.limit_clause,limitKw:I(f(t),{trailing:e}),offset:s,count:h}}else return{type:c.limit_clause,limitKw:I(f(t),{trailing:e}),count:s}}},{name:"select_clause$subexpression$1",symbols:["all_columns_asterisk","expression_list"]},{name:"select_clause$subexpression$1",symbols:["asteriskless_free_form_sql","expression_list"]},{name:"select_clause",symbols:[m.has("RESERVED_SELECT")?{type:"RESERVED_SELECT"}:RESERVED_SELECT,"select_clause$subexpression$1"],postprocess:([t,[e,s]])=>({type:c.clause,nameKw:f(t),get children(){return[e,...w(s)]}})},{name:"select_clause",symbols:[m.has("RESERVED_SELECT")?{type:"RESERVED_SELECT"}:RESERVED_SELECT],postprocess:([t])=>({type:c.clause,nameKw:f(t),children:[]})},{name:"all_columns_asterisk",symbols:[m.has("ASTERISK")?{type:"ASTERISK"}:ASTERISK],postprocess:()=>({type:c.all_columns_asterisk})},{name:"other_clause",symbols:[m.has("RESERVED_CLAUSE")?{type:"RESERVED_CLAUSE"}:RESERVED_CLAUSE,"expression_list"],postprocess:([t,e])=>({type:c.clause,nameKw:f(t),get children(){return w(e)}})},{name:"set_operation",symbols:[m.has("RESERVED_SET_OPERATION")?{type:"RESERVED_SET_OPERATION"}:RESERVED_SET_OPERATION,"expression_list"],postprocess:([t,e])=>({type:c.set_operation,nameKw:f(t),get children(){return w(e)}})},{name:"expression_chain_$ebnf$1",symbols:["expression_with_comments_"]},{name:"expression_chain_$ebnf$1",symbols:["expression_chain_$ebnf$1","expression_with_comments_"],postprocess:t=>t[0].concat([t[1]])},{name:"expression_chain_",symbols:["expression_chain_$ebnf$1"],postprocess:ie},{name:"expression_chain$ebnf$1",symbols:[]},{name:"expression_chain$ebnf$1",symbols:["expression_chain$ebnf$1","_expression_with_comments"],postprocess:t=>t[0].concat([t[1]])},{name:"expression_chain",symbols:["expression","expression_chain$ebnf$1"],postprocess:([t,e])=>[t,...e]},{name:"andless_expression_chain$ebnf$1",symbols:[]},{name:"andless_expression_chain$ebnf$1",symbols:["andless_expression_chain$ebnf$1","_andless_expression_with_comments"],postprocess:t=>t[0].concat([t[1]])},{name:"andless_expression_chain",symbols:["andless_expression","andless_expression_chain$ebnf$1"],postprocess:([t,e])=>[t,...e]},{name:"expression_with_comments_",symbols:["expression","_"],postprocess:([t,e])=>I(t,{trailing:e})},{name:"_expression_with_comments",symbols:["_","expression"],postprocess:([t,e])=>I(e,{leading:t})},{name:"_andless_expression_with_comments",symbols:["_","andless_expression"],postprocess:([t,e])=>I(e,{leading:t})},{name:"free_form_sql$subexpression$1",symbols:["asteriskless_free_form_sql"]},{name:"free_form_sql$subexpression$1",symbols:["asterisk"]},{name:"free_form_sql",symbols:["free_form_sql$subexpression$1"],postprocess:M},{name:"asteriskless_free_form_sql$subexpression$1",symbols:["asteriskless_andless_expression"]},{name:"asteriskless_free_form_sql$subexpression$1",symbols:["logic_operator"]},{name:"asteriskless_free_form_sql$subexpression$1",symbols:["comma"]},{name:"asteriskless_free_form_sql$subexpression$1",symbols:["comment"]},{name:"asteriskless_free_form_sql$subexpression$1",symbols:["other_keyword"]},{name:"asteriskless_free_form_sql",symbols:["asteriskless_free_form_sql$subexpression$1"],postprocess:M},{name:"expression$subexpression$1",symbols:["andless_expression"]},{name:"expression$subexpression$1",symbols:["logic_operator"]},{name:"expression",symbols:["expression$subexpression$1"],postprocess:M},{name:"andless_expression$subexpression$1",symbols:["asteriskless_andless_expression"]},{name:"andless_expression$subexpression$1",symbols:["asterisk"]},{name:"andless_expression",symbols:["andless_expression$subexpression$1"],postprocess:M},{name:"asteriskless_andless_expression$subexpression$1",symbols:["atomic_expression"]},{name:"asteriskless_andless_expression$subexpression$1",symbols:["between_predicate"]},{name:"asteriskless_andless_expression$subexpression$1",symbols:["case_expression"]},{name:"asteriskless_andless_expression",symbols:["asteriskless_andless_expression$subexpression$1"],postprocess:M},{name:"atomic_expression$subexpression$1",symbols:["array_subscript"]},{name:"atomic_expression$subexpression$1",symbols:["function_call"]},{name:"atomic_expression$subexpression$1",symbols:["property_access"]},{name:"atomic_expression$subexpression$1",symbols:["parenthesis"]},{name:"atomic_expression$subexpression$1",symbols:["curly_braces"]},{name:"atomic_expression$subexpression$1",symbols:["square_brackets"]},{name:"atomic_expression$subexpression$1",symbols:["operator"]},{name:"atomic_expression$subexpression$1",symbols:["identifier"]},{name:"atomic_expression$subexpression$1",symbols:["parameter"]},{name:"atomic_expression$subexpression$1",symbols:["literal"]},{name:"atomic_expression$subexpression$1",symbols:["data_type"]},{name:"atomic_expression$subexpression$1",symbols:["keyword"]},{name:"atomic_expression",symbols:["atomic_expression$subexpression$1"],postprocess:M},{name:"array_subscript",symbols:[m.has("ARRAY_IDENTIFIER")?{type:"ARRAY_IDENTIFIER"}:ARRAY_IDENTIFIER,"_","square_brackets"],postprocess:([t,e,s])=>({type:c.array_subscript,array:I({type:c.identifier,quoted:!1,text:t.text},{trailing:e}),parenthesis:s})},{name:"array_subscript",symbols:[m.has("ARRAY_KEYWORD")?{type:"ARRAY_KEYWORD"}:ARRAY_KEYWORD,"_","square_brackets"],postprocess:([t,e,s])=>({type:c.array_subscript,array:I(f(t),{trailing:e}),parenthesis:s})},{name:"function_call",symbols:[m.has("RESERVED_FUNCTION_NAME")?{type:"RESERVED_FUNCTION_NAME"}:RESERVED_FUNCTION_NAME,"_","parenthesis"],postprocess:([t,e,s])=>({type:c.function_call,nameKw:I(f(t),{trailing:e}),parenthesis:s})},{name:"parenthesis",symbols:[{literal:"("},"expressions_or_clauses",{literal:")"}],postprocess:([t,e,s])=>({type:c.parenthesis,children:w(e),openParen:"(",closeParen:")"})},{name:"curly_braces",symbols:[{literal:"{"},"expression_list",{literal:"}"}],postprocess:([t,e,s])=>({type:c.parenthesis,children:w(e),openParen:"{",closeParen:"}"})},{name:"square_brackets",symbols:[{literal:"["},"expression_list",{literal:"]"}],postprocess:([t,e,s])=>({type:c.parenthesis,children:w(e),openParen:"[",closeParen:"]"})},{name:"property_access$subexpression$1",symbols:["identifier"]},{name:"property_access$subexpression$1",symbols:["array_subscript"]},{name:"property_access$subexpression$1",symbols:["all_columns_asterisk"]},{name:"property_access$subexpression$1",symbols:["parameter"]},{name:"property_access",symbols:["atomic_expression","_",m.has("PROPERTY_ACCESS_OPERATOR")?{type:"PROPERTY_ACCESS_OPERATOR"}:PROPERTY_ACCESS_OPERATOR,"_","property_access$subexpression$1"],postprocess:([t,e,s,r,[E]])=>({type:c.property_access,object:I(t,{trailing:e}),operator:s.text,property:I(E,{leading:r})})},{name:"between_predicate",symbols:[m.has("BETWEEN")?{type:"BETWEEN"}:BETWEEN,"_","andless_expression_chain","_",m.has("AND")?{type:"AND"}:AND,"_","andless_expression"],postprocess:([t,e,s,r,E,h,A])=>({type:c.between_predicate,betweenKw:f(t),expr1:Vt(s,{leading:e,trailing:r}),andKw:f(E),expr2:[I(A,{leading:h})]})},{name:"case_expression$ebnf$1",symbols:["expression_chain_"],postprocess:ie},{name:"case_expression$ebnf$1",symbols:[],postprocess:()=>null},{name:"case_expression$ebnf$2",symbols:[]},{name:"case_expression$ebnf$2",symbols:["case_expression$ebnf$2","case_clause"],postprocess:t=>t[0].concat([t[1]])},{name:"case_expression",symbols:[m.has("CASE")?{type:"CASE"}:CASE,"_","case_expression$ebnf$1","case_expression$ebnf$2",m.has("END")?{type:"END"}:END],postprocess:([t,e,s,r,E])=>({type:c.case_expression,caseKw:I(f(t),{trailing:e}),endKw:f(E),expr:s||[],clauses:r})},{name:"case_clause",symbols:[m.has("WHEN")?{type:"WHEN"}:WHEN,"_","expression_chain_",m.has("THEN")?{type:"THEN"}:THEN,"_","expression_chain_"],postprocess:([t,e,s,r,E,h])=>({type:c.case_when,whenKw:I(f(t),{trailing:e}),thenKw:I(f(r),{trailing:E}),condition:s,result:h})},{name:"case_clause",symbols:[m.has("ELSE")?{type:"ELSE"}:ELSE,"_","expression_chain_"],postprocess:([t,e,s])=>({type:c.case_else,elseKw:I(f(t),{trailing:e}),result:s})},{name:"comma$subexpression$1",symbols:[m.has("COMMA")?{type:"COMMA"}:COMMA]},{name:"comma",symbols:["comma$subexpression$1"],postprocess:([[t]])=>({type:c.comma})},{name:"asterisk$subexpression$1",symbols:[m.has("ASTERISK")?{type:"ASTERISK"}:ASTERISK]},{name:"asterisk",symbols:["asterisk$subexpression$1"],postprocess:([[t]])=>({type:c.operator,text:t.text})},{name:"operator$subexpression$1",symbols:[m.has("OPERATOR")?{type:"OPERATOR"}:OPERATOR]},{name:"operator",symbols:["operator$subexpression$1"],postprocess:([[t]])=>({type:c.operator,text:t.text})},{name:"identifier$subexpression$1",symbols:[m.has("IDENTIFIER")?{type:"IDENTIFIER"}:IDENTIFIER]},{name:"identifier$subexpression$1",symbols:[m.has("QUOTED_IDENTIFIER")?{type:"QUOTED_IDENTIFIER"}:QUOTED_IDENTIFIER]},{name:"identifier$subexpression$1",symbols:[m.has("VARIABLE")?{type:"VARIABLE"}:VARIABLE]},{name:"identifier",symbols:["identifier$subexpression$1"],postprocess:([[t]])=>({type:c.identifier,quoted:t.type!=="IDENTIFIER",text:t.text})},{name:"parameter$subexpression$1",symbols:[m.has("NAMED_PARAMETER")?{type:"NAMED_PARAMETER"}:NAMED_PARAMETER]},{name:"parameter$subexpression$1",symbols:[m.has("QUOTED_PARAMETER")?{type:"QUOTED_PARAMETER"}:QUOTED_PARAMETER]},{name:"parameter$subexpression$1",symbols:[m.has("NUMBERED_PARAMETER")?{type:"NUMBERED_PARAMETER"}:NUMBERED_PARAMETER]},{name:"parameter$subexpression$1",symbols:[m.has("POSITIONAL_PARAMETER")?{type:"POSITIONAL_PARAMETER"}:POSITIONAL_PARAMETER]},{name:"parameter$subexpression$1",symbols:[m.has("CUSTOM_PARAMETER")?{type:"CUSTOM_PARAMETER"}:CUSTOM_PARAMETER]},{name:"parameter",symbols:["parameter$subexpression$1"],postprocess:([[t]])=>({type:c.parameter,key:t.key,text:t.text})},{name:"literal$subexpression$1",symbols:[m.has("NUMBER")?{type:"NUMBER"}:NUMBER]},{name:"literal$subexpression$1",symbols:[m.has("STRING")?{type:"STRING"}:STRING]},{name:"literal",symbols:["literal$subexpression$1"],postprocess:([[t]])=>({type:c.literal,text:t.text})},{name:"keyword$subexpression$1",symbols:[m.has("RESERVED_KEYWORD")?{type:"RESERVED_KEYWORD"}:RESERVED_KEYWORD]},{name:"keyword$subexpression$1",symbols:[m.has("RESERVED_KEYWORD_PHRASE")?{type:"RESERVED_KEYWORD_PHRASE"}:RESERVED_KEYWORD_PHRASE]},{name:"keyword$subexpression$1",symbols:[m.has("RESERVED_JOIN")?{type:"RESERVED_JOIN"}:RESERVED_JOIN]},{name:"keyword",symbols:["keyword$subexpression$1"],postprocess:([[t]])=>f(t)},{name:"data_type$subexpression$1",symbols:[m.has("RESERVED_DATA_TYPE")?{type:"RESERVED_DATA_TYPE"}:RESERVED_DATA_TYPE]},{name:"data_type$subexpression$1",symbols:[m.has("RESERVED_DATA_TYPE_PHRASE")?{type:"RESERVED_DATA_TYPE_PHRASE"}:RESERVED_DATA_TYPE_PHRASE]},{name:"data_type",symbols:["data_type$subexpression$1"],postprocess:([[t]])=>ke(t)},{name:"data_type",symbols:[m.has("RESERVED_PARAMETERIZED_DATA_TYPE")?{type:"RESERVED_PARAMETERIZED_DATA_TYPE"}:RESERVED_PARAMETERIZED_DATA_TYPE,"_","parenthesis"],postprocess:([t,e,s])=>({type:c.parameterized_data_type,dataType:I(ke(t),{trailing:e}),parenthesis:s})},{name:"logic_operator$subexpression$1",symbols:[m.has("AND")?{type:"AND"}:AND]},{name:"logic_operator$subexpression$1",symbols:[m.has("OR")?{type:"OR"}:OR]},{name:"logic_operator$subexpression$1",symbols:[m.has("XOR")?{type:"XOR"}:XOR]},{name:"logic_operator",symbols:["logic_operator$subexpression$1"],postprocess:([[t]])=>f(t)},{name:"other_keyword$subexpression$1",symbols:[m.has("WHEN")?{type:"WHEN"}:WHEN]},{name:"other_keyword$subexpression$1",symbols:[m.has("THEN")?{type:"THEN"}:THEN]},{name:"other_keyword$subexpression$1",symbols:[m.has("ELSE")?{type:"ELSE"}:ELSE]},{name:"other_keyword$subexpression$1",symbols:[m.has("END")?{type:"END"}:END]},{name:"other_keyword",symbols:["other_keyword$subexpression$1"],postprocess:([[t]])=>f(t)},{name:"_$ebnf$1",symbols:[]},{name:"_$ebnf$1",symbols:["_$ebnf$1","comment"],postprocess:t=>t[0].concat([t[1]])},{name:"_",symbols:["_$ebnf$1"],postprocess:([t])=>t},{name:"comment",symbols:[m.has("LINE_COMMENT")?{type:"LINE_COMMENT"}:LINE_COMMENT],postprocess:([t])=>({type:c.line_comment,text:t.text,precedingWhitespace:t.precedingWhitespace})},{name:"comment",symbols:[m.has("BLOCK_COMMENT")?{type:"BLOCK_COMMENT"}:BLOCK_COMMENT],postprocess:([t])=>({type:c.block_comment,text:t.text,precedingWhitespace:t.precedingWhitespace})},{name:"comment",symbols:[m.has("DISABLE_COMMENT")?{type:"DISABLE_COMMENT"}:DISABLE_COMMENT],postprocess:([t])=>({type:c.disable_comment,text:t.text,precedingWhitespace:t.precedingWhitespace})}],ParserStart:"main"},qe=Wt;var{Parser:Yt,Grammar:Ht}=Xe.default;function je(t){let e={},s=new g(E=>[...He(t.tokenize(E,e)),oe(E.length)]),r=new Yt(Ht.fromCompiled(qe),{lexer:s});return{parse:(E,h)=>{e=h;let{results:A}=r.feed(E);if(A.length===1)return A[0];throw A.length===0?new Error("Parse error: Invalid SQL"):new Error(`Parse error: Ambiguous grammar
+${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO_SPACE=1]="NO_SPACE",t[t.NO_NEWLINE=2]="NO_NEWLINE",t[t.NEWLINE=3]="NEWLINE",t[t.MANDATORY_NEWLINE=4]="MANDATORY_NEWLINE",t[t.INDENT=5]="INDENT",t[t.SINGLE_INDENT=6]="SINGLE_INDENT"})(i=i||(i={}));var $=class{constructor(e){this.indentation=e,this.items=[]}add(...e){for(let s of e)switch(s){case i.SPACE:this.items.push(i.SPACE);break;case i.NO_SPACE:this.trimHorizontalWhitespace();break;case i.NO_NEWLINE:this.trimWhitespace();break;case i.NEWLINE:this.trimHorizontalWhitespace(),this.addNewline(i.NEWLINE);break;case i.MANDATORY_NEWLINE:this.trimHorizontalWhitespace(),this.addNewline(i.MANDATORY_NEWLINE);break;case i.INDENT:this.addIndentation();break;case i.SINGLE_INDENT:this.items.push(i.SINGLE_INDENT);break;default:s.startsWith("-")&&this.lastItemEndsWith("-")&&this.items.push(i.SPACE),this.items.push(s)}}lastItemEndsWith(e){let s=D(this.items);return typeof s=="string"&&s.endsWith(e)}trimHorizontalWhitespace(){for(;Kt(D(this.items));)this.items.pop()}trimWhitespace(){for(;Ft(D(this.items));)this.items.pop()}addNewline(e){if(this.items.length>0)switch(D(this.items)){case i.NEWLINE:this.items.pop(),this.items.push(e);break;case i.MANDATORY_NEWLINE:break;default:this.items.push(e);break}}addIndentation(){for(let e=0;e<this.indentation.getLevel();e++)this.items.push(i.SINGLE_INDENT)}toString(){return this.items.map(e=>this.itemToString(e)).join("")}getLayoutItems(){return this.items}isAtStartOfLine(){for(let e=this.items.length-1;e>=0;e--){let s=this.items[e];if(s!==i.SINGLE_INDENT)return s===i.NEWLINE||s===i.MANDATORY_NEWLINE}return!1}itemToString(e){switch(e){case i.SPACE:return" ";case i.NEWLINE:case i.MANDATORY_NEWLINE:return`
+`;case i.SINGLE_INDENT:return this.indentation.getSingleIndent();default:return e}}},Kt=t=>t===i.SPACE||t===i.SINGLE_INDENT,Ft=t=>t===i.SPACE||t===i.SINGLE_INDENT||t===i.NEWLINE;function ae(t,e){if(e==="standard")return t;let s=[];return t.length>=10&&t.includes(" ")&&([t,...s]=t.split(" ")),e==="tabularLeft"?t=t.padEnd(9," "):t=t.padStart(9," "),t+["",...s].join(" ")}function _e(t){return ye(t)||t===a.RESERVED_CLAUSE||t===a.RESERVED_SELECT||t===a.RESERVED_SET_OPERATION||t===a.RESERVED_JOIN||t===a.LIMIT}var Ne="top-level",Gt="block-level",v=class{constructor(e){this.indent=e,this.indentTypes=[]}getSingleIndent(){return this.indent}getLevel(){return this.indentTypes.length}increaseTopLevel(){this.indentTypes.push(Ne)}increaseBlockLevel(){this.indentTypes.push(Gt)}decreaseTopLevel(){this.indentTypes.length>0&&D(this.indentTypes)===Ne&&this.indentTypes.pop()}decreaseBlockLevel(){for(;this.indentTypes.length>0&&this.indentTypes.pop()===Ne;);}};var q=class extends ${constructor(e){super(new v("")),this.expressionWidth=e,this.length=0,this.trailingSpace=!1}add(...e){if(e.forEach(s=>this.addToLength(s)),this.length>this.expressionWidth)throw new W;super.add(...e)}addToLength(e){if(typeof e=="string")this.length+=e.length,this.trailingSpace=!1;else{if(e===i.MANDATORY_NEWLINE||e===i.NEWLINE)throw new W;e===i.INDENT||e===i.SINGLE_INDENT||e===i.SPACE?this.trailingSpace||(this.length++,this.trailingSpace=!0):(e===i.NO_NEWLINE||e===i.NO_SPACE)&&this.trailingSpace&&(this.trailingSpace=!1,this.length--)}}},W=class extends Error{};var X=class t{constructor({cfg:e,dialectCfg:s,params:r,layout:E,inline:h=!1,enclosingParenthesis:A}){this.inline=!1,this.nodes=[],this.index=-1,this.cfg=e,this.dialectCfg=s,this.inline=h,this.params=r,this.layout=E,this.enclosingParenthesis=A}format(e){for(this.nodes=e,this.index=0;this.index<this.nodes.length;this.index++)this.formatNode(this.nodes[this.index]);return this.layout}formatNode(e){this.formatComments(e.leadingComments),this.formatNodeWithoutComments(e),this.formatComments(e.trailingComments)}formatNodeWithoutComments(e){switch(e.type){case c.function_call:return this.formatFunctionCall(e);case c.parameterized_data_type:return this.formatParameterizedDataType(e);case c.array_subscript:return this.formatArraySubscript(e);case c.property_access:return this.formatPropertyAccess(e);case c.parenthesis:return this.formatParenthesis(e);case c.between_predicate:return this.formatBetweenPredicate(e);case c.case_expression:return this.formatCaseExpression(e);case c.case_when:return this.formatCaseWhen(e);case c.case_else:return this.formatCaseElse(e);case c.clause:return this.formatClause(e);case c.set_operation:return this.formatSetOperation(e);case c.limit_clause:return this.formatLimitClause(e);case c.all_columns_asterisk:return this.formatAllColumnsAsterisk(e);case c.literal:return this.formatLiteral(e);case c.identifier:return this.formatIdentifier(e);case c.parameter:return this.formatParameter(e);case c.operator:return this.formatOperator(e);case c.comma:return this.formatComma(e);case c.line_comment:return this.formatLineComment(e);case c.block_comment:return this.formatBlockComment(e);case c.disable_comment:return this.formatBlockComment(e);case c.data_type:return this.formatDataType(e);case c.keyword:return this.formatKeywordNode(e)}}formatFunctionCall(e){this.withComments(e.nameKw,()=>{this.layout.add(this.showFunctionKw(e.nameKw))}),this.formatNode(e.parenthesis)}formatParameterizedDataType(e){this.withComments(e.dataType,()=>{this.layout.add(this.showDataType(e.dataType))}),this.formatNode(e.parenthesis)}formatArraySubscript(e){let s;switch(e.array.type){case c.data_type:s=this.showDataType(e.array);break;case c.keyword:s=this.showKw(e.array);break;default:s=this.showIdentifier(e.array);break}this.withComments(e.array,()=>{this.layout.add(s)}),this.formatNode(e.parenthesis)}formatPropertyAccess(e){this.formatNode(e.object),this.layout.add(i.NO_SPACE,e.operator),this.formatNode(e.property)}formatParenthesis(e){let s=this.formatInlineExpression(e.children,e.openParen);s?(this.layout.add(e.openParen),this.layout.add(...s.getLayoutItems()),this.layout.add(i.NO_SPACE,e.closeParen,i.SPACE)):(this.layout.add(e.openParen,i.NEWLINE),P(this.cfg)?(this.layout.add(i.INDENT),this.layout=this.formatSubExpression(e.children,e.openParen)):(this.layout.indentation.increaseBlockLevel(),this.layout.add(i.INDENT),this.layout=this.formatSubExpression(e.children,e.openParen),this.layout.indentation.decreaseBlockLevel()),this.layout.add(i.NEWLINE,i.INDENT,e.closeParen,i.SPACE))}formatBetweenPredicate(e){this.layout.add(this.showKw(e.betweenKw),i.SPACE),this.layout=this.formatSubExpression(e.expr1),this.layout.add(i.NO_SPACE,i.SPACE,this.showNonTabularKw(e.andKw),i.SPACE),this.layout=this.formatSubExpression(e.expr2),this.layout.add(i.NO_SPACE,i.SPACE)}formatCaseExpression(e){this.formatNode(e.caseKw),this.layout.indentation.increaseBlockLevel(),this.layout=this.formatSubExpression(e.expr),this.layout=this.formatSubExpression(e.clauses),this.layout.indentation.decreaseBlockLevel(),this.layout.add(i.NEWLINE,i.INDENT),this.formatNode(e.endKw)}formatCaseWhen(e){this.layout.add(i.NEWLINE,i.INDENT),this.formatNode(e.whenKw),this.layout=this.formatSubExpression(e.condition),this.formatNode(e.thenKw),this.layout=this.formatSubExpression(e.result)}formatCaseElse(e){this.layout.add(i.NEWLINE,i.INDENT),this.formatNode(e.elseKw),this.layout=this.formatSubExpression(e.result)}formatClause(e){this.isOnelineClause(e)?this.formatClauseInOnelineStyle(e):P(this.cfg)?this.formatClauseInTabularStyle(e):this.formatClauseInIndentedStyle(e)}isOnelineClause(e){return P(this.cfg)?this.dialectCfg.tabularOnelineClauses[e.nameKw.text]:this.dialectCfg.onelineClauses[e.nameKw.text]}formatClauseInIndentedStyle(e){this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e.nameKw),i.NEWLINE),this.layout.indentation.increaseTopLevel(),this.layout.add(i.INDENT),this.layout=this.formatSubExpression(e.children),this.layout.indentation.decreaseTopLevel()}formatClauseInOnelineStyle(e){this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e.nameKw),i.SPACE),this.layout=this.formatSubExpression(e.children)}formatClauseInTabularStyle(e){this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e.nameKw),i.SPACE),this.layout.indentation.increaseTopLevel(),this.layout=this.formatSubExpression(e.children),this.layout.indentation.decreaseTopLevel()}formatSetOperation(e){this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e.nameKw),i.NEWLINE),this.layout.add(i.INDENT),this.layout=this.formatSubExpression(e.children)}formatLimitClause(e){this.withComments(e.limitKw,()=>{this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e.limitKw))}),this.layout.indentation.increaseTopLevel(),P(this.cfg)?this.layout.add(i.SPACE):this.layout.add(i.NEWLINE,i.INDENT),e.offset?(this.layout=this.formatSubExpression(e.offset),this.layout.add(i.NO_SPACE,",",i.SPACE),this.layout=this.formatSubExpression(e.count)):this.layout=this.formatSubExpression(e.count),this.layout.indentation.decreaseTopLevel()}formatAllColumnsAsterisk(e){this.layout.add("*",i.SPACE)}formatLiteral(e){this.layout.add(e.text,i.SPACE)}formatIdentifier(e){this.layout.add(this.showIdentifier(e),i.SPACE)}formatParameter(e){this.layout.add(this.params.get(e),i.SPACE)}formatOperator({text:e}){e==="-"&&this.dialectCfg.identifierDashes?this.layout.add(e,i.SPACE):/^OPERATOR\s*\(/iu.test(e)?this.layout.add(e,i.SPACE):this.cfg.denseOperators||this.dialectCfg.alwaysDenseOperators.includes(e)?this.layout.add(i.NO_SPACE,e):e===":"&&this.enclosingParenthesis==="["?this.layout.add(i.NO_SPACE,e):e===":"?this.layout.add(i.NO_SPACE,e,i.SPACE):this.layout.add(e,i.SPACE)}formatComma(e){this.inline?this.layout.add(i.NO_SPACE,",",i.SPACE):this.layout.add(i.NO_SPACE,",",i.NEWLINE,i.INDENT)}withComments(e,s){this.formatComments(e.leadingComments),s(),this.formatComments(e.trailingComments)}formatComments(e){e&&e.forEach(s=>{s.type===c.line_comment?this.formatLineComment(s):this.formatBlockComment(s)})}formatLineComment(e){J(e.precedingWhitespace||"")?this.layout.add(i.NEWLINE,i.INDENT,e.text,i.MANDATORY_NEWLINE,i.INDENT):this.layout.getLayoutItems().length>0?this.layout.add(i.NO_NEWLINE,i.SPACE,e.text,i.MANDATORY_NEWLINE,i.INDENT):this.layout.add(e.text,i.MANDATORY_NEWLINE,i.INDENT)}formatBlockComment(e){e.type===c.block_comment&&this.isStandaloneBlockComment(e)?(this.splitBlockComment(e.text).forEach(s=>{this.layout.add(i.NEWLINE,i.INDENT,s)}),this.layout.add(i.NEWLINE,i.INDENT)):this.layout.add(e.text,i.SPACE)}isStandaloneBlockComment(e){return J(e.text)||J(e.precedingWhitespace||"")||this.layout.isAtStartOfLine()}isDocComment(e){let s=e.split(/\n/);return/^\/\*\*?$/.test(s[0])&&s.slice(1,s.length-1).every(r=>/^\s*\*/.test(r))&&/^\s*\*\/$/.test(D(s))}splitBlockComment(e){return this.isDocComment(e)?e.split(/\n/).map(s=>/^\s*\*/.test(s)?" "+s.replace(/^\s*/,""):s):e.split(/\n/).map(s=>s.replace(/^\s*/,""))}formatSubExpression(e,s=this.enclosingParenthesis){return new t({cfg:this.cfg,dialectCfg:this.dialectCfg,params:this.params,layout:this.layout,inline:this.inline,enclosingParenthesis:s}).format(e)}formatInlineExpression(e,s=this.enclosingParenthesis){let r=this.params.getPositionalParameterIndex();try{return new t({cfg:this.cfg,dialectCfg:this.dialectCfg,params:this.params,layout:new q(this.cfg.expressionWidth),inline:!0,enclosingParenthesis:s}).format(e)}catch(E){if(E instanceof W){this.params.setPositionalParameterIndex(r);return}else throw E}}formatKeywordNode(e){switch(e.tokenType){case a.RESERVED_JOIN:return this.formatJoin(e);case a.AND:case a.OR:case a.XOR:return this.formatLogicalOperator(e);default:return this.formatKeyword(e)}}formatJoin(e){P(this.cfg)?(this.layout.indentation.decreaseTopLevel(),this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e),i.SPACE),this.layout.indentation.increaseTopLevel()):this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e),i.SPACE)}formatKeyword(e){this.layout.add(this.showKw(e),i.SPACE)}formatLogicalOperator(e){this.cfg.logicalOperatorNewline==="before"?P(this.cfg)?(this.layout.indentation.decreaseTopLevel(),this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e),i.SPACE),this.layout.indentation.increaseTopLevel()):this.layout.add(i.NEWLINE,i.INDENT,this.showKw(e),i.SPACE):this.layout.add(this.showKw(e),i.NEWLINE,i.INDENT)}formatDataType(e){this.layout.add(this.showDataType(e),i.SPACE)}showKw(e){return _e(e.tokenType)?ae(this.showNonTabularKw(e),this.cfg.indentStyle):this.showNonTabularKw(e)}showNonTabularKw(e){switch(this.cfg.keywordCase){case"preserve":return B(e.raw);case"upper":return e.text;case"lower":return e.text.toLowerCase()}}showFunctionKw(e){return _e(e.tokenType)?ae(this.showNonTabularFunctionKw(e),this.cfg.indentStyle):this.showNonTabularFunctionKw(e)}showNonTabularFunctionKw(e){switch(this.cfg.functionCase){case"preserve":return B(e.raw);case"upper":return e.text;case"lower":return e.text.toLowerCase()}}showIdentifier(e){if(e.quoted)return e.text;switch(this.cfg.identifierCase){case"preserve":return e.text;case"upper":return e.text.toUpperCase();case"lower":return e.text.toLowerCase()}}showDataType(e){switch(this.cfg.dataTypeCase){case"preserve":return B(e.raw);case"upper":return e.text;case"lower":return e.text.toLowerCase()}}};var j=class{constructor(e,s){this.dialect=e,this.cfg=s,this.params=new k(this.cfg.params)}format(e){let s=this.parse(e);return this.formatAst(s).trimEnd()}parse(e){return je(this.dialect.tokenizer).parse(e,this.cfg.paramTypes||{})}formatAst(e){return e.map(s=>this.formatStatement(s)).join(`
+`.repeat(this.cfg.linesBetweenQueries+1))}formatStatement(e){let s=new X({cfg:this.cfg,dialectCfg:this.dialect.formatOptions,params:this.params,layout:new $(new v(Ve(this.cfg)))}).format(e.children);return e.hasSemicolon&&(this.cfg.newlineBeforeSemicolon?s.add(i.NEWLINE,";"):s.add(i.NO_NEWLINE,";")),s.toString()}};var Y=class extends Error{};function Qe(t){let e=["multilineLists","newlineBeforeOpenParen","newlineBeforeCloseParen","aliasAs","commaPosition","tabulateAlias"];for(let s of e)if(s in t)throw new Y(`${s} config is no more supported.`);if(t.expressionWidth<=0)throw new Y(`expressionWidth config must be positive number. Received ${t.expressionWidth} instead.`);if(t.params&&!kt(t.params)&&console.warn('WARNING: All "params" option values should be strings.'),t.paramTypes&&!qt(t.paramTypes))throw new Y("Empty regex given in custom paramTypes. That would result in matching infinite amount of parameters.");return t}function kt(t){return(t instanceof Array?t:Object.values(t)).every(s=>typeof s=="string")}function qt(t){return t.custom&&Array.isArray(t.custom)?t.custom.every(e=>e.regex!==""):!0}var Xt=function(t,e){var s={};for(var r in t)Object.prototype.hasOwnProperty.call(t,r)&&e.indexOf(r)<0&&(s[r]=t[r]);if(t!=null&&typeof Object.getOwnPropertySymbols=="function")for(var E=0,r=Object.getOwnPropertySymbols(t);E<r.length;E++)e.indexOf(r[E])<0&&Object.prototype.propertyIsEnumerable.call(t,r[E])&&(s[r[E]]=t[r[E]]);return s},jt={bigquery:"bigquery",clickhouse:"clickhouse",db2:"db2",db2i:"db2i",duckdb:"duckdb",hive:"hive",mariadb:"mariadb",mysql:"mysql",n1ql:"n1ql",plsql:"plsql",postgresql:"postgresql",redshift:"redshift",spark:"spark",sqlite:"sqlite",sql:"sql",tidb:"tidb",trino:"trino",transactsql:"transactsql",tsql:"transactsql",singlestoredb:"singlestoredb",snowflake:"snowflake"},Qt=Object.keys(jt),zt={tabWidth:2,useTabs:!1,keywordCase:"preserve",identifierCase:"preserve",dataTypeCase:"preserve",functionCase:"preserve",indentStyle:"standard",logicalOperatorNewline:"before",expressionWidth:50,linesBetweenQueries:1,denseOperators:!1,newlineBeforeSemicolon:!1};var Se=(t,e)=>{var{dialect:s}=e,r=Xt(e,["dialect"]);if(typeof t!="string")throw new Error("Invalid query argument. Expected string, instead got "+typeof t);let E=Qe(Object.assign(Object.assign({},zt),r));return new j(Be(s),E).format(t)};return nt(Zt);})();
+
+        const STORAGE_KEY = 'sqlformat_state_v2';
+        const THEME_KEY = 'sqlformat_theme_v1';
+        const HL_MAX_CHARS = 100000;
+
+        // ==========================================
+        // Oracle 9i 전용 방언 구성 (sql-formatter plsql 기반)
+        // ==========================================
+        const ORACLE9I_NILADIC = new Set([
+            'SYSDATE', 'SYSTIMESTAMP', 'CURRENT_DATE', 'CURRENT_TIMESTAMP',
+            'USER', 'UID', 'DBTIMEZONE', 'SESSIONTIMEZONE'
+        ]);
+        const ORACLE9I_EXTRA_KW = [
+            'SYSDATE', 'SYSTIMESTAMP', 'CURRENT_DATE', 'CURRENT_TIMESTAMP',
+            'USER', 'UID', 'DBTIMEZONE', 'SESSIONTIMEZONE',
+            'ROWNUM', 'ROWID', 'LEVEL', 'CURRVAL', 'NEXTVAL', 'DUAL', 'OVER', 'SIBLINGS'
+        ];
+        const ORACLE9I_EXTRA_FN = [
+            'NVL', 'NVL2', 'DECODE', 'COALESCE', 'NULLIF',
+            'TO_DATE', 'TO_CHAR', 'TO_NUMBER', 'TO_TIMESTAMP', 'TO_CLOB', 'TO_LOB',
+            'SUBSTR', 'SUBSTRB', 'INSTR', 'INSTRB', 'LENGTH', 'LENGTHB',
+            'LPAD', 'RPAD', 'LTRIM', 'RTRIM', 'TRIM', 'REPLACE', 'TRANSLATE',
+            'TRUNC', 'ROUND', 'CEIL', 'FLOOR', 'MOD', 'ABS', 'SIGN', 'POWER', 'SQRT',
+            'ADD_MONTHS', 'MONTHS_BETWEEN', 'LAST_DAY', 'NEXT_DAY',
+            'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'STDDEV', 'VARIANCE',
+            'ROW_NUMBER', 'RANK', 'DENSE_RANK', 'LAG', 'LEAD', 'FIRST_VALUE', 'LAST_VALUE',
+            'GREATEST', 'LEAST', 'UPPER', 'LOWER', 'INITCAP', 'CONCAT', 'CHR', 'ASCII',
+            'CAST', 'EXTRACT', 'USERENV', 'SYS_CONTEXT', 'SYS_GUID', 'DUMP', 'VSIZE', 'HEXTORAW', 'RAWTOHEX'
+        ];
+        const ORACLE9I_EXTRA_TYPES = [
+            'VARCHAR2', 'NVARCHAR2', 'VARCHAR', 'CHAR', 'NCHAR', 'NUMBER', 'INTEGER', 'INT',
+            'SMALLINT', 'DECIMAL', 'FLOAT', 'BINARY_INTEGER', 'PLS_INTEGER', 'POSITIVE', 'NATURAL',
+            'DATE', 'TIMESTAMP', 'INTERVAL', 'CLOB', 'NCLOB', 'BLOB', 'BFILE', 'LONG', 'RAW',
+            'ROWID', 'UROWID', 'BOOLEAN', 'SYS_REFCURSOR', 'REF', 'CURSOR', 'XMLTYPE'
+        ];
+
+        const PLSQL_TOK = __SQLF.plsql.tokenizerOptions;
+        const ORACLE9I_DIALECT = {
+            name: 'oracle9i',
+            tokenizerOptions: Object.assign({}, PLSQL_TOK, {
+                reservedKeywords: Array.from(new Set(PLSQL_TOK.reservedKeywords.concat(ORACLE9I_EXTRA_KW))),
+                reservedFunctionNames: Array.from(new Set(
+                    PLSQL_TOK.reservedFunctionNames.filter(fn => !ORACLE9I_NILADIC.has(fn.toUpperCase())).concat(ORACLE9I_EXTRA_FN)
+                )),
+                reservedDataTypes: Array.from(new Set(PLSQL_TOK.reservedDataTypes.concat(ORACLE9I_EXTRA_TYPES)))
+            }),
+            formatOptions: __SQLF.plsql.formatOptions
+        };
+
+        // 구문 강조용 Oracle 9i 토큰 사전 (방언 정의에서 자동 파생)
+        const HL_KW = new Set();
+        const addWords = (arr, target) => {
+            (arr || []).forEach((item) => {
+                String(item).toUpperCase().split(/\s+/).forEach((w) => {
+                    if (/^[A-Z_][A-Z0-9_$#]*$/.test(w)) target.add(w);
+                });
+            });
+        };
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedKeywords, HL_KW);
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedSelect, HL_KW);
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedClauses, HL_KW);
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedSetOperations, HL_KW);
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedJoins, HL_KW);
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedKeywordPhrases, HL_KW);
+        ['CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'AND', 'OR', 'NOT', 'BETWEEN', 'IN', 'IS', 'NULL', 'LIKE', 'EXISTS', 'AS', 'ON', 'BY', 'ASC', 'DESC'].forEach(w => HL_KW.add(w));
+
+        const HL_TYPES = new Set();
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedDataTypes, HL_TYPES);
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedDataTypePhrases, HL_TYPES);
+        // 키워드와 겹치는 일부 단어는 키워드 우선 처리
+        ['CHARACTER', 'VARYING', 'PRECISION', 'DOUBLE', 'WITHOUT', 'WITH', 'TIME', 'ZONE', 'LOCAL', 'YEAR', 'MONTH', 'DAY', 'HOUR', 'MINUTE', 'SECOND', 'TO', 'NATIONAL', 'SET'].forEach(w => HL_TYPES.delete(w));
+
+        const HL_FNS = new Set();
+        addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedFunctionNames, HL_FNS);
+        // 괄호 앞에 와도 함수가 아닌 절/연산 키워드 제외
+        ['IN', 'EXISTS', 'VALUES', 'SELECT', 'AND', 'OR', 'NOT', 'ON', 'AS', 'USING', 'FROM', 'WHERE', 'WHEN', 'THEN', 'ELSE', 'CASE', 'OVER', 'SET', 'INTO', 'TABLE', 'INSERT', 'UPDATE', 'DELETE'].forEach(w => HL_FNS.delete(w));
+
+        const SPACE_BEFORE_PAREN = new Set((
+            'IN EXISTS AND OR NOT ON AS USING VALUES FROM JOIN WHERE SELECT UNION ALL ANY SOME SET WHEN THEN ELSE CASE HAVING ' +
+            'BETWEEN INTO LIKE IS BY WITH OVER DISTINCT UNIQUE UPDATE INSERT MINUS INTERSECT EXCEPT RETURN END PRIOR TABLE KEY REFERENCES ' +
+            'CHECK INDEX'
+        ).split(/\s+/));
+        const UNARY_AFTER = new Set((
+            'SELECT WHERE AND OR NOT WHEN THEN ELSE BETWEEN IN VALUES SET ON BY HAVING CASE LIKE IS RETURN DISTINCT'
+        ).split(/\s+/));
+        const STAR_AFTER = new Set(['SELECT', 'DISTINCT', 'UNIQUE', 'ALL']);
+
+        const SAMPLE_SQL = [
+            "select /*+ INDEX(a IDX_MEMBER_01) */ a.member_id,a.member_nm,nvl(b.dept_nm,'미지정') as dept_nm,decode(a.use_yn,'Y','사용','N','미사용','확인필요') use_nm,count(*) over(partition by a.dept_id) cnt from tb_member a,tb_dept b where a.dept_id=b.dept_id(+) and a.reg_dt between to_date('20240101','YYYYMMDD') and sysdate and rownum<=100 and a.member_id in (select member_id from tb_order where order_amt>1000 and status='OK') /* 주문 이력 보유 회원 */ order by a.member_nm desc;",
+            "select lpad(' ', (level - 1) * 2) || dept_nm as tree_nm, dept_id, parent_dept_id from tb_dept start with parent_dept_id is null connect by prior dept_id = parent_dept_id order siblings by sort_ord;",
+            "update tb_member set use_yn='N',upd_dt=sysdate where member_id=#{memberId} and dept_id in (select dept_id from tb_dept where use_yn='N');",
+            "<select id=\"selectMemberList\" resultType=\"map\">select m.member_id, m.member_nm from tb_member m <where> <if test=\"deptId != null\"> and m.dept_id = #{deptId} </if> <if test=\"keyword != null and keyword != ''\"> and m.member_nm like '%' || #{keyword} || '%' </if> </where> order by m.member_nm</select>"
+        ].join('\n\n');
+
+        const state = {
+            input: '',
+            mode: 'format',
+            kwCase: 'upper',
+            indent: '4',
+            indentStyle: 'standard',
+            andOrPos: 'before',
+            keepComments: true,
+            highlight: true,
+            auto: true
+        };
+
+        // ==========================================
+        // 경량 토크나이저 (분석 / 압축 / 구문강조 / 전·후처리 공용)
+        // ==========================================
+        const TAG_RE = /<\/?(?:if|choose|when|otherwise|where|set|foreach|trim|include|bind|selectKey|sql|select|insert|update|delete|mapper)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/y;
+        const CDATA_RE = /<!\[CDATA\[|\]\]>/y;
+        const NUM_RE = /\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+        const WORD_RE = /[A-Za-z_\u0080-\uFFFF](?:[A-Za-z0-9_\u0080-\uFFFF]|[$#](?!\{))*/y;
+        const MB_PARAM_RE = /[#$]\{[^}]*\}/y;
+        const BIND_RE = /:(?:[A-Za-z_][A-Za-z0-9_]*|\d+)/y;
+        const SUBVAR_RE = /&&?[A-Za-z_][A-Za-z0-9_$#]*\.?/y;
+        const OPS2 = ['<>', '<=', '>=', '!=', '||', ':=', '=>', '**', '^=', '~=', '..'];
+
+        function scanSingleQuote(sql, start) {
+            let j = start + 1;
+            const n = sql.length;
+            while (j < n) {
+                if (sql[j] === "'") {
+                    if (sql[j + 1] === "'") { j += 2; continue; }
+                    return { end: j + 1, closed: true };
+                }
+                j++;
+            }
+            return { end: n, closed: false };
+        }
+
+        function scanQQuote(sql, start) {
+            const n = sql.length;
+            if (start + 3 >= n) return null;
+            const ch = sql[start];
+            let qPos = start;
+            if ((ch === 'n' || ch === 'N') && (sql[start + 1] === 'q' || sql[start + 1] === 'Q') && sql[start + 2] === "'") {
+                qPos = start + 1;
+            } else if ((ch === 'q' || ch === 'Q') && sql[start + 1] === "'") {
+                qPos = start;
+            } else {
+                return null;
+            }
+            const open = sql[qPos + 2];
+            if (!open || /\s/.test(open)) return null;
+            const pair = { '[': ']', '(': ')', '{': '}', '<': '>' };
+            const close = pair[open] || open;
+            const closeIdx = sql.indexOf(close + "'", qPos + 3);
+            if (closeIdx < 0) return { end: n, closed: false };
+            return { end: closeIdx + 2, closed: true };
+        }
+
+        function tokenize(sql) {
+            const tokens = [];
+            const warnings = [];
+            const n = sql.length;
+            let i = 0;
+            let ws = false;
+
+            function push(type, text, extra) {
+                const tok = { type, text, start: i, end: i + text.length, ws };
+                if (extra) Object.assign(tok, extra);
+                tokens.push(tok);
+                ws = false;
+            }
+
+            while (i < n) {
+                const ch = sql[i];
+                if (/\s/.test(ch)) {
+                    ws = true;
+                    i++;
+                    continue;
+                }
+                if (ch === '-' && sql[i + 1] === '-') {
+                    let j = sql.indexOf('\n', i + 2);
+                    if (j < 0) j = n;
+                    push('lc', sql.slice(i, j));
+                    i = j;
+                    continue;
+                }
+                if (ch === '/' && sql[i + 1] === '*') {
+                    let j = sql.indexOf('*/', i + 2);
+                    const closed = j >= 0;
+                    const end = closed ? j + 2 : n;
+                    if (!closed) warnings.push('닫히지 않은 블록 주석(/* ... */)이 있습니다.');
+                    const text = sql.slice(i, end);
+                    push('bc', text, { hint: /^\s*\/\*\+/.test(text) });
+                    i = end;
+                    continue;
+                }
+                if (ch === '<' && sql[i + 1] === '!') {
+                    CDATA_RE.lastIndex = i;
+                    const m = CDATA_RE.exec(sql);
+                    if (m) { push('cdata', m[0]); i = CDATA_RE.lastIndex; continue; }
+                }
+                if (ch === ']' && sql[i + 1] === ']' && sql[i + 2] === '>') {
+                    push('cdata', ']]>');
+                    i += 3;
+                    continue;
+                }
+                if (ch === '<') {
+                    TAG_RE.lastIndex = i;
+                    const m = TAG_RE.exec(sql);
+                    if (m) {
+                        const txt = m[0];
+                        push('tag', txt, { closing: txt[1] === '/', selfClose: /\/\s*>$/.test(txt) });
+                        i = TAG_RE.lastIndex;
+                        continue;
+                    }
+                }
+                if (ch === '(' && sql[i + 1] === '+' && sql[i + 2] === ')') {
+                    push('oj', '(+)');
+                    i += 3;
+                    continue;
+                }
+                // Oracle q-quote / N'...'
+                if (ch === 'q' || ch === 'Q' || ch === 'n' || ch === 'N') {
+                    const qm = scanQQuote(sql, i);
+                    if (qm) {
+                        if (!qm.closed) warnings.push("닫히지 않은 인용 문자열(q'...')이 있습니다.");
+                        push('str', sql.slice(i, qm.end));
+                        i = qm.end;
+                        continue;
+                    }
+                    if ((ch === 'n' || ch === 'N') && sql[i + 1] === "'") {
+                        const sm = scanSingleQuote(sql, i + 1);
+                        if (!sm.closed) warnings.push("닫히지 않은 문자열('...')이 있습니다.");
+                        push('str', sql.slice(i, sm.end));
+                        i = sm.end;
+                        continue;
+                    }
+                }
+                if (ch === "'") {
+                    const sm = scanSingleQuote(sql, i);
+                    if (!sm.closed) warnings.push("닫히지 않은 문자열('...')이 있습니다.");
+                    push('str', sql.slice(i, sm.end));
+                    i = sm.end;
+                    continue;
+                }
+                if (ch === '"') {
+                    let j = i + 1;
+                    let closed = false;
+                    while (j < n) {
+                        if (sql[j] === '"') {
+                            if (sql[j + 1] === '"') { j += 2; continue; }
+                            j++;
+                            closed = true;
+                            break;
+                        }
+                        j++;
+                    }
+                    if (!closed) warnings.push('닫히지 않은 식별자("...")가 있습니다.');
+                    push('qid', sql.slice(i, j));
+                    i = j;
+                    continue;
+                }
+                if ((ch === '#' || ch === '$') && sql[i + 1] === '{') {
+                    MB_PARAM_RE.lastIndex = i;
+                    const m = MB_PARAM_RE.exec(sql);
+                    if (m) { push('param', m[0]); i = MB_PARAM_RE.lastIndex; continue; }
+                }
+                if (ch === ':' && sql[i + 1] !== '=') {
+                    BIND_RE.lastIndex = i;
+                    const m = BIND_RE.exec(sql);
+                    if (m) { push('param', m[0]); i = BIND_RE.lastIndex; continue; }
+                }
+                if (ch === '&') {
+                    SUBVAR_RE.lastIndex = i;
+                    const m = SUBVAR_RE.exec(sql);
+                    if (m) { push('param', m[0]); i = SUBVAR_RE.lastIndex; continue; }
+                }
+                if (ch === '?') {
+                    push('param', '?');
+                    i++;
+                    continue;
+                }
+                if (/\d/.test(ch)) {
+                    NUM_RE.lastIndex = i;
+                    const m = NUM_RE.exec(sql);
+                    if (m) { push('num', m[0]); i = NUM_RE.lastIndex; continue; }
+                }
+                WORD_RE.lastIndex = i;
+                const wm = WORD_RE.exec(sql);
+                if (wm) {
+                    push('word', wm[0], { up: wm[0].toUpperCase() });
+                    i = WORD_RE.lastIndex;
+                    continue;
+                }
+                const two = sql.slice(i, i + 2);
+                if (OPS2.indexOf(two) >= 0) {
+                    push('op', two);
+                    i += 2;
+                    continue;
+                }
+                if ('(),;.'.indexOf(ch) >= 0) {
+                    push('punct', ch);
+                    i++;
+                    continue;
+                }
+                if ('=+-*/<>|!~^%@'.indexOf(ch) >= 0) {
+                    push('op', ch);
+                    i++;
+                    continue;
+                }
+                push('other', ch);
+                i++;
+            }
+
+            for (let k = 0; k < tokens.length; k++) {
+                const t = tokens[k];
+                if (t.type !== 'op') continue;
+                if (t.text !== '+' && t.text !== '-' && t.text !== '*') { t.kind = 'binary'; continue; }
+                let prev = null;
+                for (let q = k - 1; q >= 0; q--) {
+                    if (tokens[q].type !== 'lc' && tokens[q].type !== 'bc') { prev = tokens[q]; break; }
+                }
+                if (t.text === '*') {
+                    const star = !prev ||
+                        (prev.type === 'punct' && (prev.text === '(' || prev.text === ',' || prev.text === '.')) ||
+                        (prev.type === 'word' && STAR_AFTER.has(prev.up));
+                    t.kind = star ? 'star' : 'binary';
+                } else {
+                    const operand = prev && (
+                        (prev.type === 'word' && !UNARY_AFTER.has(prev.up)) ||
+                        prev.type === 'num' || prev.type === 'str' || prev.type === 'qid' || prev.type === 'param' ||
+                        prev.type === 'oj' || prev.type === 'cdata' ||
+                        (prev.type === 'punct' && prev.text === ')')
+                    );
+                    t.kind = operand ? 'binary' : 'unary';
+                }
+            }
+            return { tokens, warnings };
+        }
+
+        function splitStatements(tokens) {
+            const out = [];
+            let cur = [];
+            let depth = 0;
+            tokens.forEach((t) => {
+                if (t.type === 'punct' && t.text === '(') depth++;
+                if (t.type === 'punct' && t.text === ')') depth = Math.max(0, depth - 1);
+                cur.push(t);
+                if (t.type === 'punct' && t.text === ';' && depth === 0) {
+                    out.push(cur);
+                    cur = [];
+                }
+            });
+            if (cur.length) out.push(cur);
+            return out;
+        }
+
+        // ==========================================
+        // 실시간 SQL 구문 강조 (손실 없는 문자 보존 토크나이저)
+        // ==========================================
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function highlightSql(sql) {
+            if (!sql) return '';
+            const n = sql.length;
+            const out = [];
+            let i = 0;
+
+            const emit = (cls, text) => {
+                out.push(cls ? '<span class="' + cls + '">' + escapeHtml(text) + '</span>' : escapeHtml(text));
+            };
+
+            while (i < n) {
+                const ch = sql[i];
+                if (/\s/.test(ch)) {
+                    let j = i + 1;
+                    while (j < n && /\s/.test(sql[j])) j++;
+                    out.push(sql.slice(i, j));
+                    i = j;
+                    continue;
+                }
+                if (ch === '-' && sql[i + 1] === '-') {
+                    let j = sql.indexOf('\n', i + 2);
+                    if (j < 0) j = n;
+                    emit('tok-cmt', sql.slice(i, j));
+                    i = j;
+                    continue;
+                }
+                if (ch === '/' && sql[i + 1] === '*') {
+                    let j = sql.indexOf('*/', i + 2);
+                    const end = j >= 0 ? j + 2 : n;
+                    const txt = sql.slice(i, end);
+                    emit(/^\s*\/\*\+/.test(txt) ? 'tok-hint' : 'tok-cmt', txt);
+                    i = end;
+                    continue;
+                }
+                if (ch === '<' && sql[i + 1] === '!') {
+                    CDATA_RE.lastIndex = i;
+                    const m = CDATA_RE.exec(sql);
+                    if (m) { emit('tok-tag', m[0]); i = CDATA_RE.lastIndex; continue; }
+                }
+                if (ch === ']' && sql[i + 1] === ']' && sql[i + 2] === '>') {
+                    emit('tok-tag', ']]>');
+                    i += 3;
+                    continue;
+                }
+                if (ch === '<') {
+                    TAG_RE.lastIndex = i;
+                    const m = TAG_RE.exec(sql);
+                    if (m) { emit('tok-tag', m[0]); i = TAG_RE.lastIndex; continue; }
+                }
+                if (ch === '(' && sql[i + 1] === '+' && sql[i + 2] === ')') {
+                    emit('tok-oj', '(+)');
+                    i += 3;
+                    continue;
+                }
+                if (ch === 'q' || ch === 'Q' || ch === 'n' || ch === 'N') {
+                    const qm = scanQQuote(sql, i);
+                    if (qm) { emit('tok-str', sql.slice(i, qm.end)); i = qm.end; continue; }
+                    if ((ch === 'n' || ch === 'N') && sql[i + 1] === "'") {
+                        const sm = scanSingleQuote(sql, i + 1);
+                        emit('tok-str', sql.slice(i, sm.end));
+                        i = sm.end;
+                        continue;
+                    }
+                }
+                if (ch === "'") {
+                    const sm = scanSingleQuote(sql, i);
+                    emit('tok-str', sql.slice(i, sm.end));
+                    i = sm.end;
+                    continue;
+                }
+                if (ch === '"') {
+                    let j = i + 1;
+                    while (j < n) {
+                        if (sql[j] === '"') {
+                            if (sql[j + 1] === '"') { j += 2; continue; }
+                            j++;
+                            break;
+                        }
+                        j++;
+                    }
+                    emit('tok-qid', sql.slice(i, j));
+                    i = j;
+                    continue;
+                }
+                if ((ch === '#' || ch === '$') && sql[i + 1] === '{') {
+                    MB_PARAM_RE.lastIndex = i;
+                    const m = MB_PARAM_RE.exec(sql);
+                    if (m) { emit('tok-param', m[0]); i = MB_PARAM_RE.lastIndex; continue; }
+                }
+                if (ch === ':' && sql[i + 1] !== '=') {
+                    BIND_RE.lastIndex = i;
+                    const m = BIND_RE.exec(sql);
+                    if (m) { emit('tok-param', m[0]); i = BIND_RE.lastIndex; continue; }
+                }
+                if (ch === '&') {
+                    SUBVAR_RE.lastIndex = i;
+                    const m = SUBVAR_RE.exec(sql);
+                    if (m) { emit('tok-param', m[0]); i = SUBVAR_RE.lastIndex; continue; }
+                }
+                if (/\d/.test(ch)) {
+                    NUM_RE.lastIndex = i;
+                    const m = NUM_RE.exec(sql);
+                    if (m) { emit('tok-num', m[0]); i = NUM_RE.lastIndex; continue; }
+                }
+                WORD_RE.lastIndex = i;
+                const wm = WORD_RE.exec(sql);
+                if (wm) {
+                    const word = wm[0];
+                    const up = word.toUpperCase();
+                    const endIdx = WORD_RE.lastIndex;
+                    // 함수 호출 여부 확인 (다음 비공백 문자가 '(')
+                    let look = endIdx;
+                    while (look < n && (sql[look] === ' ' || sql[look] === '\t')) look++;
+                    const isCall = sql[look] === '(';
+                    if (isCall && HL_FNS.has(up)) {
+                        emit('tok-fn', word);
+                    } else if (HL_TYPES.has(up)) {
+                        emit('tok-type', word);
+                    } else if (HL_KW.has(up)) {
+                        emit('tok-kw', word);
+                    } else {
+                        emit('', word);
+                    }
+                    i = endIdx;
+                    continue;
+                }
+                const two = sql.slice(i, i + 2);
+                if (OPS2.indexOf(two) >= 0) {
+                    emit('tok-op', two);
+                    i += 2;
+                    continue;
+                }
+                if ('=+-*/<>|!~^%@'.indexOf(ch) >= 0) {
+                    emit('tok-op', ch);
+                    i++;
+                    continue;
+                }
+                emit('', ch);
+                i++;
+            }
+            // textarea와 스크롤 높이 동기화를 위해 끝 개행 보정
+            if (sql.endsWith('\n')) out.push('\n');
+            return out.join('');
+        }
+
+        // ==========================================
+        // 공백 / 압축 유틸리티
+        // ==========================================
+        function spaceBefore(prev, tok) {
+            if (!prev) return '';
+            const ct = tok.type;
+            const pt = prev.type;
+            if (ct === 'punct') {
+                if (tok.text === ',' || tok.text === ';' || tok.text === ')' || tok.text === '.') return '';
+                if (tok.text === '(') {
+                    if (pt === 'word') return SPACE_BEFORE_PAREN.has(prev.up) ? ' ' : '';
+                    if (pt === 'punct' && (prev.text === '(' || prev.text === '.')) return '';
+                    return ' ';
+                }
+            }
+            if (pt === 'punct' && (prev.text === '(' || prev.text === '.')) return '';
+            if (ct === 'oj') return '';
+            if (ct === 'op' && tok.text === '@') return '';
+            if (pt === 'op' && prev.text === '@') return '';
+            if (pt === 'op' && prev.kind === 'unary') return '';
+            if (ct === 'op' && tok.kind === 'star' && pt === 'punct' && prev.text === '.') return '';
+            if (ct === 'op' && tok.kind === 'star' && pt === 'punct' && prev.text === '(') return '';
+            if (pt === 'op' && prev.kind === 'star' && ct === 'punct' && tok.text === ')') return '';
+            return ' ';
+        }
+
+        function caseWord(tok, nextTok, o) {
+            if (tok.type !== 'word' || o.kwCase === 'keep') return tok.text;
+            const up = tok.up;
+            const isFunc = nextTok && nextTok.type === 'punct' && nextTok.text === '(' && HL_FNS.has(up);
+            if (!HL_KW.has(up) && !HL_TYPES.has(up) && !isFunc) return tok.text;
+            return o.kwCase === 'upper' ? up : tok.text.toLowerCase();
+        }
+
+        function minifyTokens(tokens, o) {
+            let out = '';
+            let prev = null;
+            for (let p = 0; p < tokens.length; p++) {
+                const t = tokens[p];
+                let text = t.text;
+                if (t.type === 'lc') {
+                    if (!o.keepComments) continue;
+                    text = '/*' + t.text.replace(/^--/, '').replace(/\*\//g, '* /') + ' */';
+                } else if (t.type === 'bc') {
+                    if (!o.keepComments && !t.hint) continue;
+                } else if (t.type === 'word') {
+                    text = caseWord(t, tokens[p + 1], o);
+                }
+                const tok = (t.type === 'lc') ? { type: 'bc', text } : t;
+                out += (out === '' ? '' : spaceBefore(prev, tok)) + text;
+                prev = tok;
+            }
+            return out;
+        }
+
+        // ==========================================
+        // sql-formatter (Oracle 9i) 전·후처리 및 실행
+        // ==========================================
+        function stripNonHintComments(sql) {
+            const { tokens } = tokenize(sql);
+            let out = '';
+            let last = 0;
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'lc' || (t.type === 'bc' && !t.hint)) {
+                    out += sql.slice(last, t.start);
+                    out += t.type === 'lc' ? '' : ' ';
+                    last = t.end;
+                }
+            }
+            out += sql.slice(last);
+            return out;
+        }
+
+        function maskMyBatis(sql) {
+            const { tokens } = tokenize(sql);
+            const tags = [];
+            let out = '';
+            let last = 0;
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'tag' || t.type === 'cdata') {
+                    out += sql.slice(last, t.start);
+                    const id = tags.length;
+                    tags.push(t.text);
+                    out += ' /*__MBTAG_' + id + '__*/ ';
+                    last = t.end;
+                }
+            }
+            out += sql.slice(last);
+            return { masked: out, tags };
+        }
+
+        function normalizeOracleOuterJoin(sql) {
+            const { tokens } = tokenize(sql);
+            let out = '';
+            let last = 0;
+            for (let i = 1; i < tokens.length; i++) {
+                const t = tokens[i];
+                const prev = tokens[i - 1];
+                if (t.type === 'oj' && (prev.type === 'word' || prev.type === 'qid')) {
+                    const between = sql.slice(prev.end, t.start);
+                    if (/^[ \t]+$/.test(between)) {
+                        out += sql.slice(last, prev.end);
+                        last = t.start;
+                    }
+                }
+            }
+            out += sql.slice(last);
+            return out;
+        }
+
+        function unmaskMyBatis(sql, tags, indentUnit) {
+            if (!tags.length) return sql;
+            let out = sql.replace(/[ \t]*\/\*__MBTAG_(\d+)__\*\/[ \t]*/g, (m, idx, offset, full) => {
+                const tag = tags[Number(idx)];
+                const before = offset > 0 ? full[offset - 1] : '';
+                const after = full[offset + m.length] || '';
+                const prefix = (before && before !== '\n') ? '\n' : '';
+                const suffix = (after && after !== '\n') ? '\n' : '';
+                return prefix + tag + suffix;
+            });
+            const OPEN_TAG_RE = /^<(?:select|insert|update|delete|where|set|if|choose|when|otherwise|foreach|trim|sql|selectKey|mapper)\b/i;
+            const CLOSE_TAG_RE = /^<\/[a-zA-Z]/;
+            const lines = out.split('\n');
+            const res = [];
+            let tagDepth = 0;
+            let prevWasTag = false;
+            for (let i = 0; i < lines.length; i++) {
+                const raw = lines[i];
+                const trimmed = raw.trim();
+                if (trimmed === '') {
+                    const nextTrim = (lines[i + 1] || '').trim();
+                    if (prevWasTag || CLOSE_TAG_RE.test(nextTrim) || OPEN_TAG_RE.test(nextTrim)) continue;
+                    res.push('');
+                    continue;
+                }
+                if (CLOSE_TAG_RE.test(trimmed)) {
+                    tagDepth = Math.max(0, tagDepth - 1);
+                    res.push(indentUnit.repeat(tagDepth) + trimmed);
+                    prevWasTag = true;
+                } else if (OPEN_TAG_RE.test(trimmed)) {
+                    res.push(indentUnit.repeat(tagDepth) + trimmed);
+                    if (!/\/\s*>$/.test(trimmed) && !/<\/[a-zA-Z]+>\s*$/.test(trimmed)) tagDepth++;
+                    prevWasTag = true;
+                } else {
+                    if (tagDepth > 0) {
+                        const lineOut = (tagDepth >= 2 && /^(?:AND|OR)\b/i.test(trimmed))
+                            ? indentUnit.repeat(tagDepth) + trimmed
+                            : indentUnit.repeat(tagDepth) + raw;
+                        res.push(lineOut);
+                    } else {
+                        res.push(raw);
+                    }
+                    prevWasTag = false;
+                }
+            }
+            return res.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        function formatTokensFallback(stmts, opts) {
+            return stmts.map(s => minifyTokens(s, opts)).filter(r => r.trim() !== '').join('\n\n');
+        }
+
+        function runTransform(sql, opts) {
+            const { tokens, warnings } = tokenize(sql);
+            const stmts = splitStatements(tokens).filter(s => s.some(t => t.type !== 'punct' || t.text !== ';'));
+            if (!sql.trim()) {
+                return { text: '', warnings, statements: 0, tokens: 0, engine: 'sql-formatter', fallbackReason: '' };
+            }
+            if (opts.mode === 'minify') {
+                const results = stmts.map(s => minifyTokens(s, opts)).filter(r => r.trim() !== '');
+                return {
+                    text: results.join('\n'),
+                    warnings,
+                    statements: stmts.length,
+                    tokens: tokens.length,
+                    engine: 'minify',
+                    fallbackReason: ''
+                };
+            }
+
+            const indentUnit = opts.indent === 'tab' ? '\t' : ' '.repeat(Number(opts.indent) || 4);
+            const cleaned = opts.keepComments ? sql : stripNonHintComments(sql);
+            const { masked, tags } = maskMyBatis(cleaned);
+            const kwCase = opts.kwCase === 'keep' ? 'preserve' : opts.kwCase;
+
+            try {
+                let formatted = __SQLF.formatDialect(masked, {
+                    dialect: ORACLE9I_DIALECT,
+                    tabWidth: opts.indent === 'tab' ? 4 : (Number(opts.indent) || 4),
+                    useTabs: opts.indent === 'tab',
+                    keywordCase: kwCase,
+                    dataTypeCase: kwCase,
+                    functionCase: kwCase,
+                    indentStyle: opts.indentStyle || 'standard',
+                    logicalOperatorNewline: opts.andOrPos || 'before',
+                    linesBetweenQueries: 1,
+                    paramTypes: {
+                        named: [':'],
+                        numbered: [':'],
+                        custom: [{ regex: '[#$]\\{[^}]*\\}' }, { regex: '&&?[A-Za-z_][A-Za-z0-9_$#]*\\.?' }]
+                    }
+                });
+                formatted = normalizeOracleOuterJoin(formatted);
+                formatted = unmaskMyBatis(formatted, tags, indentUnit);
+                return {
+                    text: formatted,
+                    warnings,
+                    statements: stmts.length,
+                    tokens: tokens.length,
+                    engine: 'sql-formatter',
+                    fallbackReason: ''
+                };
+            } catch (err) {
+                return {
+                    text: formatTokensFallback(stmts, opts),
+                    warnings,
+                    statements: stmts.length,
+                    tokens: tokens.length,
+                    engine: 'fallback',
+                    fallbackReason: err && err.message ? err.message : '구문 파싱 오류'
+                };
+            }
+        }
+
+        // ==========================================
+        // 분석 (테이블 / 바인드 변수 / 괄호 균형)
+        // ==========================================
+        function analyzeSql(sql) {
+            const { tokens, warnings } = tokenize(sql);
+            const tables = [];
+            const params = new Map();
+            const seenTables = new Set();
+            let depth = 0;
+            let minDepth = 0;
+            const inFrom = [false];
+            let expectTable = false;
+            let prevUp = '';
+
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'lc' || t.type === 'bc') continue;
+                if (t.type === 'param') params.set(t.text, (params.get(t.text) || 0) + 1);
+                if (t.type === 'punct' && t.text === '(') {
+                    depth++;
+                    inFrom[depth] = false;
+                    expectTable = false;
+                } else if (t.type === 'punct' && t.text === ')') {
+                    depth--;
+                    if (depth < minDepth) minDepth = depth;
+                    expectTable = false;
+                } else if (t.type === 'punct' && t.text === ';') {
+                    inFrom[depth] = false;
+                    expectTable = false;
+                } else if (t.type === 'punct' && t.text === ',') {
+                    if (inFrom[depth]) expectTable = true;
+                } else if (t.type === 'word') {
+                    const up = t.up;
+                    if (up === 'FROM') {
+                        inFrom[depth] = true;
+                        expectTable = true;
+                    } else if (up === 'JOIN' || up === 'UPDATE' || up === 'USING') {
+                        expectTable = true;
+                    } else if (up === 'INTO' && (prevUp === 'INSERT' || prevUp === 'MERGE')) {
+                        expectTable = true;
+                    } else if (up === 'TABLE' && (prevUp === 'CREATE' || prevUp === 'ALTER' || prevUp === 'DROP' || prevUp === 'TRUNCATE')) {
+                        expectTable = true;
+                    } else if (['WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'ON', 'UNION', 'INTERSECT', 'MINUS', 'START', 'CONNECT', 'SELECT'].indexOf(up) >= 0) {
+                        inFrom[depth] = false;
+                        expectTable = false;
+                    } else if (expectTable && !HL_KW.has(up)) {
+                        let name = t.text;
+                        while (tokens[i + 1] && tokens[i + 1].type === 'punct' && tokens[i + 1].text === '.' && tokens[i + 2] && (tokens[i + 2].type === 'word' || tokens[i + 2].type === 'qid')) {
+                            name += '.' + tokens[i + 2].text;
+                            i += 2;
+                        }
+                        if (!seenTables.has(name.toUpperCase())) {
+                            seenTables.add(name.toUpperCase());
+                            tables.push(name);
+                        }
+                        expectTable = false;
+                    }
+                    prevUp = up;
+                    continue;
+                }
+                prevUp = '';
+            }
+            const result = { tables, params: Array.from(params.entries()), warnings: warnings.slice() };
+            if (depth > 0) result.warnings.push('닫히지 않은 괄호 "(" 가 ' + depth + '개 있습니다.');
+            if (minDepth < 0) result.warnings.push('짝이 없는 닫는 괄호 ")" 가 ' + (-minDepth) + '개 있습니다.');
+            return result;
+        }
+
+        // ==========================================
+        // UI
+        // ==========================================
+        const $ = (id) => document.getElementById(id);
+        const inEditor = $('in-editor');
+        const outEditor = $('out-editor');
+        const inArea = $('in-area');
+        const outArea = $('out-area');
+        const inHl = $('in-hl');
+        const outHl = $('out-hl');
+        const inspector = $('inspector');
+        const inspectorContent = $('inspector-content');
+        const toastEl = $('toast');
+        let isDarkMode = false;
+        let toastTimer = null;
+        let runTimer = null;
+        let saveTimer = null;
+        let resetConfirmTimer = null;
+        let lastResult = null;
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+        }
+
+        function createEditorController(editorEl, textarea, gutter, hlEl, cursorEl) {
+            let renderedCount = 0;
+            let activeIdx = -1;
+            let lastHlText = null;
+            let hlTooLarge = false;
+
+            function updateActive() {
+                const val = textarea.value || '';
+                const start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : 0;
+                const before = val.slice(0, start).split(/\r?\n/);
+                const line = before.length;
+                const col = before[before.length - 1].length + 1;
+                cursorEl.textContent = 'Ln ' + line + ', Col ' + col;
+                if (activeIdx >= 0 && gutter.children[activeIdx]) gutter.children[activeIdx].classList.remove('active');
+                const next = line - 1;
+                if (gutter.children[next]) { gutter.children[next].classList.add('active'); activeIdx = next; } else activeIdx = -1;
+            }
+
+            function syncScroll() {
+                gutter.scrollTop = textarea.scrollTop;
+                hlEl.scrollTop = textarea.scrollTop;
+                hlEl.scrollLeft = textarea.scrollLeft;
+            }
+
+            function renderHighlight(force) {
+                const val = textarea.value || '';
+                hlTooLarge = val.length > HL_MAX_CHARS;
+                const active = state.highlight && !hlTooLarge;
+                editorEl.classList.toggle('hl-on', active);
+                if (!active) {
+                    if (lastHlText !== null) { hlEl.innerHTML = ''; lastHlText = null; }
+                    return false;
+                }
+                if (force || val !== lastHlText) {
+                    hlEl.innerHTML = highlightSql(val);
+                    lastHlText = val;
+                }
+                syncScroll();
+                return true;
+            }
+
+            function render(forceHl) {
+                const val = textarea.value || '';
+                const count = Math.max(1, val.split(/\r?\n/).length);
+                if (count !== renderedCount) {
+                    const parts = [];
+                    for (let i = 1; i <= count; i++) parts.push('<span class="line-num">' + i + '</span>');
+                    gutter.innerHTML = parts.join('');
+                    renderedCount = count;
+                    activeIdx = -1;
+                }
+                updateActive();
+                renderHighlight(forceHl);
+                syncScroll();
+            }
+
+            textarea.addEventListener('scroll', syncScroll);
+            ['click', 'keyup', 'select', 'focus'].forEach(ev => textarea.addEventListener(ev, updateActive));
+            gutter.addEventListener('wheel', (e) => {
+                textarea.scrollTop += e.deltaY;
+                syncScroll();
+                e.preventDefault();
+            }, { passive: false });
+            return { render, renderHighlight, isTooLarge: () => hlTooLarge };
+        }
+
+        const inCtrl = createEditorController(inEditor, inArea, $('in-gutter'), inHl, $('in-cursor'));
+        const outCtrl = createEditorController(outEditor, outArea, $('out-gutter'), outHl, $('out-cursor'));
+
+        function countInfo(text) {
+            const lines = text ? text.split(/\r?\n/).length : 0;
+            return text.length + '자 · ' + lines + '줄';
+        }
+
+        function renderInspector(analysis, res) {
+            const inLen = inArea.value.length;
+            const outLen = outArea.value.length;
+            const diff = inLen > 0 ? Math.round((1 - outLen / inLen) * 1000) / 10 : 0;
+            const sizeLabel = diff > 0 ? '−' + diff + '% 감소' : (diff < 0 ? '+' + Math.abs(diff) + '% 증가' : '변화 없음');
+            const engineLabel = res.engine === 'minify' ? '한줄 압축' : (res.engine === 'fallback' ? '안전 Fallback' : 'sql-formatter (Oracle 9i)');
+            const tableHtml = analysis.tables.length
+                ? analysis.tables.map(t => '<span class="chip" data-copy="' + escapeHtml(t) + '" title="클릭하여 복사">' + escapeHtml(t) + '</span>').join('')
+                : '<div class="link-empty">감지된 테이블이 없습니다.</div>';
+            const paramHtml = analysis.params.length
+                ? analysis.params.map(([name, cnt]) => '<span class="chip param" data-copy="' + escapeHtml(name) + '" title="클릭하여 복사">' + escapeHtml(name) + (cnt > 1 ? '<small>×' + cnt + '</small>' : '') + '</span>').join('')
+                : '<div class="link-empty">바인드 변수가 없습니다.</div>';
+            const allWarnings = analysis.warnings.slice();
+            if (res.engine === 'fallback' && res.fallbackReason) {
+                allWarnings.push('sql-formatter 파싱 오류로 안전 Fallback 적용: ' + res.fallbackReason.split('\n')[0]);
+            }
+            const warnHtml = allWarnings.length
+                ? '<div class="warn-box"><b>확인 필요</b><br/>' + allWarnings.map(escapeHtml).join('<br/>') + '</div>'
+                : '';
+
+            inspectorContent.innerHTML =
+                warnHtml +
+                '<div class="field"><span class="field-label">변환 통계</span><div class="stat-box">' +
+                '<div>문장: <b>' + res.statements + '개</b></div><div>토큰: <b>' + res.tokens + '개</b></div>' +
+                '<div>입력: <b>' + inLen + '자</b></div><div>결과: <b>' + outLen + '자</b></div>' +
+                '<div style="grid-column:1/-1">크기: <b>' + sizeLabel + '</b></div>' +
+                '<div style="grid-column:1/-1">엔진: <b>' + escapeHtml(engineLabel) + '</b></div></div></div>' +
+                '<div class="field"><span class="field-label">사용된 테이블 (추정, ' + analysis.tables.length + '개)</span><div class="chip-box">' + tableHtml + '</div></div>' +
+                '<div class="field"><span class="field-label">바인드 변수 (' + analysis.params.length + '종)</span><div class="chip-box">' + paramHtml + '</div></div>' +
+                '<div class="field"><span class="field-label">구문 강조 범례</span><div class="legend-box">' +
+                '<span class="legend-item"><span class="tok-kw">KEYWORD</span></span>' +
+                '<span class="legend-item"><span class="tok-type">VARCHAR2</span></span>' +
+                '<span class="legend-item"><span class="tok-fn">NVL()</span></span>' +
+                '<span class="legend-item"><span class="tok-str">\'문자\'</span></span>' +
+                '<span class="legend-item"><span class="tok-num">123</span></span>' +
+                '<span class="legend-item"><span class="tok-oj">(+)</span></span>' +
+                '<span class="legend-item"><span class="tok-hint">/*+ 힌트 */</span></span>' +
+                '<span class="legend-item"><span class="tok-param">#{p}</span></span>' +
+                '<span class="legend-item"><span class="tok-tag">&lt;if&gt;</span></span>' +
+                '<span class="legend-item"><span class="tok-cmt">-- 주석</span></span>' +
+                '</div></div>' +
+                '<div class="hint"><b>Oracle 9i 전용 엔진</b><br/>' +
+                '• <code>sql-formatter</code> (MIT)의 <code>plsql</code> 방언만 최소 추출하여 오프라인 단독 실행<br/>' +
+                '• Oracle 9i <code>(+)</code> 외부조인, <code>CONNECT BY PRIOR</code> 계층쿼리, <code>/*+ hint */</code> 힌트, <code>SYSDATE</code>/<code>ROWNUM</code> 지원<br/>' +
+                '• MyBatis <code>#{p}</code> <code>${p}</code> <code>&lt;where&gt;</code> <code>&lt;if&gt;</code> <code>&lt;foreach&gt;</code> 태그 자동 보존<br/>' +
+                '• 정렬 스타일 <b>표준 / 좌측 / 우측</b> 전환 및 100KB 초과 시 구문 강조 자동 보호</div>';
+            inspectorContent.querySelectorAll('[data-copy]').forEach((el) => {
+                el.addEventListener('click', () => copyText(el.getAttribute('data-copy'), '"' + el.getAttribute('data-copy') + '" 복사됨'));
+            });
+        }
+
+        function currentOptions() {
+            return {
+                mode: state.mode,
+                kwCase: state.kwCase,
+                indent: state.indent,
+                indentStyle: state.indentStyle,
+                andOrPos: state.andOrPos,
+                keepComments: state.keepComments
+            };
+        }
+
+        function run() {
+            clearTimeout(runTimer);
+            const src = inArea.value;
+            let res;
+            try {
+                res = runTransform(src, currentOptions());
+            } catch (err) {
+                outArea.value = '';
+                outCtrl.render(true);
+                $('out-note').textContent = '변환 오류: ' + err.message;
+                showToast('변환 중 오류가 발생했습니다: ' + err.message);
+                return;
+            }
+            lastResult = res;
+            outArea.value = res.text;
+            outCtrl.render(true);
+            $('in-count').textContent = countInfo(src);
+            $('out-count').textContent = countInfo(res.text);
+            $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
+                ? '100KB 초과로 입력 구문 강조 자동 일시중지'
+                : 'Ctrl+Enter: 실행';
+            $('out-title').textContent = state.mode === 'minify' ? '압축 결과' : '정렬 결과';
+            if (!src.trim()) {
+                $('out-note').textContent = '대기 중';
+            } else if (res.engine === 'fallback') {
+                $('out-note').textContent = '파싱 오류 → 안전 Fallback 적용 · 문장 ' + res.statements + '개';
+            } else {
+                const styleNames = { standard: '표준', tabularLeft: '좌측', tabularRight: '우측' };
+                $('out-note').textContent = (state.mode === 'minify'
+                    ? '한 줄 압축 완료'
+                    : 'Oracle 9i 정렬 완료 (' + (styleNames[state.indentStyle] || '표준') + ')') + ' · 문장 ' + res.statements + '개';
+            }
+            $('selection-badge').textContent = '문장 ' + res.statements + '개';
+            renderInspector(analyzeSql(src), res);
+        }
+
+        function scheduleRun() {
+            if (!state.auto) { $('in-count').textContent = countInfo(inArea.value); return; }
+            clearTimeout(runTimer);
+            runTimer = setTimeout(run, 180);
+        }
+
+        function scheduleSave() {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { }
+            }, 400);
+        }
+
+        function syncButtons() {
+            const set = (id, on) => $(id).classList.toggle('active-toggle', !!on);
+            set('mode-format', state.mode === 'format');
+            set('mode-minify', state.mode === 'minify');
+            set('kw-upper', state.kwCase === 'upper');
+            set('kw-lower', state.kwCase === 'lower');
+            set('kw-keep', state.kwCase === 'keep');
+            set('ind-2', state.indent === '2');
+            set('ind-4', state.indent === '4');
+            set('ind-tab', state.indent === 'tab');
+            set('style-standard', state.indentStyle === 'standard');
+            set('style-tabularLeft', state.indentStyle === 'tabularLeft');
+            set('style-tabularRight', state.indentStyle === 'tabularRight');
+            set('opt-andor-pos', state.andOrPos === 'before');
+            $('andor-label').textContent = state.andOrPos === 'before' ? 'AND/OR 앞' : 'AND/OR 뒤';
+            set('opt-comments', state.keepComments);
+            set('opt-highlight', state.highlight);
+            set('opt-auto', state.auto);
+        }
+
+        function changeOption(key, value) {
+            state[key] = value;
+            syncButtons();
+            run();
+            scheduleSave();
+        }
+
+        function loadState() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+                if (!saved || typeof saved !== 'object') return;
+                if (typeof saved.input === 'string') state.input = saved.input;
+                if (saved.mode === 'format' || saved.mode === 'minify') state.mode = saved.mode;
+                if (['upper', 'lower', 'keep'].indexOf(saved.kwCase) >= 0) state.kwCase = saved.kwCase;
+                if (['2', '4', 'tab'].indexOf(saved.indent) >= 0) state.indent = saved.indent;
+                if (['standard', 'tabularLeft', 'tabularRight'].indexOf(saved.indentStyle) >= 0) state.indentStyle = saved.indentStyle;
+                if (saved.andOrPos === 'before' || saved.andOrPos === 'after') state.andOrPos = saved.andOrPos;
+                ['keepComments', 'highlight', 'auto'].forEach((k) => {
+                    if (typeof saved[k] === 'boolean') state[k] = saved[k];
+                });
+            } catch (e) { }
+        }
+
+        function copyText(text, okMsg) {
+            const fallback = () => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); showToast(okMsg); } catch (e) { showToast('복사에 실패했습니다.'); }
+                document.body.removeChild(ta);
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(fallback);
+            } else fallback();
+        }
+
+        function copyResult() {
+            if (!outArea.value) { showToast('복사할 결과가 없습니다.'); return; }
+            copyText(outArea.value, '결과를 클립보드에 복사했습니다.');
+        }
+
+        function applyTheme(dark, persist) {
+            isDarkMode = Boolean(dark);
+            document.body.classList.toggle('dark-mode', isDarkMode);
+            $('theme-icon-use').setAttribute('href', isDarkMode ? '#ic-light-mode' : '#ic-dark-mode');
+            $('btn-theme-toggle').title = isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환';
+            if (persist) {
+                try { localStorage.setItem(THEME_KEY, isDarkMode ? 'dark' : 'light'); } catch (e) { }
+            }
+        }
+
+        function setInput(text) {
+            inArea.value = text;
+            state.input = text;
+            inCtrl.render(true);
+            run();
+            scheduleSave();
+        }
+
+        inArea.addEventListener('input', () => {
+            state.input = inArea.value;
+            inCtrl.render(false);
+            scheduleRun();
+            scheduleSave();
+        });
+        inArea.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); run(); }
+        });
+
+        $('mode-format').addEventListener('click', () => changeOption('mode', 'format'));
+        $('mode-minify').addEventListener('click', () => changeOption('mode', 'minify'));
+        $('btn-run').addEventListener('click', run);
+        $('opt-auto').addEventListener('click', () => { state.auto = !state.auto; syncButtons(); scheduleSave(); if (state.auto) run(); });
+        $('kw-upper').addEventListener('click', () => changeOption('kwCase', 'upper'));
+        $('kw-lower').addEventListener('click', () => changeOption('kwCase', 'lower'));
+        $('kw-keep').addEventListener('click', () => changeOption('kwCase', 'keep'));
+        $('ind-2').addEventListener('click', () => changeOption('indent', '2'));
+        $('ind-4').addEventListener('click', () => changeOption('indent', '4'));
+        $('ind-tab').addEventListener('click', () => changeOption('indent', 'tab'));
+        $('style-standard').addEventListener('click', () => changeOption('indentStyle', 'standard'));
+        $('style-tabularLeft').addEventListener('click', () => changeOption('indentStyle', 'tabularLeft'));
+        $('style-tabularRight').addEventListener('click', () => changeOption('indentStyle', 'tabularRight'));
+        $('opt-andor-pos').addEventListener('click', () => changeOption('andOrPos', state.andOrPos === 'before' ? 'after' : 'before'));
+        $('opt-comments').addEventListener('click', () => changeOption('keepComments', !state.keepComments));
+        $('opt-highlight').addEventListener('click', () => {
+            state.highlight = !state.highlight;
+            syncButtons();
+            inCtrl.renderHighlight(true);
+            outCtrl.renderHighlight(true);
+            $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
+                ? '100KB 초과로 입력 구문 강조 자동 일시중지'
+                : 'Ctrl+Enter: 실행';
+            scheduleSave();
+        });
+
+        $('btn-sample').addEventListener('click', () => { setInput(SAMPLE_SQL); showToast('Oracle 9i + MyBatis 예제를 불러왔습니다.'); });
+        $('btn-clear').addEventListener('click', () => { setInput(''); showToast('입력을 지웠습니다.'); });
+        $('btn-apply').addEventListener('click', () => {
+            if (!outArea.value) { showToast('가져올 결과가 없습니다.'); return; }
+            setInput(outArea.value);
+            showToast('결과를 입력창으로 가져왔습니다.');
+        });
+        $('btn-open').addEventListener('click', () => $('file-input').click());
+        $('file-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => { setInput(String(reader.result || '')); showToast(file.name + ' 파일을 불러왔습니다.'); };
+            reader.onerror = () => showToast('파일을 읽는 중 오류가 발생했습니다.');
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+        $('btn-copy').addEventListener('click', copyResult);
+        $('btn-copy2').addEventListener('click', copyResult);
+        $('btn-download').addEventListener('click', () => {
+            if (!outArea.value) { showToast('저장할 결과가 없습니다.'); return; }
+            const url = URL.createObjectURL(new Blob([outArea.value + '\n'], { type: 'text/plain;charset=utf-8' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (state.mode === 'minify' ? 'minified_' : 'formatted_') + new Date().toISOString().slice(0, 10) + '.sql';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('.sql 파일로 저장했습니다.');
+        });
+
+        $('btn-theme-toggle').addEventListener('click', () => applyTheme(!isDarkMode, true));
+        $('btn-toggle-inspector').addEventListener('click', () => inspector.classList.toggle('collapsed'));
+        $('btn-reset').addEventListener('click', () => {
+            const btn = $('btn-reset');
+            if (!btn.classList.contains('confirming')) {
+                btn.classList.add('confirming');
+                $('reset-label').textContent = '정말 초기화?';
+                clearTimeout(resetConfirmTimer);
+                resetConfirmTimer = setTimeout(() => { btn.classList.remove('confirming'); $('reset-label').textContent = '초기화'; }, 3000);
+                return;
+            }
+            clearTimeout(resetConfirmTimer);
+            btn.classList.remove('confirming');
+            $('reset-label').textContent = '초기화';
+            Object.assign(state, {
+                mode: 'format', kwCase: 'upper', indent: '4', indentStyle: 'standard',
+                andOrPos: 'before', keepComments: true, highlight: true, auto: true
+            });
+            syncButtons();
+            setInput('');
+            showToast('옵션과 입력을 초기화했습니다.');
+        });
+
+        // 초기화
+        (function init() {
+            let dark = false;
+            try { dark = localStorage.getItem(THEME_KEY) === 'dark'; } catch (e) { }
+            applyTheme(dark, false);
+            loadState();
+            inArea.value = state.input;
+            syncButtons();
+            inCtrl.render(true);
+            if (window.innerWidth <= 900) inspector.classList.add('collapsed');
+            run();
+        })();
+    </script>
+</body>
+
+</html>
