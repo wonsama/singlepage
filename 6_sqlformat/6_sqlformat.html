@@ -44,6 +44,9 @@
             --tok-tag: #0284c7;
             --tok-op: #475569;
             --tok-qid: #9333ea;
+            --tok-attr: #0369a1;
+            --tok-exc: #dc2626;
+            --tok-label: #a16207;
         }
 
         body.dark-mode {
@@ -84,6 +87,9 @@
             --tok-tag: #38bdf8;
             --tok-op: #cbd5e1;
             --tok-qid: #d8b4fe;
+            --tok-attr: #38bdf8;
+            --tok-exc: #f87171;
+            --tok-label: #facc15;
         }
 
         * {
@@ -507,6 +513,166 @@
             color: var(--tok-qid);
         }
 
+        .tok-attr {
+            color: var(--tok-attr);
+            font-weight: 700;
+        }
+
+        .tok-exc {
+            color: var(--tok-exc);
+            font-weight: 700;
+        }
+
+        .tok-label {
+            color: var(--tok-label);
+            font-weight: 700;
+        }
+
+        /* 변환 결과 Fold/Unfold 라인 뷰어 */
+        .out-viewer {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+            background: var(--editor-bg);
+            padding: 10px 0 28px;
+            outline: none;
+            font-family: "D2Coding", Consolas, "Liberation Mono", Menlo, Monaco, monospace;
+            font-size: 13px;
+            line-height: 21px;
+            tab-size: 4;
+        }
+
+        .out-placeholder {
+            padding: 0 14px;
+            color: var(--text-sub);
+            opacity: 0.7;
+            user-select: none;
+        }
+
+        .out-row {
+            display: flex;
+            align-items: flex-start;
+            min-width: 100%;
+            width: max-content;
+            min-height: 21px;
+        }
+
+        .out-row.active {
+            background: var(--primary-light);
+        }
+
+        .out-row.jump-flash {
+            animation: jumpFlash 0.9s ease;
+        }
+
+        @keyframes jumpFlash {
+            0% { background: rgba(37, 99, 235, 0.32); }
+            100% { background: var(--primary-light); }
+        }
+
+        .out-gutter {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            flex-shrink: 0;
+            width: 62px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 2px;
+            padding: 0 5px 0 6px;
+            background: var(--surface-sub);
+            border-right: 1px solid var(--grid-color);
+            color: var(--text-sub);
+            user-select: none;
+            font-variant-numeric: tabular-nums;
+            height: 21px;
+        }
+
+        .out-ln {
+            opacity: 0.62;
+            min-width: 28px;
+            text-align: right;
+        }
+
+        .out-row.active .out-ln {
+            color: var(--primary);
+            font-weight: 800;
+            opacity: 1;
+        }
+
+        .fold-slot {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fold-btn {
+            width: 16px;
+            height: 16px;
+            padding: 0;
+            border: none;
+            border-radius: 3px;
+            background: transparent;
+            color: var(--text-sub);
+            font-size: 10px;
+            line-height: 1;
+            cursor: pointer;
+            opacity: 0.62;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.1s ease, color 0.1s ease, opacity 0.1s ease;
+        }
+
+        .fold-btn:hover {
+            opacity: 1;
+            background: var(--surface-hover);
+            color: var(--primary);
+        }
+
+        .fold-btn.is-folded {
+            opacity: 1;
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .out-code {
+            flex: 1;
+            padding: 0 14px 0 12px;
+            white-space: pre;
+            color: var(--text-main);
+            min-height: 21px;
+        }
+
+        .fold-pill {
+            display: inline-flex;
+            align-items: center;
+            height: 17px;
+            line-height: 15px;
+            margin-left: 8px;
+            padding: 0 7px;
+            border-radius: 4px;
+            border: 1px solid var(--primary);
+            background: var(--primary-light);
+            color: var(--primary);
+            font-family: "Malgun Gothic", "맑은 고딕", sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            vertical-align: middle;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .fold-pill:hover {
+            background: var(--primary);
+            color: #ffffff;
+        }
+
         .card-footer {
             display: flex;
             align-items: center;
@@ -634,22 +800,222 @@
             margin-left: 4px;
         }
 
-        .legend-box {
+        .outline-list,
+        .join-list {
             display: flex;
-            flex-wrap: wrap;
-            gap: 5px 8px;
+            flex-direction: column;
+            gap: 4px;
             background: var(--surface-sub);
             border: 1px solid var(--grid-color);
             border-radius: 8px;
-            padding: 7px 9px;
+            padding: 6px;
+            max-height: 210px;
+            overflow-y: auto;
+        }
+
+        .outline-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            height: auto;
+            min-height: 25px;
+            padding: 3px 7px;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--text-main);
             font-size: 11.5px;
+            font-weight: 500;
+            text-align: left;
+            justify-content: flex-start;
+            cursor: pointer;
+        }
+
+        .outline-item:hover {
+            background: var(--panel-bg);
+            border-color: var(--border-color);
+        }
+
+        .outline-item.sub {
+            padding-left: 18px;
+            font-size: 11px;
+        }
+
+        .outline-kind {
+            flex-shrink: 0;
+            font-family: "D2Coding", Consolas, monospace;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        .outline-kind.plsql {
+            background: var(--emerald-light);
+            color: var(--emerald);
+        }
+
+        .outline-kind.mb {
+            background: rgba(2, 132, 199, 0.14);
+            color: var(--tok-tag);
+        }
+
+        .outline-kind.sub {
+            background: var(--surface-hover);
+            color: var(--text-sub);
+        }
+
+        .outline-name {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
             font-family: "D2Coding", Consolas, monospace;
         }
 
-        .legend-item {
+        .outline-ln {
+            flex-shrink: 0;
+            font-family: "D2Coding", Consolas, monospace;
+            font-size: 10.5px;
+            color: var(--text-sub);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .alias-chip {
             display: inline-flex;
             align-items: center;
-            gap: 3px;
+            gap: 4px;
+        }
+
+        .alias-tag {
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .join-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 6px;
+            border-radius: 5px;
+            background: var(--panel-bg);
+            border: 1px solid var(--grid-color);
+            font-family: "D2Coding", Consolas, monospace;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .join-item:hover {
+            border-color: var(--primary);
+        }
+
+        .join-badge {
+            flex-shrink: 0;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: var(--tok-oj-bg);
+            color: var(--tok-oj);
+        }
+
+        .join-badge.inner {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        .join-expr {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text-main);
+        }
+
+        .bind-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--surface-sub);
+            border: 1px solid var(--grid-color);
+            border-radius: 8px;
+            padding: 8px;
+        }
+
+        .bind-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            max-height: 190px;
+            overflow-y: auto;
+        }
+
+        .bind-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .bind-name {
+            flex-shrink: 0;
+            max-width: 112px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-family: "D2Coding", Consolas, monospace;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--tok-param);
+            cursor: pointer;
+        }
+
+        .bind-name small {
+            color: var(--text-sub);
+            font-weight: 500;
+            margin-left: 2px;
+        }
+
+        .bind-input,
+        .bind-log-input {
+            flex: 1;
+            min-width: 0;
+            height: 24px;
+            padding: 0 7px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background: var(--panel-bg);
+            color: var(--text-main);
+            font-family: "D2Coding", Consolas, monospace;
+            font-size: 11.5px;
+            outline: none;
+        }
+
+        .bind-input:focus,
+        .bind-log-input:focus {
+            border-color: var(--primary);
+        }
+
+        .bind-log-row,
+        .bind-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .bind-actions button,
+        .bind-log-row button {
+            height: 24px;
+            padding: 0 8px;
+            font-size: 11px;
+        }
+
+        .bind-actions button.primary {
+            flex: 1;
         }
 
         .link-empty {
@@ -667,28 +1033,6 @@
             border: 1px solid var(--warn-text);
             border-radius: 8px;
             padding: 8px 10px;
-        }
-
-        .hint {
-            font-size: 12px;
-            color: var(--text-sub);
-            line-height: 1.58;
-            background: var(--hint-bg);
-            padding: 10px 11px;
-            border-radius: 8px;
-            border: 1px solid var(--grid-color);
-        }
-
-        .hint b {
-            color: var(--text-main);
-        }
-
-        .hint code {
-            background: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            padding: 0 4px;
-            font-size: 11px;
         }
 
         #toast {
@@ -741,6 +1085,12 @@
         </symbol>
         <symbol id="ic-compress" viewBox="0 0 24 24">
             <path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
+        </symbol>
+        <symbol id="ic-unfold-less" viewBox="0 0 24 24">
+            <path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
+        </symbol>
+        <symbol id="ic-unfold-more" viewBox="0 0 24 24">
+            <path d="M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34l-3.17-3.17-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z" />
         </symbol>
         <symbol id="ic-play" viewBox="0 0 24 24">
             <path d="M8 5v14l11-7z" />
@@ -905,17 +1255,15 @@
                         <span class="count-pill out" id="out-count">0자 · 0줄</span>
                     </div>
                     <div class="card-tools">
+                        <button id="btn-fold-all" title="최상위 구문 단위로 모두 접기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-unfold-less" /></svg>모두 접기</button>
+                        <button id="btn-unfold-all" title="접힌 구문 모두 펼치기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-unfold-more" /></svg>모두 펼치기</button>
                         <button id="btn-copy2" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
                     </div>
                 </div>
-                <div class="code-editor hl-on" id="out-editor">
-                    <div class="line-gutter" id="out-gutter" aria-hidden="true"></div>
-                    <div class="code-stack">
-                        <pre class="code-highlight" id="out-hl" aria-hidden="true"></pre>
-                        <textarea id="out-area" spellcheck="false" wrap="off" readonly placeholder="변환 결과가 여기에 표시됩니다."></textarea>
-                    </div>
+                <div class="code-editor" id="out-editor">
+                    <div class="out-viewer" id="out-viewer" tabindex="0" aria-label="변환 결과 코드"></div>
                 </div>
-                <div class="card-footer"><span id="out-note">대기 중</span><span id="out-cursor">Ln 1, Col 1</span></div>
+                <div class="card-footer"><span id="out-note">대기 중</span><span id="out-cursor">Ln 1</span></div>
             </section>
         </div>
 
@@ -972,8 +1320,35 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         const ORACLE9I_EXTRA_KW = [
             'SYSDATE', 'SYSTIMESTAMP', 'CURRENT_DATE', 'CURRENT_TIMESTAMP',
             'USER', 'UID', 'DBTIMEZONE', 'SESSIONTIMEZONE',
-            'ROWNUM', 'ROWID', 'LEVEL', 'CURRVAL', 'NEXTVAL', 'DUAL', 'OVER', 'SIBLINGS'
+            'ROWNUM', 'ROWID', 'LEVEL', 'CURRVAL', 'NEXTVAL', 'DUAL', 'OVER', 'SIBLINGS',
+            'REPLACE', 'PROCEDURE', 'FUNCTION', 'PACKAGE', 'BODY', 'TRIGGER', 'DECLARE',
+            'BEGIN', 'END', 'IS', 'AS', 'IN', 'OUT', 'NOCOPY', 'RETURN', 'DEFAULT',
+            'CURSOR', 'OPEN', 'FETCH', 'CLOSE', 'FOR', 'WHILE', 'LOOP', 'EXIT', 'CONTINUE',
+            'IF', 'ELSIF', 'ELSE', 'THEN', 'CASE', 'WHEN', 'EXCEPTION', 'RAISE', 'PRAGMA',
+            'AUTONOMOUS_TRANSACTION', 'EXCEPTION_INIT', 'RESTRICT_REFERENCES', 'SERIALLY_REUSABLE',
+            'RECORD', 'SUBTYPE', 'CONSTANT', 'BULK', 'COLLECT', 'FORALL', 'SAVEPOINT',
+            'COMMIT', 'ROLLBACK', 'EXECUTE', 'IMMEDIATE', 'USING', 'RETURNING', 'INTO',
+            'CALL', 'PIPELINED', 'PIPE', 'ROW', 'DETERMINISTIC', 'AUTHID', 'CURRENT_USER',
+            'DEFINER', 'TRUE', 'FALSE', 'SQL', 'GOTO', 'BEFORE', 'AFTER', 'INSTEAD', 'EACH',
+            'REFERENCING', 'OLD', 'NEW', 'REVERSE', 'LIMIT', 'EXTEND', 'DELETE', 'TYPE', 'OBJECT'
         ];
+        const PLSQL_EXCEPTIONS = new Set([
+            'NO_DATA_FOUND', 'TOO_MANY_ROWS', 'DUP_VAL_ON_INDEX', 'ZERO_DIVIDE', 'VALUE_ERROR',
+            'INVALID_NUMBER', 'INVALID_CURSOR', 'CURSOR_ALREADY_OPEN', 'ACCESS_INTO_NULL',
+            'CASE_NOT_FOUND', 'COLLECTION_IS_NULL', 'SUBSCRIPT_BEYOND_COUNT',
+            'SUBSCRIPT_OUTSIDE_LIMIT', 'STORAGE_ERROR', 'PROGRAM_ERROR', 'TIMEOUT_ON_RESOURCE',
+            'LOGIN_DENIED', 'NOT_LOGGED_ON', 'SELF_IS_NULL', 'ROWTYPE_MISMATCH', 'OTHERS'
+        ]);
+        const PLSQL_BUILTINS = new Set([
+            'SQLCODE', 'SQLERRM', 'RAISE_APPLICATION_ERROR',
+            'DBMS_OUTPUT', 'PUT_LINE', 'PUT', 'NEW_LINE',
+            'DBMS_SQL', 'DBMS_LOB', 'DBMS_JOB', 'DBMS_LOCK', 'DBMS_UTILITY', 'DBMS_RANDOM',
+            'UTL_FILE', 'UTL_HTTP', 'UTL_RAW'
+        ]);
+        const PLSQL_ATTRS = new Set([
+            'TYPE', 'ROWTYPE', 'FOUND', 'NOTFOUND', 'ISOPEN', 'ROWCOUNT',
+            'BULK_ROWCOUNT', 'BULK_EXCEPTIONS'
+        ]);
         const ORACLE9I_EXTRA_FN = [
             'NVL', 'NVL2', 'DECODE', 'COALESCE', 'NULLIF',
             'TO_DATE', 'TO_CHAR', 'TO_NUMBER', 'TO_TIMESTAMP', 'TO_CLOB', 'TO_LOB',
@@ -984,7 +1359,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'STDDEV', 'VARIANCE',
             'ROW_NUMBER', 'RANK', 'DENSE_RANK', 'LAG', 'LEAD', 'FIRST_VALUE', 'LAST_VALUE',
             'GREATEST', 'LEAST', 'UPPER', 'LOWER', 'INITCAP', 'CONCAT', 'CHR', 'ASCII',
-            'CAST', 'EXTRACT', 'USERENV', 'SYS_CONTEXT', 'SYS_GUID', 'DUMP', 'VSIZE', 'HEXTORAW', 'RAWTOHEX'
+            'CAST', 'EXTRACT', 'USERENV', 'SYS_CONTEXT', 'SYS_GUID', 'DUMP', 'VSIZE', 'HEXTORAW', 'RAWTOHEX',
+            'RAISE_APPLICATION_ERROR', 'PUT_LINE'
         ];
         const ORACLE9I_EXTRA_TYPES = [
             'VARCHAR2', 'NVARCHAR2', 'VARCHAR', 'CHAR', 'NCHAR', 'NUMBER', 'INTEGER', 'INT',
@@ -1027,28 +1403,30 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedDataTypes, HL_TYPES);
         addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedDataTypePhrases, HL_TYPES);
         // 키워드와 겹치는 일부 단어는 키워드 우선 처리
-        ['CHARACTER', 'VARYING', 'PRECISION', 'DOUBLE', 'WITHOUT', 'WITH', 'TIME', 'ZONE', 'LOCAL', 'YEAR', 'MONTH', 'DAY', 'HOUR', 'MINUTE', 'SECOND', 'TO', 'NATIONAL', 'SET'].forEach(w => HL_TYPES.delete(w));
+        ['CHARACTER', 'VARYING', 'PRECISION', 'DOUBLE', 'WITHOUT', 'WITH', 'TIME', 'ZONE', 'LOCAL', 'YEAR', 'MONTH', 'DAY', 'HOUR', 'MINUTE', 'SECOND', 'TO', 'NATIONAL', 'SET', 'CURSOR', 'REF'].forEach(w => HL_TYPES.delete(w));
 
         const HL_FNS = new Set();
         addWords(ORACLE9I_DIALECT.tokenizerOptions.reservedFunctionNames, HL_FNS);
         // 괄호 앞에 와도 함수가 아닌 절/연산 키워드 제외
-        ['IN', 'EXISTS', 'VALUES', 'SELECT', 'AND', 'OR', 'NOT', 'ON', 'AS', 'USING', 'FROM', 'WHERE', 'WHEN', 'THEN', 'ELSE', 'CASE', 'OVER', 'SET', 'INTO', 'TABLE', 'INSERT', 'UPDATE', 'DELETE'].forEach(w => HL_FNS.delete(w));
+        ['IN', 'EXISTS', 'VALUES', 'SELECT', 'AND', 'OR', 'NOT', 'ON', 'AS', 'USING', 'FROM', 'WHERE', 'WHEN', 'THEN', 'ELSE', 'CASE', 'OVER', 'SET', 'INTO', 'TABLE', 'INSERT', 'UPDATE', 'DELETE', 'IF', 'ELSIF', 'WHILE', 'RETURN', 'CALL', 'PROCEDURE', 'FUNCTION'].forEach(w => HL_FNS.delete(w));
 
         const SPACE_BEFORE_PAREN = new Set((
             'IN EXISTS AND OR NOT ON AS USING VALUES FROM JOIN WHERE SELECT UNION ALL ANY SOME SET WHEN THEN ELSE CASE HAVING ' +
             'BETWEEN INTO LIKE IS BY WITH OVER DISTINCT UNIQUE UPDATE INSERT MINUS INTERSECT EXCEPT RETURN END PRIOR TABLE KEY REFERENCES ' +
-            'CHECK INDEX'
+            'CHECK INDEX IF ELSIF WHILE PROCEDURE FUNCTION'
         ).split(/\s+/));
         const UNARY_AFTER = new Set((
-            'SELECT WHERE AND OR NOT WHEN THEN ELSE BETWEEN IN VALUES SET ON BY HAVING CASE LIKE IS RETURN DISTINCT'
+            'SELECT WHERE AND OR NOT WHEN THEN ELSE BETWEEN IN VALUES SET ON BY HAVING CASE LIKE IS RETURN DISTINCT IF ELSIF WHILE'
         ).split(/\s+/));
         const STAR_AFTER = new Set(['SELECT', 'DISTINCT', 'UNIQUE', 'ALL']);
 
         const SAMPLE_SQL = [
             "select /*+ INDEX(a IDX_MEMBER_01) */ a.member_id,a.member_nm,nvl(b.dept_nm,'미지정') as dept_nm,decode(a.use_yn,'Y','사용','N','미사용','확인필요') use_nm,count(*) over(partition by a.dept_id) cnt from tb_member a,tb_dept b where a.dept_id=b.dept_id(+) and a.reg_dt between to_date('20240101','YYYYMMDD') and sysdate and rownum<=100 and a.member_id in (select member_id from tb_order where order_amt>1000 and status='OK') /* 주문 이력 보유 회원 */ order by a.member_nm desc;",
             "select lpad(' ', (level - 1) * 2) || dept_nm as tree_nm, dept_id, parent_dept_id from tb_dept start with parent_dept_id is null connect by prior dept_id = parent_dept_id order siblings by sort_ord;",
-            "update tb_member set use_yn='N',upd_dt=sysdate where member_id=#{memberId} and dept_id in (select dept_id from tb_dept where use_yn='N');",
-            "<select id=\"selectMemberList\" resultType=\"map\">select m.member_id, m.member_nm from tb_member m <where> <if test=\"deptId != null\"> and m.dept_id = #{deptId} </if> <if test=\"keyword != null and keyword != ''\"> and m.member_nm like '%' || #{keyword} || '%' </if> </where> order by m.member_nm</select>"
+            "create or replace function fn_get_dept_name (p_dept_id in tb_dept.dept_id%type) return varchar2 is v_dept_nm tb_dept.dept_nm%type; begin select dept_nm into v_dept_nm from tb_dept where dept_id = p_dept_id; return nvl(v_dept_nm, '미지정'); exception when no_data_found then return '미지정'; when too_many_rows then return '중복'; end fn_get_dept_name;\n/",
+            "create or replace procedure sp_update_member_status (p_dept_id in tb_member.dept_id%type, p_use_yn in varchar2 default 'N', p_out_cnt out number) is v_cnt number := 0; cursor c_mem is select member_id, member_nm from tb_member where dept_id = p_dept_id and use_yn <> p_use_yn; begin for rec in c_mem loop if rec.member_id is not null then update tb_member set use_yn = p_use_yn, upd_dt = sysdate where member_id = rec.member_id; v_cnt := v_cnt + sql%rowcount; elsif p_use_yn = 'Y' then null; else v_cnt := v_cnt; end if; end loop; p_out_cnt := v_cnt; commit; exception when others then rollback; raise_application_error(-20001, sqlerrm); end sp_update_member_status;\n/",
+            "<select id=\"selectMemberList\" resultType=\"map\">select m.member_id, m.member_nm, fn_get_dept_name(m.dept_id) as dept_nm from tb_member m <where> <if test=\"deptId != null\"> and m.dept_id = #{deptId} </if> <if test=\"keyword != null and keyword != ''\"> and m.member_nm like '%' || #{keyword} || '%' </if> </where> order by m.member_nm</select>",
+            "<select id=\"callUpdateMemberStatus\" statementType=\"CALLABLE\">{ call sp_update_member_status(#{deptId, mode=IN, jdbcType=VARCHAR}, #{useYn, mode=IN, jdbcType=VARCHAR}, #{outCnt, mode=OUT, jdbcType=NUMERIC}) }</select>"
         ].join('\n\n');
 
         const state = {
@@ -1073,6 +1451,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         const MB_PARAM_RE = /[#$]\{[^}]*\}/y;
         const BIND_RE = /:(?:[A-Za-z_][A-Za-z0-9_]*|\d+)/y;
         const SUBVAR_RE = /&&?[A-Za-z_][A-Za-z0-9_$#]*\.?/y;
+        const LABEL_RE = /<<\s*[A-Za-z_][A-Za-z0-9_$#]*\s*>>/y;
+        const ATTR_RE = /%[A-Za-z_][A-Za-z0-9_]*/y;
         const OPS2 = ['<>', '<=', '>=', '!=', '||', ':=', '=>', '**', '^=', '~=', '..'];
 
         function scanSingleQuote(sql, start) {
@@ -1157,6 +1537,11 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     i += 3;
                     continue;
                 }
+                if (ch === '<' && sql[i + 1] === '<') {
+                    LABEL_RE.lastIndex = i;
+                    const m = LABEL_RE.exec(sql);
+                    if (m) { push('label', m[0]); i = LABEL_RE.lastIndex; continue; }
+                }
                 if (ch === '<') {
                     TAG_RE.lastIndex = i;
                     const m = TAG_RE.exec(sql);
@@ -1164,6 +1549,15 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                         const txt = m[0];
                         push('tag', txt, { closing: txt[1] === '/', selfClose: /\/\s*>$/.test(txt) });
                         i = TAG_RE.lastIndex;
+                        continue;
+                    }
+                }
+                if (ch === '%') {
+                    ATTR_RE.lastIndex = i;
+                    const m = ATTR_RE.exec(sql);
+                    if (m && PLSQL_ATTRS.has(m[0].slice(1).toUpperCase())) {
+                        push('attr', m[0], { up: m[0].toUpperCase() });
+                        i = ATTR_RE.lastIndex;
                         continue;
                     }
                 }
@@ -1251,7 +1645,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     i += 2;
                     continue;
                 }
-                if ('(),;.'.indexOf(ch) >= 0) {
+                if ('(),;.{}'.indexOf(ch) >= 0) {
                     push('punct', ch);
                     i++;
                     continue;
@@ -1282,7 +1676,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     const operand = prev && (
                         (prev.type === 'word' && !UNARY_AFTER.has(prev.up)) ||
                         prev.type === 'num' || prev.type === 'str' || prev.type === 'qid' || prev.type === 'param' ||
-                        prev.type === 'oj' || prev.type === 'cdata' ||
+                        prev.type === 'oj' || prev.type === 'cdata' || prev.type === 'attr' ||
                         (prev.type === 'punct' && prev.text === ')')
                     );
                     t.kind = operand ? 'binary' : 'unary';
@@ -1316,14 +1710,29 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
-        function highlightSql(sql) {
-            if (!sql) return '';
+        function highlightSqlLines(sql) {
+            if (!sql) return [];
             const n = sql.length;
-            const out = [];
+            const lines = [[]];
             let i = 0;
 
+            const pushRaw = (text) => {
+                const parts = text.split('\n');
+                for (let k = 0; k < parts.length; k++) {
+                    if (k > 0) lines.push([]);
+                    if (parts[k]) lines[lines.length - 1].push(parts[k]);
+                }
+            };
             const emit = (cls, text) => {
-                out.push(cls ? '<span class="' + cls + '">' + escapeHtml(text) + '</span>' : escapeHtml(text));
+                const parts = text.split('\n');
+                for (let k = 0; k < parts.length; k++) {
+                    if (k > 0) lines.push([]);
+                    if (parts[k]) {
+                        lines[lines.length - 1].push(
+                            cls ? '<span class="' + cls + '">' + escapeHtml(parts[k]) + '</span>' : escapeHtml(parts[k])
+                        );
+                    }
+                }
             };
 
             while (i < n) {
@@ -1331,7 +1740,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 if (/\s/.test(ch)) {
                     let j = i + 1;
                     while (j < n && /\s/.test(sql[j])) j++;
-                    out.push(sql.slice(i, j));
+                    pushRaw(sql.slice(i, j));
                     i = j;
                     continue;
                 }
@@ -1360,10 +1769,24 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     i += 3;
                     continue;
                 }
+                if (ch === '<' && sql[i + 1] === '<') {
+                    LABEL_RE.lastIndex = i;
+                    const m = LABEL_RE.exec(sql);
+                    if (m) { emit('tok-label', m[0]); i = LABEL_RE.lastIndex; continue; }
+                }
                 if (ch === '<') {
                     TAG_RE.lastIndex = i;
                     const m = TAG_RE.exec(sql);
                     if (m) { emit('tok-tag', m[0]); i = TAG_RE.lastIndex; continue; }
+                }
+                if (ch === '%') {
+                    ATTR_RE.lastIndex = i;
+                    const m = ATTR_RE.exec(sql);
+                    if (m && PLSQL_ATTRS.has(m[0].slice(1).toUpperCase())) {
+                        emit('tok-attr', m[0]);
+                        i = ATTR_RE.lastIndex;
+                        continue;
+                    }
                 }
                 if (ch === '(' && sql[i + 1] === '+' && sql[i + 2] === ')') {
                     emit('tok-oj', '(+)');
@@ -1426,11 +1849,14 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     const word = wm[0];
                     const up = word.toUpperCase();
                     const endIdx = WORD_RE.lastIndex;
-                    // 함수 호출 여부 확인 (다음 비공백 문자가 '(')
                     let look = endIdx;
                     while (look < n && (sql[look] === ' ' || sql[look] === '\t')) look++;
                     const isCall = sql[look] === '(';
-                    if (isCall && HL_FNS.has(up)) {
+                    if (PLSQL_EXCEPTIONS.has(up)) {
+                        emit('tok-exc', word);
+                    } else if (PLSQL_BUILTINS.has(up)) {
+                        emit('tok-fn', word);
+                    } else if (isCall && HL_FNS.has(up)) {
                         emit('tok-fn', word);
                     } else if (HL_TYPES.has(up)) {
                         emit('tok-type', word);
@@ -1456,9 +1882,13 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 emit('', ch);
                 i++;
             }
-            // textarea와 스크롤 높이 동기화를 위해 끝 개행 보정
-            if (sql.endsWith('\n')) out.push('\n');
-            return out.join('');
+            return lines.map(parts => parts.join(''));
+        }
+
+        function highlightSql(sql) {
+            if (!sql) return '';
+            const joined = highlightSqlLines(sql).join('\n');
+            return sql.endsWith('\n') ? joined + '\n' : joined;
         }
 
         // ==========================================
@@ -1468,6 +1898,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             if (!prev) return '';
             const ct = tok.type;
             const pt = prev.type;
+            if (ct === 'attr') return '';
             if (ct === 'punct') {
                 if (tok.text === ',' || tok.text === ';' || tok.text === ')' || tok.text === '.') return '';
                 if (tok.text === '(') {
@@ -1478,8 +1909,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             }
             if (pt === 'punct' && (prev.text === '(' || prev.text === '.')) return '';
             if (ct === 'oj') return '';
-            if (ct === 'op' && tok.text === '@') return '';
-            if (pt === 'op' && prev.text === '@') return '';
+            if (ct === 'op' && (tok.text === '@' || tok.text === '..')) return '';
+            if (pt === 'op' && (prev.text === '@' || prev.text === '..')) return '';
             if (pt === 'op' && prev.kind === 'unary') return '';
             if (ct === 'op' && tok.kind === 'star' && pt === 'punct' && prev.text === '.') return '';
             if (ct === 'op' && tok.kind === 'star' && pt === 'punct' && prev.text === '(') return '';
@@ -1488,10 +1919,14 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         }
 
         function caseWord(tok, nextTok, o) {
-            if (tok.type !== 'word' || o.kwCase === 'keep') return tok.text;
+            if (o.kwCase === 'keep') return tok.text;
+            if (tok.type === 'attr') {
+                return o.kwCase === 'upper' ? tok.up : tok.text.toLowerCase();
+            }
+            if (tok.type !== 'word') return tok.text;
             const up = tok.up;
             const isFunc = nextTok && nextTok.type === 'punct' && nextTok.text === '(' && HL_FNS.has(up);
-            if (!HL_KW.has(up) && !HL_TYPES.has(up) && !isFunc) return tok.text;
+            if (!HL_KW.has(up) && !HL_TYPES.has(up) && !PLSQL_EXCEPTIONS.has(up) && !PLSQL_BUILTINS.has(up) && !isFunc) return tok.text;
             return o.kwCase === 'upper' ? up : tok.text.toLowerCase();
         }
 
@@ -1506,7 +1941,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     text = '/*' + t.text.replace(/^--/, '').replace(/\*\//g, '* /') + ' */';
                 } else if (t.type === 'bc') {
                     if (!o.keepComments && !t.hint) continue;
-                } else if (t.type === 'word') {
+                } else if (t.type === 'word' || t.type === 'attr') {
                     text = caseWord(t, tokens[p + 1], o);
                 }
                 const tok = (t.type === 'lc') ? { type: 'bc', text } : t;
@@ -1625,18 +2060,650 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             return stmts.map(s => minifyTokens(s, opts)).filter(r => r.trim() !== '').join('\n\n');
         }
 
+        // ==========================================
+        // Oracle 9i PL/SQL 블록 분할 & 하이브리드 포매터
+        // (PL/SQL 제어·선언 계층은 전용 포매터, 내부 SQL은 sql-formatter 위임)
+        // ==========================================
+        const PLSQL_CREATE_TARGETS = new Set(['PROCEDURE', 'FUNCTION', 'PACKAGE', 'TRIGGER']);
+        const EMBEDDED_SQL_STARTS = new Set(['SELECT', 'WITH', 'INSERT', 'UPDATE', 'DELETE', 'MERGE']);
+        const EXPR_CASE_PREV = new Set(['SELECT', 'WHEN', 'THEN', 'ELSE', 'RETURN', 'AND', 'OR', 'IN', 'LIKE', 'CASE']);
+
+        function nextSigIdx(tokens, from) {
+            for (let k = from; k < tokens.length; k++) {
+                if (tokens[k].type !== 'lc' && tokens[k].type !== 'bc') return k;
+            }
+            return -1;
+        }
+
+        function isPlsqlUnitStart(tokens, idx) {
+            const t0 = tokens[idx];
+            if (!t0 || t0.type !== 'word') return false;
+            if (t0.up === 'DECLARE' || t0.up === 'BEGIN') return true;
+            if (t0.up === 'CREATE') {
+                let k = nextSigIdx(tokens, idx + 1);
+                if (k < 0 || tokens[k].type !== 'word') return false;
+                if (tokens[k].up === 'OR') {
+                    k = nextSigIdx(tokens, k + 1);
+                    if (k < 0 || tokens[k].type !== 'word' || tokens[k].up !== 'REPLACE') return false;
+                    k = nextSigIdx(tokens, k + 1);
+                }
+                if (k < 0 || tokens[k].type !== 'word') return false;
+                return PLSQL_CREATE_TARGETS.has(tokens[k].up);
+            }
+            return false;
+        }
+
+        function isStandaloneSlash(sql, tok) {
+            if (!tok || tok.type !== 'op' || tok.text !== '/') return false;
+            const lineStart = sql.lastIndexOf('\n', tok.start - 1) + 1;
+            const nlAfter = sql.indexOf('\n', tok.end);
+            const lineEnd = nlAfter < 0 ? sql.length : nlAfter;
+            return sql.slice(lineStart, lineEnd).trim() === '/';
+        }
+
+        function hasSubprogramBody(tokens, startIdx) {
+            let pDepth = 0;
+            for (let k = startIdx; k < tokens.length; k++) {
+                const t = tokens[k];
+                if (t.type === 'lc' || t.type === 'bc') continue;
+                if (t.type === 'punct' && t.text === '(') { pDepth++; continue; }
+                if (t.type === 'punct' && t.text === ')') { pDepth = Math.max(0, pDepth - 1); continue; }
+                if (pDepth === 0) {
+                    if (t.type === 'punct' && t.text === ';') return false;
+                    if (t.type === 'word' && (t.up === 'IS' || t.up === 'AS')) return true;
+                }
+            }
+            return false;
+        }
+
+        function splitTopLevelUnits(sql, tokens) {
+            const units = [];
+            const n = tokens.length;
+            let i = 0;
+
+            while (i < n) {
+                // 선행 주석 보존
+                const leadStart = i;
+                while (i < n && (tokens[i].type === 'lc' || tokens[i].type === 'bc')) i++;
+                if (i >= n) {
+                    units.push({ kind: 'sql', text: sql.slice(tokens[leadStart].start), tokens: tokens.slice(leadStart), hasSlash: false });
+                    break;
+                }
+                if (isStandaloneSlash(sql, tokens[i])) {
+                    i++;
+                    continue;
+                }
+
+                if (isPlsqlUnitStart(tokens, i)) {
+                    const startIdx = leadStart;
+                    const stack = [];
+                    let pDepth = 0;
+                    let prevSig = null;
+                    const firstWord = tokens[i].up;
+
+                    if (firstWord === 'CREATE') {
+                        stack.push({ kind: 'unit', phase: 'header' });
+                    } else if (firstWord === 'DECLARE') {
+                        stack.push({ kind: 'anon', phase: 'decl' });
+                    } else {
+                        stack.push({ kind: 'begin', phase: 'body' });
+                    }
+
+                    let k = i + 1;
+                    prevSig = tokens[i];
+                    let endIdx = n;
+                    let hasSlash = false;
+
+                    while (k < n) {
+                        const t = tokens[k];
+                        if (t.type === 'lc' || t.type === 'bc') { k++; continue; }
+                        if (t.type === 'punct' && t.text === '(') { pDepth++; prevSig = t; k++; continue; }
+                        if (t.type === 'punct' && t.text === ')') { pDepth = Math.max(0, pDepth - 1); prevSig = t; k++; continue; }
+
+                        const top = stack[stack.length - 1];
+                        if (pDepth === 0 && t.type === 'word') {
+                            const up = t.up;
+                            if (top && top.phase === 'header' && (up === 'IS' || up === 'AS')) {
+                                top.phase = 'decl';
+                            } else if ((up === 'PROCEDURE' || up === 'FUNCTION') && top && top.phase === 'decl') {
+                                if (hasSubprogramBody(tokens, k + 1)) {
+                                    stack.push({ kind: 'sub', phase: 'header' });
+                                }
+                            } else if (up === 'DECLARE' && top && top.phase !== 'header') {
+                                stack.push({ kind: 'anon', phase: 'decl' });
+                            } else if (up === 'BEGIN') {
+                                if (top && (top.phase === 'decl' || top.phase === 'header')) {
+                                    top.phase = 'body';
+                                } else {
+                                    stack.push({ kind: 'begin', phase: 'body' });
+                                }
+                            } else if (up === 'IF' && (!prevSig || prevSig.up !== 'END')) {
+                                stack.push({ kind: 'if', phase: 'body' });
+                            } else if (up === 'LOOP' && (!prevSig || prevSig.up !== 'END')) {
+                                stack.push({ kind: 'loop', phase: 'body' });
+                            } else if (up === 'CASE' && (!prevSig || prevSig.up !== 'END')) {
+                                const isExpr = prevSig && (
+                                    (prevSig.type === 'op') ||
+                                    (prevSig.type === 'punct' && (prevSig.text === '(' || prevSig.text === ',')) ||
+                                    (prevSig.type === 'word' && EXPR_CASE_PREV.has(prevSig.up))
+                                );
+                                stack.push({ kind: isExpr ? 'ecase' : 'scase', phase: 'body' });
+                            } else if (up === 'END') {
+                                const nk = nextSigIdx(tokens, k + 1);
+                                const nextUp = nk >= 0 && tokens[nk].type === 'word' ? tokens[nk].up : '';
+                                if (nextUp === 'IF') {
+                                    for (let s = stack.length - 1; s >= 0; s--) { if (stack[s].kind === 'if') { stack.splice(s, 1); break; } }
+                                    prevSig = tokens[nk];
+                                    k = nk + 1;
+                                    continue;
+                                } else if (nextUp === 'LOOP') {
+                                    for (let s = stack.length - 1; s >= 0; s--) { if (stack[s].kind === 'loop') { stack.splice(s, 1); break; } }
+                                    prevSig = tokens[nk];
+                                    k = nk + 1;
+                                    continue;
+                                } else if (nextUp === 'CASE') {
+                                    for (let s = stack.length - 1; s >= 0; s--) { if (stack[s].kind === 'scase' || stack[s].kind === 'ecase') { stack.splice(s, 1); break; } }
+                                    prevSig = tokens[nk];
+                                    k = nk + 1;
+                                    continue;
+                                } else if (top && top.kind === 'ecase') {
+                                    stack.pop();
+                                } else {
+                                    stack.pop();
+                                }
+                            }
+                        } else if (pDepth === 0 && t.type === 'punct' && t.text === ';' && stack.length === 0) {
+                            endIdx = k + 1;
+                            const after = nextSigIdx(tokens, endIdx);
+                            if (after >= 0 && isStandaloneSlash(sql, tokens[after])) {
+                                hasSlash = true;
+                                k = after + 1;
+                            } else {
+                                k = endIdx;
+                            }
+                            break;
+                        }
+                        prevSig = t;
+                        k++;
+                    }
+
+                    const unitToks = tokens.slice(startIdx, endIdx);
+                    const rawText = sql.slice(tokens[startIdx].start, tokens[endIdx - 1].end);
+                    units.push({ kind: 'plsql', text: rawText, tokens: unitToks, hasSlash });
+                    i = k;
+                    continue;
+                }
+
+                // 일반 SQL / MyBatis 단위
+                const startIdx = leadStart;
+                let pDepth = 0;
+                let tagDepth = 0;
+                let k = i;
+                while (k < n) {
+                    const t = tokens[k];
+                    if (t.type === 'lc' || t.type === 'bc') { k++; continue; }
+                    if (k > i && pDepth === 0 && tagDepth === 0 && isPlsqlUnitStart(tokens, k)) {
+                        break;
+                    }
+                    if (t.type === 'tag') {
+                        if (t.closing) {
+                            tagDepth = Math.max(0, tagDepth - 1);
+                            if (tagDepth === 0) { k++; break; }
+                        } else if (!t.selfClose) {
+                            tagDepth++;
+                        }
+                        k++;
+                        continue;
+                    }
+                    if (t.type === 'punct' && t.text === '(') { pDepth++; k++; continue; }
+                    if (t.type === 'punct' && t.text === ')') { pDepth = Math.max(0, pDepth - 1); k++; continue; }
+                    if (pDepth === 0 && tagDepth === 0 && t.type === 'punct' && t.text === ';') {
+                        k++;
+                        break;
+                    }
+                    if (pDepth === 0 && tagDepth === 0 && isStandaloneSlash(sql, t)) {
+                        break;
+                    }
+                    k++;
+                }
+                const unitToks = tokens.slice(startIdx, k);
+                const rawText = sql.slice(tokens[startIdx].start, tokens[k - 1].end);
+                units.push({ kind: 'sql', text: rawText, tokens: unitToks, hasSlash: false });
+                i = k;
+            }
+            return units;
+        }
+
+        function formatInlineTokens(toks, opts) {
+            let out = '';
+            let prev = null;
+            for (let p = 0; p < toks.length; p++) {
+                const t = toks[p];
+                if (t.type === 'lc' || t.type === 'bc') {
+                    if (!opts.keepComments && !t.hint) continue;
+                    out += (out === '' ? '' : ' ') + t.text;
+                    prev = t;
+                    continue;
+                }
+                const next = toks[p + 1];
+                const text = (t.type === 'word' || t.type === 'attr') ? caseWord(t, next, opts) : t.text;
+                out += (out === '' ? '' : spaceBefore(prev, t)) + text;
+                prev = t;
+            }
+            return out.trim();
+        }
+
+        function formatSqlDialectRaw(sql, opts) {
+            const kwCase = opts.kwCase === 'keep' ? 'preserve' : opts.kwCase;
+            let formatted = __SQLF.formatDialect(sql, {
+                dialect: ORACLE9I_DIALECT,
+                tabWidth: opts.indent === 'tab' ? 4 : (Number(opts.indent) || 4),
+                useTabs: opts.indent === 'tab',
+                keywordCase: kwCase,
+                dataTypeCase: kwCase,
+                functionCase: kwCase,
+                indentStyle: opts.indentStyle || 'standard',
+                logicalOperatorNewline: opts.andOrPos || 'before',
+                linesBetweenQueries: 1,
+                paramTypes: {
+                    named: [':'],
+                    numbered: [':'],
+                    custom: [{ regex: '[#$]\\{[^}]*\\}' }, { regex: '&&?[A-Za-z_][A-Za-z0-9_$#]*\\.?' }]
+                }
+            });
+            return normalizeOracleOuterJoin(formatted);
+        }
+
+        function formatCallableSql(sql, opts, indentUnit) {
+            const m = sql.match(/^\s*\{\s*(?:([#$]\{[^}]*\}|\?)\s*=\s*)?(call)\s+([A-Za-z0-9_.$"]+)\s*\(([\s\S]*)\)\s*\}\s*$/i);
+            if (!m) return null;
+            const retParam = m[1] || '';
+            const callKw = opts.kwCase === 'lower' ? 'call' : (opts.kwCase === 'upper' ? 'CALL' : m[2]);
+            const procName = m[3];
+            const argsRaw = m[4].trim();
+            // 쉼표 분리 (괄호 및 #{...} 내부 쉼표 보호)
+            const args = [];
+            let cur = '';
+            let pDepth = 0;
+            let bDepth = 0;
+            let inStr = false;
+            for (let i = 0; i < argsRaw.length; i++) {
+                const c = argsRaw[i];
+                if (c === "'") { inStr = !inStr; cur += c; continue; }
+                if (!inStr) {
+                    if (c === '(') pDepth++;
+                    else if (c === ')') pDepth = Math.max(0, pDepth - 1);
+                    else if (c === '{') bDepth++;
+                    else if (c === '}') bDepth = Math.max(0, bDepth - 1);
+                    else if (c === ',' && pDepth === 0 && bDepth === 0) {
+                        args.push(cur.trim());
+                        cur = '';
+                        continue;
+                    }
+                }
+                cur += c;
+            }
+            if (cur.trim()) args.push(cur.trim());
+            const head = (retParam ? retParam + ' = ' : '') + callKw + ' ' + procName;
+            if (args.length <= 1) {
+                return '{ ' + head + '(' + (args[0] || '') + ') }';
+            }
+            const inner = args.map(a => indentUnit.repeat(2) + a).join(',\n');
+            return '{\n' + indentUnit + head + '(\n' + inner + '\n' + indentUnit + ')\n}';
+        }
+
+        function formatSqlUnit(sql, opts, indentUnit) {
+            const cleaned = opts.keepComments ? sql : stripNonHintComments(sql);
+            const { masked, tags } = maskMyBatis(cleaned);
+            // MyBatis { CALL ... } 구문 처리
+            const bareForCall = masked.replace(/\/\*__MBTAG_\d+__\*\//g, '').trim();
+            if (/^\{\s*(?:(?:[#$]\{[^}]*\}|\?)\s*=\s*)?call\b/i.test(bareForCall)) {
+                const callFmt = formatCallableSql(bareForCall, opts, indentUnit);
+                if (callFmt) {
+                    const replaced = masked.replace(/\{[\s\S]*\}/, () => '\n' + callFmt + '\n');
+                    return unmaskMyBatis(replaced, tags, indentUnit);
+                }
+            }
+            let formatted = formatSqlDialectRaw(masked, opts);
+            return unmaskMyBatis(formatted, tags, indentUnit);
+        }
+
+        function formatEmbeddedSql(toks, opts, indentUnit, depth) {
+            const rawSql = formatInlineTokens(toks, Object.assign({}, opts, { kwCase: 'keep' }));
+            let formatted;
+            try {
+                formatted = formatSqlDialectRaw(rawSql, opts);
+            } catch (e) {
+                formatted = formatInlineTokens(toks, opts);
+            }
+            const pad = indentUnit.repeat(Math.max(0, depth));
+            return formatted.split('\n').map(l => (l.trim() ? pad + l : '')).join('\n');
+        }
+
+        function formatPlsqlHeader(headerToks, opts, indentUnit, baseDepth) {
+            const pad = indentUnit.repeat(baseDepth);
+            // 최상위 파라미터 괄호 구간 탐색
+            let openIdx = -1;
+            let closeIdx = -1;
+            let pDepth = 0;
+            for (let i = 0; i < headerToks.length; i++) {
+                const t = headerToks[i];
+                if (t.type === 'punct' && t.text === '(') {
+                    if (pDepth === 0 && openIdx < 0) openIdx = i;
+                    pDepth++;
+                } else if (t.type === 'punct' && t.text === ')') {
+                    pDepth = Math.max(0, pDepth - 1);
+                    if (pDepth === 0 && openIdx >= 0 && closeIdx < 0) { closeIdx = i; break; }
+                }
+            }
+            if (openIdx < 0 || closeIdx < 0) {
+                return [pad + formatInlineTokens(headerToks, opts)];
+            }
+            // 파라미터 목록 분리
+            const params = [];
+            let cur = [];
+            let d = 0;
+            for (let i = openIdx + 1; i < closeIdx; i++) {
+                const t = headerToks[i];
+                if (t.type === 'punct' && t.text === '(') d++;
+                else if (t.type === 'punct' && t.text === ')') d = Math.max(0, d - 1);
+                if (d === 0 && t.type === 'punct' && t.text === ',') {
+                    if (cur.length) params.push(cur);
+                    cur = [];
+                    continue;
+                }
+                cur.push(t);
+            }
+            if (cur.length) params.push(cur);
+
+            const before = formatInlineTokens(headerToks.slice(0, openIdx), opts);
+            const after = formatInlineTokens(headerToks.slice(closeIdx + 1), opts);
+            const single = before + ' (' + params.map(p => formatInlineTokens(p, opts)).join(', ') + ')' + (after ? ' ' + after : '');
+            if (params.length <= 1 && single.length <= 84) {
+                return [pad + single];
+            }
+            const lines = [pad + before + ' ('];
+            const pPad = indentUnit.repeat(baseDepth + 1);
+            params.forEach((p, idx) => {
+                lines.push(pPad + formatInlineTokens(p, opts) + (idx < params.length - 1 ? ',' : ''));
+            });
+            lines.push(pad + ')' + (after ? ' ' + after : ''));
+            return lines;
+        }
+
+        function formatPlsqlUnit(unit, opts, indentUnit) {
+            const toks = unit.tokens.filter(t => opts.keepComments || (t.type !== 'lc' && (t.type !== 'bc' || t.hint)));
+            const out = [];
+            const stack = [];
+            let depth = 0;
+            let i = 0;
+            const n = toks.length;
+
+            const emitLine = (d, text) => {
+                if (!text) return;
+                out.push(indentUnit.repeat(Math.max(0, d)) + text);
+            };
+            const collectUntil = (startIdx, stopFn) => {
+                const buf = [];
+                let pDepth = 0;
+                let k = startIdx;
+                while (k < n) {
+                    const t = toks[k];
+                    if (t.type === 'punct' && t.text === '(') pDepth++;
+                    else if (t.type === 'punct' && t.text === ')') pDepth = Math.max(0, pDepth - 1);
+                    buf.push(t);
+                    if (pDepth === 0 && stopFn(t, k)) { k++; break; }
+                    k++;
+                }
+                return { buf, next: k };
+            };
+            const collectStmt = (startIdx) => collectUntil(startIdx, (t) => t.type === 'punct' && t.text === ';');
+            const topFrame = () => stack[stack.length - 1];
+
+            while (i < n) {
+                const t = toks[i];
+                // 독립 주석 / 라벨
+                if (t.type === 'lc' || t.type === 'bc') {
+                    emitLine(depth, t.text);
+                    i++;
+                    continue;
+                }
+                if (t.type === 'label') {
+                    emitLine(Math.max(0, depth), t.text);
+                    i++;
+                    continue;
+                }
+
+                const up = t.type === 'word' ? t.up : '';
+                const top = topFrame();
+
+                // 1) CREATE [OR REPLACE] PROCEDURE|FUNCTION|PACKAGE [BODY]|TRIGGER 헤더
+                if (up === 'CREATE' && isPlsqlUnitStart(toks, i)) {
+                    let isPkg = false;
+                    for (let q = i + 1; q < Math.min(n, i + 6); q++) {
+                        if (toks[q].type === 'word' && toks[q].up === 'PACKAGE') { isPkg = true; break; }
+                    }
+                    const { buf, next } = collectUntil(i, (tk) =>
+                        (tk.type === 'word' && (tk.up === 'IS' || tk.up === 'AS')) ||
+                        (tk.type === 'punct' && tk.text === ';')
+                    );
+                    formatPlsqlHeader(buf, opts, indentUnit, depth).forEach(l => out.push(l));
+                    const lastSig = buf[buf.length - 1];
+                    if (lastSig && lastSig.type === 'word' && (lastSig.up === 'IS' || lastSig.up === 'AS')) {
+                        stack.push({ type: isPkg ? 'pkg' : 'unit', phase: 'decl', baseDepth: depth });
+                        depth = depth + 1;
+                    }
+                    i = next;
+                    continue;
+                }
+
+                // 2) 패키지/선언부 내부 중첩 PROCEDURE / FUNCTION
+                if ((up === 'PROCEDURE' || up === 'FUNCTION') && top && top.phase === 'decl') {
+                    if (out.length > 0 && out[out.length - 1] !== '' && top.type === 'pkg') out.push('');
+                    const { buf, next } = collectUntil(i, (tk) =>
+                        (tk.type === 'word' && (tk.up === 'IS' || tk.up === 'AS')) ||
+                        (tk.type === 'punct' && tk.text === ';')
+                    );
+                    formatPlsqlHeader(buf, opts, indentUnit, depth).forEach(l => out.push(l));
+                    const lastSig = buf[buf.length - 1];
+                    if (lastSig && lastSig.type === 'word' && (lastSig.up === 'IS' || lastSig.up === 'AS')) {
+                        stack.push({ type: 'sub', phase: 'decl', baseDepth: depth });
+                        depth = depth + 1;
+                    }
+                    i = next;
+                    continue;
+                }
+
+                // 3) DECLARE
+                if (up === 'DECLARE') {
+                    emitLine(depth, caseWord(t, null, opts));
+                    stack.push({ type: 'anon', phase: 'decl', baseDepth: depth });
+                    depth = depth + 1;
+                    i++;
+                    continue;
+                }
+
+                // 4) CURSOR c_name [...] IS SELECT ...;
+                if (up === 'CURSOR' && top && top.phase === 'decl') {
+                    const { buf, next } = collectStmt(i);
+                    let isIdx = -1;
+                    let pd = 0;
+                    for (let q = 0; q < buf.length; q++) {
+                        if (buf[q].type === 'punct' && buf[q].text === '(') pd++;
+                        else if (buf[q].type === 'punct' && buf[q].text === ')') pd = Math.max(0, pd - 1);
+                        else if (pd === 0 && buf[q].type === 'word' && buf[q].up === 'IS') { isIdx = q; break; }
+                    }
+                    if (isIdx >= 0 && isIdx + 1 < buf.length) {
+                        emitLine(depth, formatInlineTokens(buf.slice(0, isIdx + 1), opts));
+                        out.push(formatEmbeddedSql(buf.slice(isIdx + 1), opts, indentUnit, depth + 1));
+                    } else {
+                        emitLine(depth, formatInlineTokens(buf, opts));
+                    }
+                    i = next;
+                    continue;
+                }
+
+                // 5) BEGIN
+                if (up === 'BEGIN') {
+                    if (top && top.phase === 'decl') {
+                        emitLine(top.baseDepth, caseWord(t, null, opts));
+                        top.phase = 'body';
+                        depth = top.baseDepth + 1;
+                    } else {
+                        emitLine(depth, caseWord(t, null, opts));
+                        stack.push({ type: 'begin', phase: 'body', baseDepth: depth });
+                        depth = depth + 1;
+                    }
+                    i++;
+                    continue;
+                }
+
+                // 6) EXCEPTION
+                if (up === 'EXCEPTION' && top) {
+                    const base = top.baseDepth;
+                    emitLine(base, caseWord(t, null, opts));
+                    top.phase = 'exception';
+                    depth = base + 1;
+                    i++;
+                    continue;
+                }
+
+                // 7) WHEN ... THEN (EXCEPTION 또는 PL/SQL CASE 내부)
+                if (up === 'WHEN' && top && (top.phase === 'exception' || top.type === 'case')) {
+                    const { buf, next } = collectUntil(i, (tk) => tk.type === 'word' && tk.up === 'THEN');
+                    emitLine(top.baseDepth + 1, formatInlineTokens(buf, opts));
+                    depth = top.baseDepth + 2;
+                    i = next;
+                    continue;
+                }
+
+                // 8) IF ... THEN / ELSIF ... THEN / ELSE
+                if (up === 'IF') {
+                    const { buf, next } = collectUntil(i, (tk) => tk.type === 'word' && tk.up === 'THEN');
+                    emitLine(depth, formatInlineTokens(buf, opts));
+                    stack.push({ type: 'if', phase: 'body', baseDepth: depth });
+                    depth = depth + 1;
+                    i = next;
+                    continue;
+                }
+                if (up === 'ELSIF' && top && top.type === 'if') {
+                    const { buf, next } = collectUntil(i, (tk) => tk.type === 'word' && tk.up === 'THEN');
+                    emitLine(top.baseDepth, formatInlineTokens(buf, opts));
+                    depth = top.baseDepth + 1;
+                    i = next;
+                    continue;
+                }
+                if (up === 'ELSE' && top && (top.type === 'if' || top.type === 'case')) {
+                    if (top.type === 'if') {
+                        emitLine(top.baseDepth, caseWord(t, null, opts));
+                        depth = top.baseDepth + 1;
+                    } else {
+                        emitLine(top.baseDepth + 1, caseWord(t, null, opts));
+                        depth = top.baseDepth + 2;
+                    }
+                    i++;
+                    continue;
+                }
+
+                // 9) FOR / WHILE / LOOP
+                if (up === 'FOR' || up === 'WHILE' || up === 'LOOP') {
+                    const { buf, next } = collectUntil(i, (tk) => tk.type === 'word' && tk.up === 'LOOP');
+                    // FOR rec IN (SELECT ...) LOOP 패턴 검사
+                    let subStart = -1;
+                    let subEnd = -1;
+                    let pd = 0;
+                    for (let q = 0; q < buf.length; q++) {
+                        if (buf[q].type === 'punct' && buf[q].text === '(') {
+                            if (pd === 0 && buf[q + 1] && buf[q + 1].type === 'word' && buf[q + 1].up === 'SELECT') subStart = q;
+                            pd++;
+                        } else if (buf[q].type === 'punct' && buf[q].text === ')') {
+                            pd = Math.max(0, pd - 1);
+                            if (pd === 0 && subStart >= 0 && subEnd < 0) subEnd = q;
+                        }
+                    }
+                    if (subStart >= 0 && subEnd > subStart) {
+                        emitLine(depth, formatInlineTokens(buf.slice(0, subStart + 1), opts));
+                        out.push(formatEmbeddedSql(buf.slice(subStart + 1, subEnd), opts, indentUnit, depth + 1));
+                        emitLine(depth, formatInlineTokens(buf.slice(subEnd), opts));
+                    } else {
+                        emitLine(depth, formatInlineTokens(buf, opts));
+                    }
+                    stack.push({ type: 'loop', phase: 'body', baseDepth: depth });
+                    depth = depth + 1;
+                    i = next;
+                    continue;
+                }
+
+                // 10) PL/SQL 문장형 CASE
+                if (up === 'CASE') {
+                    const { buf, next } = collectUntil(i, (tk, idx) => {
+                        const nk = nextSigIdx(toks, idx + 1);
+                        return nk >= 0 && toks[nk].type === 'word' && toks[nk].up === 'WHEN';
+                    });
+                    emitLine(depth, formatInlineTokens(buf, opts));
+                    stack.push({ type: 'case', phase: 'body', baseDepth: depth });
+                    depth = depth + 1;
+                    i = next;
+                    continue;
+                }
+
+                // 11) END [IF | LOOP | CASE | name];
+                if (up === 'END') {
+                    const { buf, next } = collectStmt(i);
+                    const second = buf[1] && buf[1].type === 'word' ? buf[1].up : '';
+                    let targetDepth = Math.max(0, depth - 1);
+                    if (second === 'IF') {
+                        for (let s = stack.length - 1; s >= 0; s--) { if (stack[s].type === 'if') { targetDepth = stack[s].baseDepth; stack.splice(s, 1); break; } }
+                    } else if (second === 'LOOP') {
+                        for (let s = stack.length - 1; s >= 0; s--) { if (stack[s].type === 'loop') { targetDepth = stack[s].baseDepth; stack.splice(s, 1); break; } }
+                    } else if (second === 'CASE') {
+                        for (let s = stack.length - 1; s >= 0; s--) { if (stack[s].type === 'case') { targetDepth = stack[s].baseDepth; stack.splice(s, 1); break; } }
+                    } else if (stack.length) {
+                        const popped = stack.pop();
+                        targetDepth = popped.baseDepth;
+                    }
+                    emitLine(targetDepth, formatInlineTokens(buf, opts));
+                    const curTop = topFrame();
+                    if (curTop) {
+                        depth = curTop.phase === 'exception' ? curTop.baseDepth + 2 : curTop.baseDepth + 1;
+                    } else {
+                        depth = 0;
+                    }
+                    i = next;
+                    continue;
+                }
+
+                // 12) 내장 SQL 문장 (SELECT / WITH / INSERT / UPDATE / DELETE / MERGE) -> sql-formatter 위임
+                if (EMBEDDED_SQL_STARTS.has(up)) {
+                    const { buf, next } = collectStmt(i);
+                    out.push(formatEmbeddedSql(buf, opts, indentUnit, depth));
+                    i = next;
+                    continue;
+                }
+
+                // 13) 일반 PL/SQL 문장 (변수 선언, PRAGMA, := 대입, RETURN, COMMIT, ROLLBACK, 프로시저 호출 등)
+                const { buf, next } = collectStmt(i);
+                emitLine(depth, formatInlineTokens(buf, opts));
+                i = next;
+            }
+
+            if (unit.hasSlash) out.push('/');
+            return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        }
+
         function runTransform(sql, opts) {
             const { tokens, warnings } = tokenize(sql);
-            const stmts = splitStatements(tokens).filter(s => s.some(t => t.type !== 'punct' || t.text !== ';'));
             if (!sql.trim()) {
                 return { text: '', warnings, statements: 0, tokens: 0, engine: 'sql-formatter', fallbackReason: '' };
             }
+            const units = splitTopLevelUnits(sql, tokens);
             if (opts.mode === 'minify') {
+                const stmts = splitStatements(tokens).filter(s => s.some(t => t.type !== 'punct' || t.text !== ';'));
                 const results = stmts.map(s => minifyTokens(s, opts)).filter(r => r.trim() !== '');
                 return {
                     text: results.join('\n'),
                     warnings,
-                    statements: stmts.length,
+                    statements: units.length || stmts.length,
                     tokens: tokens.length,
                     engine: 'minify',
                     fallbackReason: ''
@@ -1644,67 +2711,167 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             }
 
             const indentUnit = opts.indent === 'tab' ? '\t' : ' '.repeat(Number(opts.indent) || 4);
-            const cleaned = opts.keepComments ? sql : stripNonHintComments(sql);
-            const { masked, tags } = maskMyBatis(cleaned);
-            const kwCase = opts.kwCase === 'keep' ? 'preserve' : opts.kwCase;
+            let usedPlsql = false;
+            let usedSql = false;
+            let usedFallback = false;
+            let fallbackReason = '';
+            const formattedParts = [];
 
-            try {
-                let formatted = __SQLF.formatDialect(masked, {
-                    dialect: ORACLE9I_DIALECT,
-                    tabWidth: opts.indent === 'tab' ? 4 : (Number(opts.indent) || 4),
-                    useTabs: opts.indent === 'tab',
-                    keywordCase: kwCase,
-                    dataTypeCase: kwCase,
-                    functionCase: kwCase,
-                    indentStyle: opts.indentStyle || 'standard',
-                    logicalOperatorNewline: opts.andOrPos || 'before',
-                    linesBetweenQueries: 1,
-                    paramTypes: {
-                        named: [':'],
-                        numbered: [':'],
-                        custom: [{ regex: '[#$]\\{[^}]*\\}' }, { regex: '&&?[A-Za-z_][A-Za-z0-9_$#]*\\.?' }]
+            for (let i = 0; i < units.length; i++) {
+                const u = units[i];
+                if (u.kind === 'plsql') {
+                    usedPlsql = true;
+                    formattedParts.push(formatPlsqlUnit(u, opts, indentUnit));
+                } else {
+                    usedSql = true;
+                    try {
+                        formattedParts.push(formatSqlUnit(u.text, opts, indentUnit));
+                    } catch (err) {
+                        usedFallback = true;
+                        if (!fallbackReason) fallbackReason = err && err.message ? err.message : '구문 파싱 오류';
+                        const subStmts = splitStatements(u.tokens).filter(s => s.some(t => t.type !== 'punct' || t.text !== ';'));
+                        formattedParts.push(formatTokensFallback(subStmts, opts));
                     }
-                });
-                formatted = normalizeOracleOuterJoin(formatted);
-                formatted = unmaskMyBatis(formatted, tags, indentUnit);
-                return {
-                    text: formatted,
-                    warnings,
-                    statements: stmts.length,
-                    tokens: tokens.length,
-                    engine: 'sql-formatter',
-                    fallbackReason: ''
-                };
-            } catch (err) {
-                return {
-                    text: formatTokensFallback(stmts, opts),
-                    warnings,
-                    statements: stmts.length,
-                    tokens: tokens.length,
-                    engine: 'fallback',
-                    fallbackReason: err && err.message ? err.message : '구문 파싱 오류'
-                };
+                }
             }
+
+            let engine = 'sql-formatter';
+            if (usedFallback) engine = 'fallback';
+            else if (usedPlsql && usedSql) engine = 'hybrid';
+            else if (usedPlsql) engine = 'plsql';
+
+            return {
+                text: formattedParts.filter(p => p.trim() !== '').join('\n\n'),
+                warnings,
+                statements: units.length,
+                tokens: tokens.length,
+                engine,
+                fallbackReason
+            };
         }
 
         // ==========================================
-        // 분석 (테이블 / 바인드 변수 / 괄호 균형)
+        // 분석 (테이블/Alias / 조인 / 바인드 변수 / 아웃라인 / 괄호 균형)
         // ==========================================
+        const ALIAS_STOP_KW = new Set([
+            'WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'ON', 'UNION', 'INTERSECT',
+            'MINUS', 'EXCEPT', 'START', 'CONNECT', 'SELECT', 'FROM', 'JOIN', 'INNER', 'LEFT',
+            'RIGHT', 'FULL', 'OUTER', 'CROSS', 'NATURAL', 'USING', 'WHEN', 'INTO', 'FOR',
+            'RETURNING', 'BEGIN', 'END', 'LOOP', 'IF', 'THEN', 'ELSE', 'ELSIF', 'AND', 'OR'
+        ]);
+
+        function normalizeParamToken(text, posIdx) {
+            if (text === '?') {
+                return { key: '?#' + posIdx, label: '? #' + posIdx, rawType: '?' };
+            }
+            if ((text[0] === '#' || text[0] === '$') && text[1] === '{') {
+                const inner = text.slice(2, -1).trim();
+                const name = inner.split(',')[0].trim() || inner;
+                return { key: text[0] + ':' + name, label: text[0] + '{' + name + '}', rawType: text[0] };
+            }
+            return { key: text, label: text, rawType: text[0] };
+        }
+
         function analyzeSql(sql) {
             const { tokens, warnings } = tokenize(sql);
-            const tables = [];
-            const params = new Map();
-            const seenTables = new Set();
+            const tableMap = new Map(); // UPPER_NAME -> { name, aliases: [] }
+            const aliasMap = new Map(); // UPPER_ALIAS -> tableName
+            const joins = [];
+            const seenJoins = new Set();
+            const paramMap = new Map(); // key -> { key, label, rawType, count }
+            let posParamIdx = 0;
             let depth = 0;
             let minDepth = 0;
             const inFrom = [false];
             let expectTable = false;
             let prevUp = '';
+            let pendingAnsiJoin = '';
+
+            const addTable = (name, alias) => {
+                const key = name.toUpperCase();
+                let entry = tableMap.get(key);
+                if (!entry) {
+                    entry = { name, aliases: [] };
+                    tableMap.set(key, entry);
+                }
+                if (alias) {
+                    const aUp = alias.toUpperCase();
+                    if (entry.aliases.indexOf(alias) < 0) entry.aliases.push(alias);
+                    if (!aliasMap.has(aUp)) aliasMap.set(aUp, name);
+                }
+            };
+            const addJoin = (type, expr) => {
+                const clean = expr.replace(/\s+/g, ' ').trim();
+                const key = type + '|' + clean.toUpperCase();
+                if (!clean || seenJoins.has(key)) return;
+                seenJoins.add(key);
+                joins.push({ type, expr: clean });
+            };
+
+            const readColRef = (idx) => {
+                // a.col [(+)] 형태 파싱
+                if (idx + 2 >= tokens.length) return null;
+                const t0 = tokens[idx];
+                const t1 = tokens[idx + 1];
+                const t2 = tokens[idx + 2];
+                if ((t0.type !== 'word' && t0.type !== 'qid') || t1.type !== 'punct' || t1.text !== '.' || (t2.type !== 'word' && t2.type !== 'qid')) {
+                    return null;
+                }
+                let end = idx + 2;
+                let oj = false;
+                if (tokens[end + 1] && tokens[end + 1].type === 'oj') {
+                    oj = true;
+                    end++;
+                }
+                return {
+                    alias: t0.text,
+                    col: t2.text,
+                    oj,
+                    text: t0.text + '.' + t2.text + (oj ? '(+)' : ''),
+                    end
+                };
+            };
 
             for (let i = 0; i < tokens.length; i++) {
                 const t = tokens[i];
                 if (t.type === 'lc' || t.type === 'bc') continue;
-                if (t.type === 'param') params.set(t.text, (params.get(t.text) || 0) + 1);
+                if (t.type === 'param') {
+                    if (t.text === '?') posParamIdx++;
+                    const meta = normalizeParamToken(t.text, posParamIdx);
+                    const cur = paramMap.get(meta.key);
+                    if (cur) cur.count++;
+                    else paramMap.set(meta.key, { key: meta.key, label: meta.label, rawType: meta.rawType, count: 1 });
+                }
+
+                // 조인 조건 탐지: a.col [(+)] = b.col [(+)]
+                if (t.type === 'op' && t.text === '=') {
+                    // 좌측 a.col [(+)] 역탐색
+                    let lEnd = i - 1;
+                    while (lEnd >= 0 && (tokens[lEnd].type === 'lc' || tokens[lEnd].type === 'bc')) lEnd--;
+                    let lOj = false;
+                    if (lEnd >= 0 && tokens[lEnd].type === 'oj') { lOj = true; lEnd--; }
+                    let leftRef = null;
+                    if (lEnd >= 2 && (tokens[lEnd].type === 'word' || tokens[lEnd].type === 'qid') &&
+                        tokens[lEnd - 1].type === 'punct' && tokens[lEnd - 1].text === '.' &&
+                        (tokens[lEnd - 2].type === 'word' || tokens[lEnd - 2].type === 'qid')) {
+                        leftRef = {
+                            alias: tokens[lEnd - 2].text,
+                            text: tokens[lEnd - 2].text + '.' + tokens[lEnd].text + (lOj ? '(+)' : ''),
+                            oj: lOj
+                        };
+                    }
+                    let rStart = i + 1;
+                    while (rStart < tokens.length && (tokens[rStart].type === 'lc' || tokens[rStart].type === 'bc')) rStart++;
+                    const rightRef = readColRef(rStart);
+                    if (leftRef && rightRef && leftRef.alias.toUpperCase() !== rightRef.alias.toUpperCase()) {
+                        let jType = pendingAnsiJoin || 'INNER';
+                        if (rightRef.oj && !leftRef.oj) jType = 'LEFT (+)';
+                        else if (leftRef.oj && !rightRef.oj) jType = 'RIGHT (+)';
+                        addJoin(jType, leftRef.text + ' = ' + rightRef.text);
+                        pendingAnsiJoin = '';
+                    }
+                }
+
                 if (t.type === 'punct' && t.text === '(') {
                     depth++;
                     inFrom[depth] = false;
@@ -1716,32 +2883,49 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 } else if (t.type === 'punct' && t.text === ';') {
                     inFrom[depth] = false;
                     expectTable = false;
+                    pendingAnsiJoin = '';
                 } else if (t.type === 'punct' && t.text === ',') {
                     if (inFrom[depth]) expectTable = true;
                 } else if (t.type === 'word') {
                     const up = t.up;
-                    if (up === 'FROM') {
+                    if (up === 'LEFT' || up === 'RIGHT' || up === 'FULL' || up === 'INNER' || up === 'CROSS') {
+                        pendingAnsiJoin = up;
+                    } else if (up === 'FROM') {
                         inFrom[depth] = true;
                         expectTable = true;
-                    } else if (up === 'JOIN' || up === 'UPDATE' || up === 'USING') {
+                        pendingAnsiJoin = '';
+                    } else if (up === 'JOIN') {
+                        if (!pendingAnsiJoin) pendingAnsiJoin = 'INNER';
+                        expectTable = true;
+                    } else if (up === 'UPDATE' || up === 'USING') {
                         expectTable = true;
                     } else if (up === 'INTO' && (prevUp === 'INSERT' || prevUp === 'MERGE')) {
                         expectTable = true;
                     } else if (up === 'TABLE' && (prevUp === 'CREATE' || prevUp === 'ALTER' || prevUp === 'DROP' || prevUp === 'TRUNCATE')) {
                         expectTable = true;
-                    } else if (['WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'ON', 'UNION', 'INTERSECT', 'MINUS', 'START', 'CONNECT', 'SELECT'].indexOf(up) >= 0) {
+                    } else if (['WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'UNION', 'INTERSECT', 'MINUS', 'START', 'CONNECT', 'SELECT'].indexOf(up) >= 0) {
                         inFrom[depth] = false;
                         expectTable = false;
+                        if (up === 'WHERE') pendingAnsiJoin = '';
                     } else if (expectTable && !HL_KW.has(up)) {
                         let name = t.text;
                         while (tokens[i + 1] && tokens[i + 1].type === 'punct' && tokens[i + 1].text === '.' && tokens[i + 2] && (tokens[i + 2].type === 'word' || tokens[i + 2].type === 'qid')) {
                             name += '.' + tokens[i + 2].text;
                             i += 2;
                         }
-                        if (!seenTables.has(name.toUpperCase())) {
-                            seenTables.add(name.toUpperCase());
-                            tables.push(name);
+                        // 바로 뒤 Alias 감지 ([AS] alias)
+                        let alias = '';
+                        let nextIdx = nextSigIdx(tokens, i + 1);
+                        if (nextIdx >= 0 && tokens[nextIdx].type === 'word' && tokens[nextIdx].up === 'AS') {
+                            nextIdx = nextSigIdx(tokens, nextIdx + 1);
                         }
+                        if (nextIdx >= 0 && (tokens[nextIdx].type === 'word' || tokens[nextIdx].type === 'qid')) {
+                            const cand = tokens[nextIdx];
+                            if (cand.type === 'qid' || (!ALIAS_STOP_KW.has(cand.up) && !HL_KW.has(cand.up))) {
+                                alias = cand.text;
+                            }
+                        }
+                        addTable(name, alias);
                         expectTable = false;
                     }
                     prevUp = up;
@@ -1749,10 +2933,441 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 }
                 prevUp = '';
             }
-            const result = { tables, params: Array.from(params.entries()), warnings: warnings.slice() };
+            const result = {
+                tables: Array.from(tableMap.values()),
+                aliasMap,
+                joins,
+                params: Array.from(paramMap.values()),
+                warnings: warnings.slice()
+            };
             if (depth > 0) result.warnings.push('닫히지 않은 괄호 "(" 가 ' + depth + '개 있습니다.');
             if (minDepth < 0) result.warnings.push('짝이 없는 닫는 괄호 ")" 가 ' + (-minDepth) + '개 있습니다.');
             return result;
+        }
+
+        // ==========================================
+        // 구문 / 서브프로시저 아웃라인 추출 (결과창 점프용)
+        // ==========================================
+        function extractOutline(sql) {
+            if (!sql || !sql.trim()) return [];
+            const { tokens } = tokenize(sql);
+            if (!tokens.length) return [];
+            const lineStarts = [0];
+            for (let i = 0; i < sql.length; i++) {
+                if (sql[i] === '\n') lineStarts.push(i + 1);
+            }
+            const lineOf = (pos) => {
+                let lo = 0;
+                let hi = lineStarts.length - 1;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (lineStarts[mid] <= pos) lo = mid + 1;
+                    else hi = mid - 1;
+                }
+                return Math.max(0, hi);
+            };
+            const readName = (toks, idx) => {
+                if (idx < 0 || idx >= toks.length) return '';
+                let nm = toks[idx].text;
+                let k = idx;
+                while (toks[k + 1] && toks[k + 1].type === 'punct' && toks[k + 1].text === '.' && toks[k + 2]) {
+                    nm += '.' + toks[k + 2].text;
+                    k += 2;
+                }
+                return nm;
+            };
+
+            const items = [];
+            const units = splitTopLevelUnits(sql, tokens);
+            units.forEach((u, uIdx) => {
+                const toks = u.tokens;
+                const firstIdx = nextSigIdx(toks, 0);
+                if (firstIdx < 0) return;
+                const first = toks[firstIdx];
+                const ln = lineOf(first.start);
+
+                if (first.type === 'tag') {
+                    const tagNm = (first.text.match(/^<([a-zA-Z]+)/) || ['', 'XML'])[1].toUpperCase();
+                    const idMatch = first.text.match(/\bid\s*=\s*["']([^"']+)["']/i);
+                    const isCallable = /statementType\s*=\s*["']CALLABLE["']/i.test(first.text);
+                    items.push({
+                        kind: isCallable ? 'CALL' : tagNm,
+                        kindCls: 'mb',
+                        label: idMatch ? idMatch[1] : (tagNm + ' #' + (uIdx + 1)),
+                        line: ln,
+                        sub: false
+                    });
+                    return;
+                }
+
+                if (u.kind === 'plsql') {
+                    let kind = 'PLSQL';
+                    let label = '익명 블록 #' + (uIdx + 1);
+                    if (first.up === 'CREATE') {
+                        let k = nextSigIdx(toks, firstIdx + 1);
+                        if (k >= 0 && toks[k].up === 'OR') {
+                            k = nextSigIdx(toks, k + 1);
+                            if (k >= 0 && toks[k].up === 'REPLACE') k = nextSigIdx(toks, k + 1);
+                        }
+                        if (k >= 0 && toks[k].type === 'word') {
+                            const target = toks[k].up;
+                            let nameIdx = nextSigIdx(toks, k + 1);
+                            if (target === 'PACKAGE' && nameIdx >= 0 && toks[nameIdx].up === 'BODY') {
+                                kind = 'PKG BODY';
+                                nameIdx = nextSigIdx(toks, nameIdx + 1);
+                            } else {
+                                const map = { PROCEDURE: 'PROC', FUNCTION: 'FUNC', PACKAGE: 'PKG', TRIGGER: 'TRIG' };
+                                kind = map[target] || target;
+                            }
+                            label = readName(toks, nameIdx) || label;
+                        }
+                    } else if (first.up === 'DECLARE') {
+                        kind = 'DECLARE';
+                    } else if (first.up === 'BEGIN') {
+                        kind = 'BEGIN';
+                    }
+                    items.push({ kind, kindCls: 'plsql', label, line: ln, sub: false });
+
+                    // PL/SQL 내부 서브프로시저 / 커서 / EXCEPTION 목차
+                    let prev = first;
+                    for (let k = firstIdx + 1; k < toks.length; k++) {
+                        const tk = toks[k];
+                        if (tk.type === 'lc' || tk.type === 'bc') continue;
+                        if (tk.type === 'word') {
+                            if ((tk.up === 'PROCEDURE' || tk.up === 'FUNCTION') && prev.up !== 'REPLACE' && prev.up !== 'CREATE') {
+                                const nk = nextSigIdx(toks, k + 1);
+                                if (nk >= 0 && hasSubprogramBody(toks, nk)) {
+                                    items.push({
+                                        kind: tk.up === 'PROCEDURE' ? 'PROC' : 'FUNC',
+                                        kindCls: 'sub',
+                                        label: readName(toks, nk),
+                                        line: lineOf(tk.start),
+                                        sub: true
+                                    });
+                                }
+                            } else if (tk.up === 'CURSOR') {
+                                const nk = nextSigIdx(toks, k + 1);
+                                if (nk >= 0) {
+                                    items.push({
+                                        kind: 'CUR',
+                                        kindCls: 'sub',
+                                        label: readName(toks, nk),
+                                        line: lineOf(tk.start),
+                                        sub: true
+                                    });
+                                }
+                            } else if (tk.up === 'EXCEPTION') {
+                                items.push({
+                                    kind: 'EXC',
+                                    kindCls: 'sub',
+                                    label: 'EXCEPTION',
+                                    line: lineOf(tk.start),
+                                    sub: true
+                                });
+                            }
+                        }
+                        prev = tk;
+                    }
+                    return;
+                }
+
+                // 일반 SQL 구문
+                const kind = first.type === 'word' ? first.up : 'SQL';
+                let label = '';
+                if (kind === 'SELECT' || kind === 'WITH') {
+                    // 첫 FROM 테이블명 표시
+                    for (let k = firstIdx + 1; k < toks.length; k++) {
+                        if (toks[k].type === 'word' && toks[k].up === 'FROM') {
+                            const nk = nextSigIdx(toks, k + 1);
+                            if (nk >= 0 && (toks[nk].type === 'word' || toks[nk].type === 'qid')) {
+                                label = readName(toks, nk);
+                                break;
+                            }
+                        }
+                    }
+                } else if (kind === 'UPDATE') {
+                    label = readName(toks, nextSigIdx(toks, firstIdx + 1));
+                } else if (kind === 'INSERT' || kind === 'MERGE' || kind === 'DELETE') {
+                    let nk = nextSigIdx(toks, firstIdx + 1);
+                    if (nk >= 0 && (toks[nk].up === 'INTO' || toks[nk].up === 'FROM')) nk = nextSigIdx(toks, nk + 1);
+                    label = readName(toks, nk);
+                } else if (kind === 'CREATE' || kind === 'ALTER' || kind === 'DROP' || kind === 'TRUNCATE') {
+                    let nk = nextSigIdx(toks, firstIdx + 1);
+                    if (nk >= 0 && toks[nk].type === 'word') {
+                        const objType = toks[nk].up;
+                        const nm = readName(toks, nextSigIdx(toks, nk + 1));
+                        label = objType + (nm ? ' ' + nm : '');
+                    }
+                }
+                items.push({
+                    kind,
+                    kindCls: '',
+                    label: label || (kind + ' #' + (uIdx + 1)),
+                    line: ln,
+                    sub: false
+                });
+            });
+            return items;
+        }
+
+        // ==========================================
+        // 바인드 변수 치환 & MyBatis 로그 파서
+        // ==========================================
+        const bindValues = new Map();
+
+        function parseMyBatisLogParams(logText) {
+            let body = String(logText || '').trim();
+            body = body.replace(/^.*?\bParameters\s*:\s*/i, '');
+            if (!body) return [];
+            const parts = [];
+            let cur = '';
+            let pDepth = 0;
+            for (let i = 0; i < body.length; i++) {
+                const c = body[i];
+                if (c === '(') pDepth++;
+                else if (c === ')') pDepth = Math.max(0, pDepth - 1);
+                if (c === ',' && pDepth === 0) {
+                    parts.push(cur.trim());
+                    cur = '';
+                    continue;
+                }
+                cur += c;
+            }
+            if (cur.trim()) parts.push(cur.trim());
+
+            const NUM_TYPES = new Set(['INTEGER', 'LONG', 'BIGDECIMAL', 'DOUBLE', 'FLOAT', 'SHORT', 'BYTE', 'NUMBER']);
+            return parts.map((item) => {
+                if (/^null$/i.test(item)) return 'NULL';
+                const m = item.match(/^([\s\S]*?)\(([A-Za-z0-9_]+)\)$/);
+                if (!m) return item;
+                const val = m[1];
+                const typ = m[2].toUpperCase();
+                if (NUM_TYPES.has(typ)) return val.trim();
+                return "'" + val.replace(/'/g, "''") + "'";
+            });
+        }
+
+        function formatBindLiteral(val, rawType) {
+            const v = String(val == null ? '' : val).trim();
+            if (!v) return null;
+            if (rawType === '$') return v;
+            if (/^NULL$/i.test(v)) return 'NULL';
+            if (/^(?:SYSDATE|SYSTIMESTAMP|CURRENT_DATE|CURRENT_TIMESTAMP)$/i.test(v)) return v.toUpperCase();
+            if (/^'[\s\S]*'$/.test(v)) return v;
+            if (/^(?:TO_DATE|TO_TIMESTAMP|TO_NUMBER|TO_CHAR|NVL|DECODE)\s*\(/i.test(v)) return v;
+            if (/^[+-]?\d+(?:\.\d+)?$/.test(v)) return v;
+            return "'" + v.replace(/'/g, "''") + "'";
+        }
+
+        function buildBoundSql(sql, valuesMap) {
+            if (!sql) return { text: '', replacedCount: 0 };
+            const { tokens } = tokenize(sql);
+            let out = '';
+            let last = 0;
+            let posIdx = 0;
+            let replacedCount = 0;
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type !== 'param') continue;
+                if (t.text === '?') posIdx++;
+                const meta = normalizeParamToken(t.text, posIdx);
+                const rawVal = valuesMap.get(meta.key);
+                if (rawVal != null && String(rawVal).trim() !== '') {
+                    const lit = formatBindLiteral(rawVal, meta.rawType);
+                    if (lit !== null) {
+                        out += sql.slice(last, t.start) + lit;
+                        last = t.end;
+                        replacedCount++;
+                    }
+                }
+            }
+            out += sql.slice(last);
+            return { text: out, replacedCount };
+        }
+
+        // ==========================================
+        // 구문 / 블록 단위 Fold 범위 계산 (결과 뷰어 전용)
+        // ==========================================
+        function computeFoldRanges(sql) {
+            const ranges = new Map();
+            if (!sql || sql.length > HL_MAX_CHARS) return ranges;
+            const rawLines = sql.split('\n');
+            if (rawLines.length < 2 || rawLines.length > 5000) return ranges;
+
+            const lineStarts = [0];
+            for (let i = 0; i < sql.length; i++) {
+                if (sql[i] === '\n') lineStarts.push(i + 1);
+            }
+            const lineOf = (pos) => {
+                let lo = 0;
+                let hi = lineStarts.length - 1;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (lineStarts[mid] <= pos) lo = mid + 1;
+                    else hi = mid - 1;
+                }
+                return Math.max(0, hi);
+            };
+            const addRange = (start, end, topLevel) => {
+                if (end <= start) return;
+                const prev = ranges.get(start);
+                if (!prev || (topLevel && !prev.topLevel) || (topLevel === prev.topLevel && end > prev.end)) {
+                    ranges.set(start, { start, end, topLevel: !!topLevel });
+                }
+            };
+
+            const { tokens } = tokenize(sql);
+            if (!tokens.length) return ranges;
+
+            // 1) 최상위 구문 단위 (SELECT/UPDATE/PLSQL/MyBatis) -> '모두 접기' 대상
+            const units = splitTopLevelUnits(sql, tokens);
+            units.forEach((u) => {
+                if (!u.tokens.length) return;
+                const first = u.tokens.find(t => t.type !== 'lc' && t.type !== 'bc') || u.tokens[0];
+                const last = u.tokens[u.tokens.length - 1];
+                const s = lineOf(first.start);
+                let e = lineOf(last.end - 1);
+                if (u.hasSlash && e + 1 < rawLines.length && rawLines[e + 1].trim() === '/') e++;
+                addRange(s, e, true);
+            });
+
+            // 2) 내부 중첩 블록 (주석, 괄호/중괄호, MyBatis 태그, PL/SQL 제어·섹션 블록)
+            const parenStack = [];
+            const braceStack = [];
+            const tagStack = [];
+            const blockStack = [];
+            let pendingLoopStart = -1;
+            let cursorStart = -1;
+            let prevSig = null;
+
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'bc') {
+                    addRange(lineOf(t.start), lineOf(t.end - 1), false);
+                    continue;
+                }
+                if (t.type === 'lc') continue;
+
+                const ln = lineOf(t.start);
+                if (t.type === 'punct') {
+                    if (t.text === '(') {
+                        parenStack.push(ln);
+                    } else if (t.text === ')') {
+                        if (parenStack.length) addRange(parenStack.pop(), ln, false);
+                    } else if (t.text === '{') {
+                        braceStack.push(ln);
+                    } else if (t.text === '}') {
+                        if (braceStack.length) addRange(braceStack.pop(), ln, false);
+                    } else if (t.text === ';') {
+                        if (cursorStart >= 0 && parenStack.length === 0) {
+                            addRange(cursorStart, ln, false);
+                            cursorStart = -1;
+                        }
+                        pendingLoopStart = -1;
+                    }
+                    prevSig = t;
+                    continue;
+                }
+
+                if (t.type === 'tag') {
+                    if (t.closing) {
+                        if (tagStack.length) addRange(tagStack.pop(), ln, false);
+                    } else if (!t.selfClose) {
+                        tagStack.push(ln);
+                    }
+                    prevSig = t;
+                    continue;
+                }
+
+                if (t.type === 'word') {
+                    const up = t.up;
+                    const top = blockStack[blockStack.length - 1];
+
+                    if (up === 'CURSOR' && parenStack.length === 0) {
+                        cursorStart = ln;
+                    } else if ((up === 'PROCEDURE' || up === 'FUNCTION') && (!prevSig || (prevSig.up !== 'REPLACE' && prevSig.up !== 'CREATE'))) {
+                        if (hasSubprogramBody(tokens, i + 1)) {
+                            blockStack.push({ type: 'sub', start: ln, beginLine: -1, excLine: -1 });
+                        }
+                    } else if (up === 'DECLARE') {
+                        blockStack.push({ type: 'anon', start: ln, beginLine: -1, excLine: -1 });
+                    } else if (up === 'BEGIN') {
+                        if (top && (top.type === 'sub' || top.type === 'anon') && top.beginLine < 0) {
+                            top.beginLine = ln;
+                        } else {
+                            blockStack.push({ type: 'begin', start: ln, beginLine: ln, excLine: -1 });
+                        }
+                    } else if (up === 'EXCEPTION') {
+                        for (let s = blockStack.length - 1; s >= 0; s--) {
+                            const f = blockStack[s];
+                            if (f.type === 'begin' || f.type === 'sub' || f.type === 'anon') {
+                                if (f.beginLine >= 0 && ln - 1 > f.beginLine) addRange(f.beginLine, ln - 1, false);
+                                f.excLine = ln;
+                                break;
+                            }
+                        }
+                    } else if (up === 'IF' && (!prevSig || prevSig.up !== 'END')) {
+                        blockStack.push({ type: 'if', start: ln });
+                    } else if ((up === 'FOR' || up === 'WHILE') && parenStack.length === 0) {
+                        if (pendingLoopStart < 0) pendingLoopStart = ln;
+                    } else if (up === 'LOOP' && (!prevSig || prevSig.up !== 'END')) {
+                        const sLine = pendingLoopStart >= 0 ? pendingLoopStart : ln;
+                        pendingLoopStart = -1;
+                        blockStack.push({ type: 'loop', start: sLine });
+                    } else if (up === 'CASE' && (!prevSig || prevSig.up !== 'END')) {
+                        const isExpr = prevSig && (
+                            prevSig.type === 'op' ||
+                            (prevSig.type === 'punct' && (prevSig.text === '(' || prevSig.text === ',')) ||
+                            (prevSig.type === 'word' && EXPR_CASE_PREV.has(prevSig.up))
+                        );
+                        blockStack.push({ type: isExpr ? 'ecase' : 'scase', start: ln });
+                    } else if (up === 'END') {
+                        const nk = nextSigIdx(tokens, i + 1);
+                        const nextUp = nk >= 0 && tokens[nk].type === 'word' ? tokens[nk].up : '';
+                        if (nextUp === 'IF') {
+                            for (let s = blockStack.length - 1; s >= 0; s--) {
+                                if (blockStack[s].type === 'if') { addRange(blockStack[s].start, ln, false); blockStack.splice(s, 1); break; }
+                            }
+                            prevSig = tokens[nk];
+                            i = nk;
+                            continue;
+                        } else if (nextUp === 'LOOP') {
+                            for (let s = blockStack.length - 1; s >= 0; s--) {
+                                if (blockStack[s].type === 'loop') { addRange(blockStack[s].start, ln, false); blockStack.splice(s, 1); break; }
+                            }
+                            prevSig = tokens[nk];
+                            i = nk;
+                            continue;
+                        } else if (nextUp === 'CASE') {
+                            for (let s = blockStack.length - 1; s >= 0; s--) {
+                                if (blockStack[s].type === 'scase' || blockStack[s].type === 'ecase') {
+                                    addRange(blockStack[s].start, ln, false);
+                                    blockStack.splice(s, 1);
+                                    break;
+                                }
+                            }
+                            prevSig = tokens[nk];
+                            i = nk;
+                            continue;
+                        } else if (top && top.type === 'ecase') {
+                            addRange(top.start, ln, false);
+                            blockStack.pop();
+                        } else if (blockStack.length) {
+                            const f = blockStack.pop();
+                            if (f.excLine >= 0 && ln - 1 > f.excLine) {
+                                addRange(f.excLine, ln - 1, false);
+                            } else if (f.beginLine >= 0 && ln - 1 > f.beginLine) {
+                                addRange(f.beginLine, ln - 1, false);
+                            }
+                            if (f.type === 'sub' || f.type === 'anon') {
+                                addRange(f.start, ln, false);
+                            }
+                        }
+                    }
+                }
+                prevSig = t;
+            }
+            return ranges;
         }
 
         // ==========================================
@@ -1760,11 +3375,9 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // ==========================================
         const $ = (id) => document.getElementById(id);
         const inEditor = $('in-editor');
-        const outEditor = $('out-editor');
+        const outViewerEl = $('out-viewer');
         const inArea = $('in-area');
-        const outArea = $('out-area');
         const inHl = $('in-hl');
-        const outHl = $('out-hl');
         const inspector = $('inspector');
         const inspectorContent = $('inspector-content');
         const toastEl = $('toast');
@@ -1848,8 +3461,189 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             return { render, renderHighlight, isTooLarge: () => hlTooLarge };
         }
 
+        function createOutputViewer(viewerEl, cursorEl) {
+            let rawText = '';
+            let rawLines = [];
+            let hlLines = [];
+            let ranges = new Map();
+            let folded = new Set();
+            let activeLine = -1;
+            let tooLarge = false;
+
+            function syncFoldButtons() {
+                const hasFoldable = ranges.size > 0;
+                $('btn-fold-all').disabled = !hasFoldable;
+                $('btn-unfold-all').disabled = folded.size === 0;
+            }
+
+            function updateCursorLabel() {
+                const lnText = 'Ln ' + (activeLine >= 0 ? activeLine + 1 : 1);
+                cursorEl.textContent = folded.size > 0 ? lnText + ' · 접힘 ' + folded.size + '개' : lnText;
+            }
+
+            function rebuildHighlight() {
+                tooLarge = rawText.length > HL_MAX_CHARS;
+                if (state.highlight && !tooLarge && rawText) {
+                    hlLines = highlightSqlLines(rawText);
+                } else {
+                    hlLines = [];
+                }
+            }
+
+            function renderRows(preserveScroll) {
+                const prevTop = preserveScroll ? viewerEl.scrollTop : 0;
+                const prevLeft = preserveScroll ? viewerEl.scrollLeft : 0;
+                if (!rawText) {
+                    viewerEl.innerHTML = '<div class="out-placeholder">변환 결과가 여기에 표시됩니다.</div>';
+                    syncFoldButtons();
+                    updateCursorLabel();
+                    return;
+                }
+                const useHl = state.highlight && !tooLarge && hlLines.length === rawLines.length;
+                const parts = [];
+                let i = 0;
+                while (i < rawLines.length) {
+                    const rng = ranges.get(i);
+                    const isFolded = Boolean(rng && folded.has(i));
+                    const rowCls = 'out-row' + (i === activeLine ? ' active' : '');
+                    let foldHtml = '<span class="fold-slot"></span>';
+                    if (rng) {
+                        const arrow = isFolded ? '&#9656;' : '&#9662;';
+                        const label = (i + 1) + '행 ' + (isFolded ? '구문 펼치기' : '구문 접기');
+                        foldHtml = '<span class="fold-slot"><button type="button" class="fold-btn' + (isFolded ? ' is-folded' : '') +
+                            '" data-fold="' + i + '" title="' + label + '" aria-label="' + label + '">' + arrow + '</button></span>';
+                    }
+                    const codeHtml = useHl ? (hlLines[i] || '') : escapeHtml(rawLines[i]);
+                    const pillHtml = isFolded
+                        ? '<button type="button" class="fold-pill" data-fold="' + i + '" title="클릭하여 ' + (rng.end - rng.start) + '줄 펼치기">... ' + (rng.end - rng.start) + '줄</button>'
+                        : '';
+                    parts.push(
+                        '<div class="' + rowCls + '" data-line="' + i + '">' +
+                        '<div class="out-gutter"><span class="out-ln">' + (i + 1) + '</span>' + foldHtml + '</div>' +
+                        '<div class="out-code">' + codeHtml + pillHtml + '</div></div>'
+                    );
+                    if (isFolded) {
+                        i = rng.end + 1;
+                    } else {
+                        i++;
+                    }
+                }
+                viewerEl.innerHTML = parts.join('');
+                if (preserveScroll) {
+                    viewerEl.scrollTop = prevTop;
+                    viewerEl.scrollLeft = prevLeft;
+                }
+                syncFoldButtons();
+                updateCursorLabel();
+            }
+
+            function setText(text) {
+                rawText = String(text || '');
+                rawLines = rawText ? rawText.split('\n') : [];
+                ranges = computeFoldRanges(rawText);
+                folded = new Set();
+                activeLine = rawLines.length ? 0 : -1;
+                rebuildHighlight();
+                renderRows(false);
+            }
+
+            function renderHighlight() {
+                rebuildHighlight();
+                renderRows(true);
+            }
+
+            function toggleFold(lineIdx) {
+                if (!ranges.has(lineIdx)) return false;
+                if (folded.has(lineIdx)) folded.delete(lineIdx);
+                else folded.add(lineIdx);
+                activeLine = lineIdx;
+                renderRows(true);
+                return true;
+            }
+
+            function foldAllTopLevel() {
+                const next = new Set();
+                ranges.forEach((rng, start) => {
+                    if (rng.topLevel) next.add(start);
+                });
+                if (next.size === 0) {
+                    ranges.forEach((rng, start) => next.add(start));
+                }
+                folded = next;
+                renderRows(true);
+                return folded.size;
+            }
+
+            function unfoldAll() {
+                if (folded.size === 0) return 0;
+                const prev = folded.size;
+                folded = new Set();
+                renderRows(true);
+                return prev;
+            }
+
+            function jumpToLine(lineIdx) {
+                if (lineIdx < 0 || lineIdx >= rawLines.length) return false;
+                let unfoldedAny = false;
+                ranges.forEach((rng, start) => {
+                    if (folded.has(start) && rng.start < lineIdx && lineIdx <= rng.end) {
+                        folded.delete(start);
+                        unfoldedAny = true;
+                    }
+                });
+                activeLine = lineIdx;
+                if (unfoldedAny) {
+                    renderRows(true);
+                } else {
+                    const prev = viewerEl.querySelector('.out-row.active');
+                    if (prev) prev.classList.remove('active');
+                    updateCursorLabel();
+                }
+                const target = viewerEl.querySelector('.out-row[data-line="' + lineIdx + '"]');
+                if (target) {
+                    target.classList.add('active');
+                    target.classList.remove('jump-flash');
+                    if (target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    requestAnimationFrame(() => target.classList.add('jump-flash'));
+                }
+                return true;
+            }
+
+            viewerEl.addEventListener('click', (e) => {
+                const foldTarget = e.target && e.target.closest ? e.target.closest('[data-fold]') : null;
+                if (foldTarget) {
+                    e.preventDefault();
+                    toggleFold(Number(foldTarget.getAttribute('data-fold')));
+                    return;
+                }
+                const rowTarget = e.target && e.target.closest ? e.target.closest('.out-row') : null;
+                if (rowTarget) {
+                    const ln = Number(rowTarget.getAttribute('data-line'));
+                    if (ln !== activeLine) {
+                        const prev = viewerEl.querySelector('.out-row.active');
+                        if (prev) prev.classList.remove('active');
+                        rowTarget.classList.add('active');
+                        activeLine = ln;
+                        updateCursorLabel();
+                    }
+                }
+            });
+
+            return {
+                setText,
+                getText: () => rawText,
+                renderHighlight,
+                toggleFold,
+                foldAllTopLevel,
+                unfoldAll,
+                jumpToLine,
+                getRanges: () => ranges,
+                getFolded: () => folded
+            };
+        }
+
         const inCtrl = createEditorController(inEditor, inArea, $('in-gutter'), inHl, $('in-cursor'));
-        const outCtrl = createEditorController(outEditor, outArea, $('out-gutter'), outHl, $('out-cursor'));
+        const outViewer = createOutputViewer(outViewerEl, $('out-cursor'));
 
         function countInfo(text) {
             const lines = text ? text.split(/\r?\n/).length : 0;
@@ -1858,16 +3652,59 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
 
         function renderInspector(analysis, res) {
             const inLen = inArea.value.length;
-            const outLen = outArea.value.length;
+            const outText = outViewer.getText();
+            const outLen = outText.length;
             const diff = inLen > 0 ? Math.round((1 - outLen / inLen) * 1000) / 10 : 0;
             const sizeLabel = diff > 0 ? '−' + diff + '% 감소' : (diff < 0 ? '+' + Math.abs(diff) + '% 증가' : '변화 없음');
-            const engineLabel = res.engine === 'minify' ? '한줄 압축' : (res.engine === 'fallback' ? '안전 Fallback' : 'sql-formatter (Oracle 9i)');
+
+            const outline = extractOutline(outText);
+            const outlineHtml = outline.length
+                ? '<div class="outline-list">' + outline.map((it) =>
+                    '<button type="button" class="outline-item' + (it.sub ? ' sub' : '') + '" data-jump="' + it.line + '" title="L' + (it.line + 1) + ' 위치로 이동">' +
+                    '<span class="outline-kind ' + it.kindCls + '">' + escapeHtml(it.kind) + '</span>' +
+                    '<span class="outline-name">' + escapeHtml(it.label) + '</span>' +
+                    '<span class="outline-ln">L' + (it.line + 1) + '</span></button>'
+                ).join('') + '</div>'
+                : '<div class="link-empty">표시할 구문이 없습니다.</div>';
+
             const tableHtml = analysis.tables.length
-                ? analysis.tables.map(t => '<span class="chip" data-copy="' + escapeHtml(t) + '" title="클릭하여 복사">' + escapeHtml(t) + '</span>').join('')
+                ? analysis.tables.map((t) => {
+                    const aliasPrefix = t.aliases.length
+                        ? '<span class="alias-tag">' + escapeHtml(t.aliases.join(', ')) + '</span> → '
+                        : '';
+                    return '<span class="chip alias-chip" data-copy="' + escapeHtml(t.name) + '" title="클릭하여 테이블명 복사">' +
+                        aliasPrefix + escapeHtml(t.name) + '</span>';
+                }).join('')
                 : '<div class="link-empty">감지된 테이블이 없습니다.</div>';
-            const paramHtml = analysis.params.length
-                ? analysis.params.map(([name, cnt]) => '<span class="chip param" data-copy="' + escapeHtml(name) + '" title="클릭하여 복사">' + escapeHtml(name) + (cnt > 1 ? '<small>×' + cnt + '</small>' : '') + '</span>').join('')
+
+            const joinHtml = analysis.joins.length
+                ? '<div class="join-list">' + analysis.joins.map((j) =>
+                    '<div class="join-item" data-copy="' + escapeHtml(j.expr) + '" title="클릭하여 조인 조건 복사">' +
+                    '<span class="join-badge' + (j.type === 'INNER' ? ' inner' : '') + '">' + escapeHtml(j.type) + '</span>' +
+                    '<span class="join-expr">' + escapeHtml(j.expr) + '</span></div>'
+                ).join('') + '</div>'
+                : '<div class="link-empty">감지된 조인 조건이 없습니다.</div>';
+
+            const bindHtml = analysis.params.length
+                ? '<div class="bind-panel">' +
+                  '<div class="bind-list">' + analysis.params.map((p) => {
+                      const val = bindValues.get(p.key) || '';
+                      return '<div class="bind-row">' +
+                          '<span class="bind-name" data-copy="' + escapeHtml(p.label) + '" title="' + escapeHtml(p.label) + ' 복사">' +
+                          escapeHtml(p.label) + (p.count > 1 ? '<small>×' + p.count + '</small>' : '') + '</span>' +
+                          '<input type="text" class="bind-input" data-bind-key="' + escapeHtml(p.key) + '" value="' + escapeHtml(val) + '" placeholder="' + (p.rawType === '$' ? '원문 치환값' : '값 (숫자/문자/NULL)') + '" />' +
+                          '</div>';
+                  }).join('') + '</div>' +
+                  '<div class="bind-log-row">' +
+                  '<input type="text" class="bind-log-input" id="bind-log-input" placeholder="Parameters: D001(String), 100(Integer)" title="MyBatis/Spring 로그 Parameters 줄을 붙여넣어 순서대로 자동 입력" />' +
+                  '<button type="button" id="btn-bind-log" title="로그 파라미터 자동 채우기">로그 적용</button>' +
+                  '</div>' +
+                  '<div class="bind-actions">' +
+                  '<button type="button" class="primary" id="btn-bind-copy" title="입력한 바인드 값을 치환한 실행용 SQL 복사">치환 SQL 복사</button>' +
+                  '<button type="button" id="btn-bind-clear" title="입력한 바인드 값 비우기">초기화</button>' +
+                  '</div></div>'
                 : '<div class="link-empty">바인드 변수가 없습니다.</div>';
+
             const allWarnings = analysis.warnings.slice();
             if (res.engine === 'fallback' && res.fallbackReason) {
                 allWarnings.push('sql-formatter 파싱 오류로 안전 Fallback 적용: ' + res.fallbackReason.split('\n')[0]);
@@ -1881,30 +3718,60 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 '<div class="field"><span class="field-label">변환 통계</span><div class="stat-box">' +
                 '<div>문장: <b>' + res.statements + '개</b></div><div>토큰: <b>' + res.tokens + '개</b></div>' +
                 '<div>입력: <b>' + inLen + '자</b></div><div>결과: <b>' + outLen + '자</b></div>' +
-                '<div style="grid-column:1/-1">크기: <b>' + sizeLabel + '</b></div>' +
-                '<div style="grid-column:1/-1">엔진: <b>' + escapeHtml(engineLabel) + '</b></div></div></div>' +
-                '<div class="field"><span class="field-label">사용된 테이블 (추정, ' + analysis.tables.length + '개)</span><div class="chip-box">' + tableHtml + '</div></div>' +
-                '<div class="field"><span class="field-label">바인드 변수 (' + analysis.params.length + '종)</span><div class="chip-box">' + paramHtml + '</div></div>' +
-                '<div class="field"><span class="field-label">구문 강조 범례</span><div class="legend-box">' +
-                '<span class="legend-item"><span class="tok-kw">KEYWORD</span></span>' +
-                '<span class="legend-item"><span class="tok-type">VARCHAR2</span></span>' +
-                '<span class="legend-item"><span class="tok-fn">NVL()</span></span>' +
-                '<span class="legend-item"><span class="tok-str">\'문자\'</span></span>' +
-                '<span class="legend-item"><span class="tok-num">123</span></span>' +
-                '<span class="legend-item"><span class="tok-oj">(+)</span></span>' +
-                '<span class="legend-item"><span class="tok-hint">/*+ 힌트 */</span></span>' +
-                '<span class="legend-item"><span class="tok-param">#{p}</span></span>' +
-                '<span class="legend-item"><span class="tok-tag">&lt;if&gt;</span></span>' +
-                '<span class="legend-item"><span class="tok-cmt">-- 주석</span></span>' +
-                '</div></div>' +
-                '<div class="hint"><b>Oracle 9i 전용 엔진</b><br/>' +
-                '• <code>sql-formatter</code> (MIT)의 <code>plsql</code> 방언만 최소 추출하여 오프라인 단독 실행<br/>' +
-                '• Oracle 9i <code>(+)</code> 외부조인, <code>CONNECT BY PRIOR</code> 계층쿼리, <code>/*+ hint */</code> 힌트, <code>SYSDATE</code>/<code>ROWNUM</code> 지원<br/>' +
-                '• MyBatis <code>#{p}</code> <code>${p}</code> <code>&lt;where&gt;</code> <code>&lt;if&gt;</code> <code>&lt;foreach&gt;</code> 태그 자동 보존<br/>' +
-                '• 정렬 스타일 <b>표준 / 좌측 / 우측</b> 전환 및 100KB 초과 시 구문 강조 자동 보호</div>';
+                '<div style="grid-column:1/-1">크기: <b>' + sizeLabel + '</b></div></div></div>' +
+                '<div class="field"><span class="field-label">구문 아웃라인 (' + outline.length + ')</span>' + outlineHtml + '</div>' +
+                '<div class="field"><span class="field-label">테이블 / Alias (' + analysis.tables.length + '개)</span><div class="chip-box">' + tableHtml + '</div></div>' +
+                '<div class="field"><span class="field-label">조인 조건 요약 (' + analysis.joins.length + '건)</span>' + joinHtml + '</div>' +
+                '<div class="field"><span class="field-label">바인드 변수 치환 (' + analysis.params.length + '종)</span>' + bindHtml + '</div>';
+
             inspectorContent.querySelectorAll('[data-copy]').forEach((el) => {
                 el.addEventListener('click', () => copyText(el.getAttribute('data-copy'), '"' + el.getAttribute('data-copy') + '" 복사됨'));
             });
+            inspectorContent.querySelectorAll('[data-jump]').forEach((el) => {
+                el.addEventListener('click', () => outViewer.jumpToLine(Number(el.getAttribute('data-jump'))));
+            });
+            inspectorContent.querySelectorAll('[data-bind-key]').forEach((input) => {
+                input.addEventListener('input', () => {
+                    const k = input.getAttribute('data-bind-key');
+                    if (input.value) bindValues.set(k, input.value);
+                    else bindValues.delete(k);
+                });
+            });
+            const logBtn = $('btn-bind-log');
+            if (logBtn) {
+                logBtn.addEventListener('click', () => {
+                    const logInput = $('bind-log-input');
+                    const parsed = parseMyBatisLogParams(logInput ? logInput.value : '');
+                    if (!parsed.length) { showToast('파싱할 로그 파라미터가 없습니다.'); return; }
+                    const inputs = inspectorContent.querySelectorAll('[data-bind-key]');
+                    let applied = 0;
+                    inputs.forEach((inp, idx) => {
+                        if (idx < parsed.length) {
+                            inp.value = parsed[idx];
+                            bindValues.set(inp.getAttribute('data-bind-key'), parsed[idx]);
+                            applied++;
+                        }
+                    });
+                    if (logInput) logInput.value = '';
+                    showToast('로그 파라미터 ' + applied + '개를 자동 입력했습니다.');
+                });
+            }
+            const copyBoundBtn = $('btn-bind-copy');
+            if (copyBoundBtn) {
+                copyBoundBtn.addEventListener('click', () => {
+                    const { text, replacedCount } = buildBoundSql(outViewer.getText(), bindValues);
+                    if (!text) { showToast('복사할 SQL이 없습니다.'); return; }
+                    copyText(text, replacedCount > 0 ? '바인드 변수 ' + replacedCount + '건 치환 후 복사했습니다.' : '입력된 값이 없어 원본 결과를 복사했습니다.');
+                });
+            }
+            const clearBindBtn = $('btn-bind-clear');
+            if (clearBindBtn) {
+                clearBindBtn.addEventListener('click', () => {
+                    bindValues.clear();
+                    inspectorContent.querySelectorAll('[data-bind-key]').forEach((inp) => { inp.value = ''; });
+                    showToast('바인드 변수 값을 초기화했습니다.');
+                });
+            }
         }
 
         function currentOptions() {
@@ -1925,15 +3792,13 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             try {
                 res = runTransform(src, currentOptions());
             } catch (err) {
-                outArea.value = '';
-                outCtrl.render(true);
+                outViewer.setText('');
                 $('out-note').textContent = '변환 오류: ' + err.message;
                 showToast('변환 중 오류가 발생했습니다: ' + err.message);
                 return;
             }
             lastResult = res;
-            outArea.value = res.text;
-            outCtrl.render(true);
+            outViewer.setText(res.text);
             $('in-count').textContent = countInfo(src);
             $('out-count').textContent = countInfo(res.text);
             $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
@@ -2027,8 +3892,9 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         }
 
         function copyResult() {
-            if (!outArea.value) { showToast('복사할 결과가 없습니다.'); return; }
-            copyText(outArea.value, '결과를 클립보드에 복사했습니다.');
+            const txt = outViewer.getText();
+            if (!txt) { showToast('복사할 결과가 없습니다.'); return; }
+            copyText(txt, '결과를 클립보드에 복사했습니다.');
         }
 
         function applyTheme(dark, persist) {
@@ -2078,18 +3944,27 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             state.highlight = !state.highlight;
             syncButtons();
             inCtrl.renderHighlight(true);
-            outCtrl.renderHighlight(true);
+            outViewer.renderHighlight();
             $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
                 ? '100KB 초과로 입력 구문 강조 자동 일시중지'
                 : 'Ctrl+Enter: 실행';
             scheduleSave();
         });
+        $('btn-fold-all').addEventListener('click', () => {
+            const cnt = outViewer.foldAllTopLevel();
+            if (cnt > 0) showToast('최상위 구문 ' + cnt + '개를 접었습니다.');
+        });
+        $('btn-unfold-all').addEventListener('click', () => {
+            const cnt = outViewer.unfoldAll();
+            if (cnt > 0) showToast('접힌 구문 ' + cnt + '개를 모두 펼쳤습니다.');
+        });
 
         $('btn-sample').addEventListener('click', () => { setInput(SAMPLE_SQL); showToast('Oracle 9i + MyBatis 예제를 불러왔습니다.'); });
         $('btn-clear').addEventListener('click', () => { setInput(''); showToast('입력을 지웠습니다.'); });
         $('btn-apply').addEventListener('click', () => {
-            if (!outArea.value) { showToast('가져올 결과가 없습니다.'); return; }
-            setInput(outArea.value);
+            const txt = outViewer.getText();
+            if (!txt) { showToast('가져올 결과가 없습니다.'); return; }
+            setInput(txt);
             showToast('결과를 입력창으로 가져왔습니다.');
         });
         $('btn-open').addEventListener('click', () => $('file-input').click());
@@ -2105,8 +3980,9 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         $('btn-copy').addEventListener('click', copyResult);
         $('btn-copy2').addEventListener('click', copyResult);
         $('btn-download').addEventListener('click', () => {
-            if (!outArea.value) { showToast('저장할 결과가 없습니다.'); return; }
-            const url = URL.createObjectURL(new Blob([outArea.value + '\n'], { type: 'text/plain;charset=utf-8' }));
+            const txt = outViewer.getText();
+            if (!txt) { showToast('저장할 결과가 없습니다.'); return; }
+            const url = URL.createObjectURL(new Blob([txt + '\n'], { type: 'text/plain;charset=utf-8' }));
             const a = document.createElement('a');
             a.href = url;
             a.download = (state.mode === 'minify' ? 'minified_' : 'formatted_') + new Date().toISOString().slice(0, 10) + '.sql';
@@ -2135,6 +4011,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 mode: 'format', kwCase: 'upper', indent: '4', indentStyle: 'standard',
                 andOrPos: 'before', keepComments: true, highlight: true, auto: true
             });
+            bindValues.clear();
             syncButtons();
             setInput('');
             showToast('옵션과 입력을 초기화했습니다.');
