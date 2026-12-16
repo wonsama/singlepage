@@ -1732,8 +1732,8 @@
                 inspectorContent.innerHTML = `
         <div class="field">
           <label>연결 경로 (FROM → TO)</label>
-          <div style="font-size:12.5px; font-weight:700; padding:7px 9px; background:#f8fafc; border:1px solid var(--grid-color); border-radius:7px;">
-            ${src ? escapeHtml(src.text) : ''} → ${dst ? escapeHtml(dst.text) : ''}
+          <div style="font-size:12.5px; font-weight:700; padding:7px 9px; background:var(--surface-sub); color:var(--text-main); border:1px solid var(--grid-color); border-radius:7px; word-break:break-word;">
+            ${escapeHtml((src && src.text ? src.text.replace(/\s+/g, ' ').trim() : '') || '(시작 노드)')} → ${escapeHtml((dst && dst.text ? dst.text.replace(/\s+/g, ' ').trim() : '') || '(대상 노드)')}
           </div>
         </div>
 
