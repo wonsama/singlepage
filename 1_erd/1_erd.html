@@ -5,26 +5,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>01_erd</title>
+    <link rel="stylesheet" href="../common/common.css" />
     <style>
         :root {
-            --bg-canvas: #f8fafc;
-            --grid-color: #e2e8f0;
-            --panel-bg: #ffffff;
-            --surface-sub: #f8fafc;
-            --surface-hover: #f1f5f9;
-            --border-color: #cbd5e1;
-            --text-main: #1e293b;
-            --text-sub: #64748b;
-            --card-title: #0f172a;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --primary-light: #eff6ff;
-            --emerald: #059669;
-            --emerald-light: #ecfdf5;
-            --danger: #ef4444;
-            --danger-bg: #fef2f2;
-            --doc-card-bg: rgba(255, 255, 255, 0.95);
-            --hint-bg: #f1f5f9;
             --oracle-bg: #fffbeb;
             --oracle-text: #b45309;
             --oracle-border: #fcd34d;
@@ -32,164 +15,20 @@
         }
 
         body.dark-mode {
-            --bg-canvas: #0f172a;
-            --grid-color: #1e293b;
-            --panel-bg: #1e293b;
-            --surface-sub: #0f172a;
-            --surface-hover: #334155;
-            --border-color: #334155;
-            --text-main: #f1f5f9;
-            --text-sub: #cbd5e1;
-            --card-title: #f8fafc;
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --primary-light: rgba(59, 130, 246, 0.22);
-            --emerald: #34d399;
             --emerald-light: rgba(16, 185, 129, 0.22);
-            --danger: #f87171;
-            --danger-bg: rgba(239, 68, 68, 0.2);
-            --doc-card-bg: rgba(30, 41, 59, 0.94);
-            --hint-bg: #0f172a;
             --oracle-bg: rgba(245, 158, 11, 0.18);
             --oracle-text: #fde68a;
             --oracle-border: #b45309;
             --oracle-hover: rgba(245, 158, 11, 0.28);
         }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
         body {
-            font-family: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: var(--text-main);
-            height: 100vh;
-            width: 100vw;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
             user-select: none;
-            background-color: var(--bg-canvas);
             touch-action: none;
         }
 
-        /* 상단 반응형 그룹 툴바 */
-        header {
-            background: var(--panel-bg);
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            flex-wrap: wrap;
-            align-items: stretch;
-            padding: 5px 10px;
-            gap: 6px;
-            z-index: 40;
-            flex-shrink: 0;
-        }
-
-        .toolbar-section {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            background: var(--surface-sub);
-            border: 1px solid var(--grid-color);
-            border-radius: 7px;
-            padding: 3px 6px 5px;
-        }
-
-        .toolbar-section-title {
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--text-sub);
-            letter-spacing: 0.2px;
-            line-height: 1.1;
-            padding-left: 2px;
-        }
-
-        .toolbar-group {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .sub-divider {
-            width: 1px;
-            height: 18px;
-            background: var(--border-color);
-            margin: 0 2px;
-        }
-
-        button {
-            height: 30px;
-            padding: 0 9px;
-            border: 1px solid var(--border-color);
-            background: var(--panel-bg);
-            color: var(--text-main);
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            font-family: inherit;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            white-space: nowrap;
-            transition: all 0.12s ease;
-        }
-
         header button {
-            height: 26px;
             padding: 0 8px;
-            border-radius: 5px;
-            font-size: 11.5px;
-        }
-
-        header button.icon-only {
-            width: 26px;
-            padding: 0;
-        }
-
-        .icon {
-            width: 15px;
-            height: 15px;
-            fill: currentColor;
-            flex-shrink: 0;
-            display: inline-block;
-            vertical-align: middle;
-            pointer-events: none;
-        }
-
-        .icon-sm {
-            width: 13px;
-            height: 13px;
-        }
-
-        button:hover:not(:disabled) {
-            background: var(--surface-hover);
-            border-color: #94a3b8;
-        }
-
-        button:active:not(:disabled) {
-            transform: translateY(0.5px);
-        }
-
-        button:disabled {
-            opacity: 0.42;
-            cursor: not-allowed;
-        }
-
-        button.primary {
-            background: var(--primary);
-            color: #ffffff;
-            border-color: var(--primary);
-        }
-
-        button.primary:hover:not(:disabled) {
-            background: var(--primary-hover);
-            border-color: var(--primary-hover);
         }
 
         button.oracle-btn {
@@ -202,13 +41,6 @@
             background: var(--oracle-hover);
         }
 
-        button.active-toggle {
-            background: var(--primary-light);
-            color: var(--primary);
-            border-color: var(--primary);
-            box-shadow: inset 0 0 0 1px var(--primary);
-        }
-
         button.active-custom {
             background: var(--emerald-light);
             color: var(--emerald);
@@ -216,43 +48,9 @@
             box-shadow: inset 0 0 0 1px var(--emerald);
         }
 
-        button.danger {
-            color: var(--danger);
-            border-color: rgba(239, 68, 68, 0.45);
-            background: var(--panel-bg);
-        }
-
-        button.danger:hover:not(:disabled) {
-            background: var(--danger-bg);
-        }
-
-        button.danger.confirming {
-            background: #ef4444;
-            color: #ffffff;
-            border-color: #ef4444;
-        }
-
         .zoom-badge {
-            font-size: 11.5px;
-            font-weight: 700;
             min-width: 40px;
-            text-align: center;
-            color: var(--text-main);
             cursor: pointer;
-            padding: 2px 4px;
-            border-radius: 4px;
-        }
-
-        .zoom-badge:hover {
-            background: var(--surface-hover);
-        }
-
-        /* 메인 작업 공간 (중앙 캔버스 + 우측 속성 패널) */
-        .workspace {
-            flex: 1;
-            display: flex;
-            position: relative;
-            overflow: hidden;
         }
 
         #canvas-container {
@@ -276,66 +74,6 @@
 
         canvas:active {
             cursor: grabbing;
-        }
-
-        /* 좌측 상단 문서 제목/설명 카드 */
-        #doc-header-card {
-            position: absolute;
-            left: 16px;
-            top: 16px;
-            min-width: 240px;
-            max-width: 420px;
-            background: var(--doc-card-bg);
-            border: 1.5px solid var(--border-color);
-            border-left: 5px solid var(--primary);
-            border-radius: 10px;
-            padding: 10px 14px;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
-            cursor: pointer;
-            z-index: 20;
-            transition: border-color 0.14s ease, box-shadow 0.14s ease;
-        }
-
-        #doc-header-card:hover {
-            border-color: var(--primary);
-            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
-        }
-
-        .doc-card-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 3px;
-        }
-
-        #doc-card-title {
-            font-size: 14.5px;
-            font-weight: 800;
-            color: var(--card-title);
-            line-height: 1.3;
-            word-break: keep-all;
-        }
-
-        .doc-edit-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--primary);
-            background: var(--primary-light);
-            padding: 2px 8px;
-            border-radius: 99px;
-            flex-shrink: 0;
-        }
-
-        #doc-card-desc {
-            font-size: 12px;
-            color: var(--text-sub);
-            line-height: 1.45;
-            white-space: pre-wrap;
-            word-break: keep-all;
         }
 
         /* 컨텐츠 영역 맨 아랫줄 연관 테이블 메모 한줄 입력 바 (테이블 선택 시 표시) */
@@ -402,68 +140,12 @@
             background: var(--panel-bg);
         }
 
-        /* 우측 속성 패널 (Inspector) */
+        /* 우측 속성 패널 및 모달/메모바 입력 보조 스타일 */
         aside#inspector {
-            width: 325px;
-            background: var(--panel-bg);
-            border-left: 1px solid var(--border-color);
-            padding: 14px 16px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            z-index: 30;
-            flex-shrink: 0;
             touch-action: auto;
         }
 
-        aside#inspector.collapsed {
-            display: none;
-        }
-
-        .panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--grid-color);
-        }
-
-        .panel-title {
-            font-size: 14px;
-            font-weight: 800;
-            color: var(--text-main);
-        }
-
-        .panel-badge {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 99px;
-            background: var(--primary-light);
-            color: var(--primary);
-        }
-
-        #inspector-content {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .field {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
-
-        .field label {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text-sub);
-        }
-
-        input[type="text"],
-        textarea,
+        #relation-memo-input,
         .modal-input,
         .modal-textarea {
             width: 100%;
@@ -478,15 +160,14 @@
             user-select: text;
         }
 
-        input[type="text"]:focus,
-        textarea:focus,
+        #relation-memo-input:focus,
         .modal-input:focus,
         .modal-textarea:focus {
             border-color: var(--primary);
             box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
         }
 
-        textarea {
+        .modal-textarea {
             resize: vertical;
             min-height: 58px;
             line-height: 1.45;
@@ -523,88 +204,6 @@
             font-size: 11.5px;
             color: var(--text-sub);
             font-family: Consolas, "Malgun Gothic", monospace;
-        }
-
-        .stat-box {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            background: var(--surface-sub);
-            border: 1px solid var(--grid-color);
-            border-radius: 8px;
-            padding: 8px 10px;
-            font-size: 12px;
-            color: var(--text-main);
-        }
-
-        .stat-box b {
-            color: var(--primary);
-        }
-
-        /* 10x3 + Custom 색상 팔레트 */
-        .color-palette-wrap {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .color-grid {
-            display: grid;
-            grid-template-columns: repeat(10, 1fr);
-            gap: 4px;
-        }
-
-        .swatch {
-            width: 100%;
-            height: 22px;
-            border-radius: 4px;
-            border: 1px solid rgba(128, 128, 128, 0.3);
-            cursor: pointer;
-            transition: transform 0.1s ease, box-shadow 0.1s ease;
-        }
-
-        .swatch:hover {
-            transform: scale(1.14);
-            z-index: 2;
-        }
-
-        .swatch.active {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 1.5px var(--panel-bg), 0 0 0 3px var(--primary);
-            z-index: 1;
-        }
-
-        .color-custom-row {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-        }
-
-        .color-custom-label {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-sub);
-        }
-
-        .color-hex-code {
-            font-size: 11.5px;
-            font-family: Consolas, "Courier New", monospace;
-            color: var(--text-main);
-            background: var(--surface-sub);
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            padding: 2px 6px;
-            text-transform: uppercase;
-        }
-
-        input[type="color"] {
-            width: 30px;
-            height: 24px;
-            border: 1px solid var(--border-color);
-            border-radius: 5px;
-            background: none;
-            cursor: pointer;
-            padding: 1px;
         }
 
         /* 우측 패널 목록 */
@@ -896,29 +495,10 @@
             border-top: 1px solid var(--grid-color);
         }
 
-        /* 토스트 알림 */
+        /* 토스트 위치 보정 (하단 관계 메모 바 위) */
         #toast {
-            position: fixed;
             bottom: 72px;
-            left: 50%;
-            transform: translateX(-50%) translateY(20px);
-            background: #1e293b;
-            color: #f8fafc;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            padding: 9px 18px;
-            border-radius: 8px;
-            font-size: 12.5px;
-            font-weight: 600;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.18s ease, transform 0.18s ease;
             z-index: 120;
-        }
-
-        #toast.show {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
         }
 
         @media (max-width: 768px) {
@@ -943,91 +523,6 @@
 </head>
 
 <body>
-
-    <!-- Google Material Icons / Symbols (Apache-2.0) -->
-    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-        <symbol id="ic-badge" viewBox="0 0 24 24">
-            <path
-                d="M20 7h-5V4c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zM9 12c.83 0 1.5.67 1.5 1.5S9.83 15 9 15s-1.5-.67-1.5-1.5S8.17 12 9 12zm3 6H6v-.75c0-1 2-1.5 3-1.5s3 .5 3 1.5V18zm1-9h-2V4h2v5zm5 7.5h-4V15h4v1.5zm0-3h-4V12h4v1.5z" />
-        </symbol>
-        <symbol id="ic-link" viewBox="0 0 24 24">
-            <path
-                d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
-        </symbol>
-        <symbol id="ic-database" viewBox="0 0 24 24">
-            <path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z" />
-        </symbol>
-        <symbol id="ic-auto-layout" viewBox="0 0 24 24">
-            <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
-        </symbol>
-        <symbol id="ic-download" viewBox="0 0 24 24">
-            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-        </symbol>
-        <symbol id="ic-upload-file" viewBox="0 0 24 24">
-            <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" />
-        </symbol>
-        <symbol id="ic-code" viewBox="0 0 24 24">
-            <path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
-        </symbol>
-        <symbol id="ic-image" viewBox="0 0 24 24">
-            <path
-                d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
-        </symbol>
-        <symbol id="ic-zoom-out" viewBox="0 0 24 24">
-            <path
-                d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z" />
-        </symbol>
-        <symbol id="ic-zoom-in" viewBox="0 0 24 24">
-            <path
-                d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2V7z" />
-        </symbol>
-        <symbol id="ic-fit-screen" viewBox="0 0 24 24">
-            <path
-                d="M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3V4zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2h2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2h-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3v-2zM18 8H6v8h12V8z" />
-        </symbol>
-        <symbol id="ic-dark-mode" viewBox="0 0 24 24">
-            <path
-                d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
-        </symbol>
-        <symbol id="ic-light-mode" viewBox="0 0 24 24">
-            <path
-                d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z" />
-        </symbol>
-        <symbol id="ic-panel" viewBox="0 0 24 24">
-            <path d="M16 20H2V4h14v16zm2-12h4V4h-4v4zm0 12h4v-4h-4v4zm0-6h4v-4h-4v4z" />
-        </symbol>
-        <symbol id="ic-restart" viewBox="0 0 24 24">
-            <path
-                d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6 0 2.97-2.17 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93 0-4.42-3.58-8-8-8zm-6 8c0-1.65.67-3.15 1.76-4.24L6.34 7.34A7.901 7.901 0 0 0 4 13c0 4.08 3.05 7.44 7 7.93v-2.02c-2.83-.48-5-2.94-5-5.91z" />
-        </symbol>
-        <symbol id="ic-edit" viewBox="0 0 24 24">
-            <path
-                d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
-        </symbol>
-        <symbol id="ic-delete" viewBox="0 0 24 24">
-            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
-        </symbol>
-        <symbol id="ic-close" viewBox="0 0 24 24">
-            <path
-                d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-        </symbol>
-        <symbol id="ic-copy" viewBox="0 0 24 24">
-            <path
-                d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
-        </symbol>
-        <symbol id="ic-note" viewBox="0 0 24 24">
-            <path
-                d="M19 5v9h-5v5H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zm-7 11H7v-2h5v2zm5-4H7V8h10v2z" />
-        </symbol>
-        <symbol id="ic-visibility" viewBox="0 0 24 24">
-            <path
-                d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
-        </symbol>
-        <symbol id="ic-visibility-off" viewBox="0 0 24 24">
-            <path
-                d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z" />
-        </symbol>
-    </svg>
 
     <!-- 상단 그룹형 컴팩트 툴바 -->
     <header>
@@ -1229,6 +724,7 @@
 
     <div id="toast"></div>
 
+    <script src="../common/common.js"></script>
     <script>
         /**
          * ERD Studio (Zero-Dependency Single HTML, Light / Dark Theme)
@@ -1241,11 +737,7 @@
         const DEFAULT_TITLE = 'ERD 데이터 모델';
         const DEFAULT_DESC = '테이블 구조와 연관 관계를 시각화하는 업무용 ERD';
 
-        const TABLE_PALETTE_30 = [
-            '#94a3b8', '#f87171', '#fb923c', '#fbbf24', '#34d399', '#2dd4bf', '#38bdf8', '#60a5fa', '#818cf8', '#c084fc',
-            '#475569', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#9333ea',
-            '#1e293b', '#991b1b', '#9a3412', '#92400e', '#166534', '#115e59', '#075985', '#1e40af', '#3730a3', '#6b21a8'
-        ];
+        const TABLE_PALETTE_30 = SPCommon.PRESET_COLORS;
 
         const defaultData = {
             title: DEFAULT_TITLE,
@@ -1376,101 +868,28 @@
         let lastPinchDist = null;
         let lastTouchPos = { x: 0, y: 0 };
 
-        function iconSvg(id, extraClass = '') {
-            const cls = extraClass ? `icon ${extraClass}` : 'icon';
-            return `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
-        }
-
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        function escapeXml(str) {
-            return escapeHtml(str).replace(/'/g, '&apos;');
-        }
-
-        function sanitizeFilename(title) {
-            const clean = (title || 'erd_diagram')
-                .trim()
-                .replace(/[\\/:*?"<>|]/g, '_')
-                .replace(/\s+/g, '_')
-                .slice(0, 48);
-            return clean || 'erd_diagram';
-        }
-
-        function showToast(msg) {
-            toastEl.textContent = msg;
-            toastEl.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
-        }
-
-        // 색상 유틸리티 (라이트: 파스텔 90% / 다크: 다크 틴트 + 밝은 폰트)
-        function parseHexRgb(hex) {
-            let c = (hex || '#2563eb').replace('#', '').trim();
-            if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
-            if (!/^[0-9a-f]{6}$/i.test(c)) return null;
-            return {
-                r: parseInt(c.substr(0, 2), 16),
-                g: parseInt(c.substr(2, 2), 16),
-                b: parseInt(c.substr(4, 2), 16)
-            };
-        }
-
-        function getContrastText(hex) {
-            const rgb = parseHexRgb(hex);
-            if (!rgb) return '#ffffff';
-            const yiq = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
-            return yiq >= 155 ? '#0f172a' : '#ffffff';
-        }
-
-        function derivePastelBg(headerHex, whiteMix = 0.90) {
-            const rgb = parseHexRgb(headerHex);
-            if (!rgb) return '#ffffff';
-            const mix = (ch) => Math.round(ch * (1 - whiteMix) + 255 * whiteMix);
-            const toHex = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
-            return `#${toHex(mix(rgb.r))}${toHex(mix(rgb.g))}${toHex(mix(rgb.b))}`;
-        }
-
-        function deriveDarkTintBg(headerHex, mixRatio = 0.14) {
-            const rgb = parseHexRgb(headerHex);
-            if (!rgb) return '#1e293b';
-            const baseR = 30, baseG = 41, baseB = 59;
-            const mix = (b, h) => Math.round(b * (1 - mixRatio) + h * mixRatio);
-            const toHex = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
-            return `#${toHex(mix(baseR, rgb.r))}${toHex(mix(baseG, rgb.g))}${toHex(mix(baseB, rgb.b))}`;
-        }
+        const { iconSvg, escapeHtml, escapeXml, parseHexRgb } = SPCommon;
+        const sanitizeFilename = (title) => SPCommon.sanitizeFilename(title, 'erd_diagram');
+        const showToast = (msg) => SPCommon.showToast(msg, 2400);
+        const getContrastText = (hex) => SPCommon.getContrastText(hex, 155, '#0f172a');
+        const derivePastelBg = (hex, whiteMix = 0.90) => SPCommon.derivePastelBg(hex, whiteMix, '#ffffff');
+        const deriveDarkTintBg = (hex, mixRatio = 0.14) => SPCommon.deriveDarkTintBg(hex, mixRatio, '#1e293b');
 
         function getTableBodyBg(headerColor) {
             return isDarkMode ? deriveDarkTintBg(headerColor, 0.14) : derivePastelBg(headerColor, 0.90);
         }
 
         // 테마 적용 (라이트 기본 / 다크모드 시 밝은 폰트 자동 전환)
-        function applyTheme(dark, persist = true) {
-            isDarkMode = Boolean(dark);
-            document.body.classList.toggle('dark-mode', isDarkMode);
-            themeIconUse.setAttribute('href', isDarkMode ? '#ic-light-mode' : '#ic-dark-mode');
-            btnThemeToggle.title = isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환';
-            if (persist) {
-                try { localStorage.setItem(THEME_KEY, isDarkMode ? 'dark' : 'light'); } catch (e) { }
+        let themeReady = false;
+        const themeCtrl = SPCommon.initTheme({
+            storageKey: THEME_KEY,
+            onChange: (dark) => {
+                isDarkMode = dark;
+                if (themeReady) draw();
             }
-            draw();
-        }
-
-        function loadTheme() {
-            try {
-                const saved = localStorage.getItem(THEME_KEY);
-                if (saved === 'dark') {
-                    applyTheme(true, false);
-                    return;
-                }
-            } catch (e) { }
-            applyTheme(false, false);
-        }
+        });
+        function applyTheme(dark, persist = true) { themeCtrl.apply(dark, persist); }
+        function loadTheme() { themeReady = true; draw(); }
 
         // 무방향 연결 키 및 ID 기본값 시드
         function isIdFieldName(name) {
@@ -1591,21 +1010,15 @@
 
         // 로컬 저장
         function saveToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(erdData));
-            } catch (e) { }
+            SPCommon.saveJson(STORAGE_KEY, erdData);
         }
 
         function loadFromStorage() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (!saved) return false;
-                const parsed = JSON.parse(saved);
-                if (parsed && Array.isArray(parsed.tables)) {
-                    erdData = parsed;
-                    return true;
-                }
-            } catch (e) { }
+            const parsed = SPCommon.loadJson(STORAGE_KEY, null);
+            if (parsed && Array.isArray(parsed.tables)) {
+                erdData = parsed;
+                return true;
+            }
             return false;
         }
 
@@ -2590,21 +2003,6 @@
         }
 
         // 우측 속성 및 문서 설정 패널 렌더링
-        function syncInspectorColorUI(color) {
-            const lower = (color || '#2563eb').toLowerCase();
-            const picker = document.getElementById('insp-table-color');
-            const hex = document.getElementById('insp-table-color-hex');
-            const dot = document.getElementById('insp-table-dot');
-            if (picker && /^#[0-9a-f]{6}$/i.test(lower)) {
-                picker.value = lower;
-                if (hex) hex.textContent = lower.toUpperCase();
-                if (dot) dot.style.background = lower;
-            }
-            inspectorContent.querySelectorAll('.swatch[data-insp-color]').forEach(sw => {
-                sw.classList.toggle('active', (sw.getAttribute('data-insp-color') || '').toLowerCase() === lower);
-            });
-        }
-
         function renderInspector() {
             if (selectedTable) {
                 const table = selectedTable;
@@ -2679,19 +2077,7 @@
 
           <div class="field">
             <label>테이블 색상 (헤더·본문 자동 연동)</label>
-            <div class="color-palette-wrap">
-              <div class="color-grid">
-                ${TABLE_PALETTE_30.map(c => {
-                    const isActive = c.toLowerCase() === safeHex ? ' active' : '';
-                    return `<div class="swatch${isActive}" role="button" tabindex="0" data-insp-color="${c}" style="background:${c};" title="${c.toUpperCase()}" aria-label="색상 ${c.toUpperCase()}"></div>`;
-                }).join('')}
-              </div>
-              <div class="color-custom-row">
-                <input type="color" id="insp-table-color" value="${safeHex}" title="사용자 지정 색상 선택" />
-                <span class="color-custom-label">Custom</span>
-                <span class="color-hex-code" id="insp-table-color-hex">${safeHex.toUpperCase()}</span>
-              </div>
-            </div>
+            ${SPCommon.renderColorPalette({ colors: TABLE_PALETTE_30, dataAttr: 'data-insp-color', inputId: 'insp-table-color', currentColor: safeHex })}
           </div>
 
           ${customSectionHtml}
@@ -2710,34 +2096,23 @@
                     saveToStorage();
                 });
 
-                inspectorContent.querySelectorAll('.swatch[data-insp-color]').forEach(sw => {
-                    const applyColor = () => {
-                        const c = sw.getAttribute('data-insp-color');
-                        syncInspectorColorUI(c);
+                SPCommon.bindColorPalette({
+                    container: inspectorContent,
+                    dataAttr: 'data-insp-color',
+                    inputId: 'insp-table-color',
+                    onInput: (c) => {
+                        const dot = document.getElementById('insp-table-dot');
+                        if (dot) dot.style.background = c;
+                        selectedTable.headerColor = c;
+                        draw();
+                    },
+                    onChange: (c) => {
+                        const dot = document.getElementById('insp-table-dot');
+                        if (dot) dot.style.background = c;
                         selectedTable.headerColor = c;
                         saveToStorage();
                         draw();
-                    };
-                    sw.addEventListener('click', applyColor);
-                    sw.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            applyColor();
-                        }
-                    });
-                });
-
-                const inspPicker = document.getElementById('insp-table-color');
-                inspPicker.addEventListener('input', (e) => {
-                    syncInspectorColorUI(e.target.value);
-                    selectedTable.headerColor = e.target.value;
-                    draw();
-                });
-                inspPicker.addEventListener('change', (e) => {
-                    syncInspectorColorUI(e.target.value);
-                    selectedTable.headerColor = e.target.value;
-                    saveToStorage();
-                    draw();
+                    }
                 });
 
                 inspectorContent.querySelectorAll('button[data-del-custom]').forEach(btn => {
@@ -3140,81 +2515,52 @@
             showToast('연관 테이블 기준으로 자동 정렬되었습니다.');
         }
 
-        function handleResetClick() {
-            if (!btnReset.classList.contains('confirming')) {
-                btnReset.classList.add('confirming');
-                resetLabel.textContent = '정말 초기화?';
-                clearTimeout(resetConfirmTimer);
-                resetConfirmTimer = setTimeout(() => {
-                    btnReset.classList.remove('confirming');
-                    resetLabel.textContent = '초기화';
-                }, 3000);
-            } else {
-                clearTimeout(resetConfirmTimer);
-                btnReset.classList.remove('confirming');
-                resetLabel.textContent = '초기화';
-                erdData = JSON.parse(JSON.stringify(defaultData));
-                ensureCustomRelations(erdData);
-                selectedTable = null;
-                renderDocHeaderCard();
-                saveToStorage();
-                fitToScreen();
-                renderInspector();
-                showToast('샘플 ERD 데이터로 초기화되었습니다.');
-            }
+        function resetToDefaultData() {
+            erdData = JSON.parse(JSON.stringify(defaultData));
+            ensureCustomRelations(erdData);
+            selectedTable = null;
+            renderDocHeaderCard();
+            saveToStorage();
+            fitToScreen();
+            renderInspector();
+            showToast('샘플 ERD 데이터로 초기화되었습니다.');
         }
 
         // 내보내기 (JSON / SVG / PNG)
-        function triggerDownload(blob, filename) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-        }
+        const triggerDownload = SPCommon.downloadBlob;
 
         function exportJSON() {
             ensureCustomRelations(erdData);
             const jsonStr = JSON.stringify(erdData, null, 2);
             saveToStorage();
             const base = sanitizeFilename(erdData.title);
-            triggerDownload(new Blob([jsonStr], { type: 'application/json' }), `${base}_${new Date().toISOString().slice(0, 10)}.json`);
+            SPCommon.downloadText(`${base}_${new Date().toISOString().slice(0, 10)}.json`, jsonStr, 'application/json');
             showToast('JSON 파일로 저장되었습니다.');
         }
 
-        function importJSON(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    if (!parsed || !Array.isArray(parsed.tables)) {
-                        showToast('올바른 ERD JSON 형식이 아닙니다. ("tables" 배열 필요)');
-                        return;
-                    }
-                    parsed.tables.forEach((t, idx) => {
-                        if (typeof t.x !== 'number') t.x = 60 + (idx % 3) * 280;
-                        if (typeof t.y !== 'number') t.y = 100 + Math.floor(idx / 3) * 220;
-                        if (!t.headerColor) t.headerColor = TABLE_PALETTE_30[(10 + idx) % TABLE_PALETTE_30.length];
-                    });
-                    ensureCustomRelations(parsed);
-                    erdData = parsed;
-                    selectedTable = null;
-                    renderDocHeaderCard();
-                    saveToStorage();
-                    fitToScreen();
-                    renderInspector();
-                    showToast(`ERD를 불러왔습니다. (테이블 ${erdData.tables.length}개)`);
-                } catch (err) {
-                    showToast('JSON 파일 파싱 오류: ' + err.message);
+        function importJSONText(rawText) {
+            try {
+                const parsed = JSON.parse(rawText);
+                if (!parsed || !Array.isArray(parsed.tables)) {
+                    showToast('올바른 ERD JSON 형식이 아닙니다. ("tables" 배열 필요)');
+                    return;
                 }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
+                parsed.tables.forEach((t, idx) => {
+                    if (typeof t.x !== 'number') t.x = 60 + (idx % 3) * 280;
+                    if (typeof t.y !== 'number') t.y = 100 + Math.floor(idx / 3) * 220;
+                    if (!t.headerColor) t.headerColor = TABLE_PALETTE_30[(10 + idx) % TABLE_PALETTE_30.length];
+                });
+                ensureCustomRelations(parsed);
+                erdData = parsed;
+                selectedTable = null;
+                renderDocHeaderCard();
+                saveToStorage();
+                fitToScreen();
+                renderInspector();
+                showToast(`ERD를 불러왔습니다. (테이블 ${erdData.tables.length}개)`);
+            } catch (err) {
+                showToast('JSON 파일 파싱 오류: ' + err.message);
+            }
         }
 
         function buildExportSVGString() {
@@ -3599,22 +2945,9 @@ ORDER BY C.TABLE_NAME, C.COLUMN_ID;`;
 
         function copyOracleSQL() {
             const sqlArea = document.getElementById('oracle-sql-output');
-            const text = sqlArea.value;
-            const onSuccess = () => setOracleModalStatus('✓ Oracle 9i SQL이 클립보드에 복사되었습니다. Orange에서 실행해 주세요.');
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
-                    sqlArea.focus();
-                    sqlArea.select();
-                    document.execCommand('copy');
-                    onSuccess();
-                });
-            } else {
-                sqlArea.focus();
-                sqlArea.select();
-                document.execCommand('copy');
-                onSuccess();
-            }
+            SPCommon.copyText(sqlArea.value, () => {
+                setOracleModalStatus('✓ Oracle 9i SQL이 클립보드에 복사되었습니다. Orange에서 실행해 주세요.');
+            });
         }
 
         function parseDelimitedLine(line, delimiter) {
@@ -3903,8 +3236,7 @@ ORDER BY C.TABLE_NAME, C.COLUMN_ID;`;
         document.getElementById('btn-oracle').addEventListener('click', openOracleModal);
         document.getElementById('btn-auto-layout').addEventListener('click', autoLayout);
         document.getElementById('btn-export-json').addEventListener('click', exportJSON);
-        document.getElementById('btn-import-json').addEventListener('click', () => document.getElementById('file-input').click());
-        document.getElementById('file-input').addEventListener('change', importJSON);
+        SPCommon.bindFileOpen({ btn: 'btn-import-json', input: 'file-input', onLoad: importJSONText });
         document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
         document.getElementById('btn-export-png').addEventListener('click', exportPNG);
 
@@ -3912,12 +3244,11 @@ ORDER BY C.TABLE_NAME, C.COLUMN_ID;`;
         zoomLevelLabel.addEventListener('click', resetZoom);
         document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(1.15));
         document.getElementById('btn-fit').addEventListener('click', fitToScreen);
-        btnThemeToggle.addEventListener('click', () => applyTheme(!isDarkMode, true));
         document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
             inspector.classList.toggle('collapsed');
             setTimeout(resizeCanvas, 20);
         });
-        btnReset.addEventListener('click', handleResetClick);
+        SPCommon.bindConfirmReset({ btn: btnReset, labelEl: resetLabel, onConfirm: resetToDefaultData });
 
         oracleModal.addEventListener('click', (e) => {
             if (e.target === oracleModal) closeOracleModal();
