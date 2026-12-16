@@ -5,29 +5,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>6_sqlformat - Oracle 9i SQL 포매터 / 미니파이어</title>
+    <link rel="stylesheet" href="../common/common.css" />
     <style>
         :root {
-            --bg-canvas: #f8fafc;
-            --grid-color: #e2e8f0;
-            --panel-bg: #ffffff;
-            --surface-sub: #f8fafc;
-            --surface-hover: #f1f5f9;
-            --border-color: #cbd5e1;
-            --text-main: #1e293b;
-            --text-sub: #64748b;
-            --card-title: #0f172a;
-            --hint-bg: #f1f5f9;
-            --editor-bg: #ffffff;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --primary-light: #eff6ff;
-            --emerald: #059669;
-            --emerald-light: #ecfdf5;
-            --danger: #ef4444;
-            --danger-bg: #fef2f2;
-            --danger-border: #fecaca;
-            --warn-bg: #fffbeb;
-            --warn-text: #b45309;
             /* Syntax Highlight (Light) */
             --hl-sel: rgba(37, 99, 235, 0.22);
             --tok-kw: #1d4ed8;
@@ -50,27 +30,6 @@
         }
 
         body.dark-mode {
-            --bg-canvas: #0f172a;
-            --grid-color: #1e293b;
-            --panel-bg: #1e293b;
-            --surface-sub: #0f172a;
-            --surface-hover: #334155;
-            --border-color: #334155;
-            --text-main: #f1f5f9;
-            --text-sub: #cbd5e1;
-            --card-title: #f8fafc;
-            --hint-bg: #0f172a;
-            --editor-bg: #0f172a;
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --primary-light: rgba(59, 130, 246, 0.22);
-            --emerald: #34d399;
-            --emerald-light: rgba(16, 185, 129, 0.2);
-            --danger: #f87171;
-            --danger-bg: rgba(239, 68, 68, 0.2);
-            --danger-border: rgba(248, 113, 113, 0.45);
-            --warn-bg: rgba(245, 158, 11, 0.16);
-            --warn-text: #fbbf24;
             /* Syntax Highlight (Dark) */
             --hl-sel: rgba(96, 165, 250, 0.28);
             --tok-kw: #60a5fa;
@@ -92,227 +51,11 @@
             --tok-label: #facc15;
         }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: var(--text-main);
-            height: 100vh;
-            width: 100vw;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            background-color: var(--bg-canvas);
-        }
-
-        /* 상단 반응형 그룹 툴바 (3_flowchart 구조) */
-        header {
-            background: var(--panel-bg);
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            flex-wrap: wrap;
-            align-items: stretch;
-            padding: 5px 10px;
-            gap: 6px;
-            z-index: 40;
-            flex-shrink: 0;
-        }
-
-        .toolbar-section {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            background: var(--surface-sub);
-            border: 1px solid var(--grid-color);
-            border-radius: 7px;
-            padding: 3px 6px 5px;
-        }
-
-        .toolbar-section-title {
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--text-sub);
-            letter-spacing: 0.2px;
-            line-height: 1.1;
-            padding-left: 2px;
-            user-select: none;
-        }
-
-        .toolbar-group {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .sub-divider {
-            width: 1px;
-            height: 18px;
-            background: var(--border-color);
-            margin: 0 2px;
-        }
-
-        .icon {
-            width: 15px;
-            height: 15px;
-            fill: currentColor;
-            flex-shrink: 0;
-            display: inline-block;
-            vertical-align: middle;
-            pointer-events: none;
-        }
-
-        .icon-sm {
-            width: 13px;
-            height: 13px;
-        }
-
-        button {
-            height: 30px;
-            padding: 0 9px;
-            border: 1px solid var(--border-color);
-            background: var(--panel-bg);
-            color: var(--text-main);
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            font-family: inherit;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            white-space: nowrap;
-            transition: all 0.12s ease;
-        }
-
-        header button {
-            height: 26px;
-            padding: 0 7px;
-            border-radius: 5px;
-            font-size: 11.5px;
-        }
-
-        header button.icon-only {
-            width: 26px;
-            padding: 0;
-        }
-
-        button:hover:not(:disabled) {
-            background: var(--surface-hover);
-            border-color: var(--text-sub);
-        }
-
-        button:active:not(:disabled) {
-            transform: translateY(0.5px);
-        }
-
-        button:disabled {
-            opacity: 0.42;
-            cursor: not-allowed;
-        }
-
-        button.primary {
-            background: var(--primary);
-            color: #ffffff;
-            border-color: var(--primary);
-        }
-
-        button.primary:hover:not(:disabled) {
-            background: var(--primary-hover);
-            border-color: var(--primary-hover);
-        }
-
-        button.active-toggle {
-            background: var(--primary-light);
-            color: var(--primary);
-            border-color: var(--primary);
-            box-shadow: inset 0 0 0 1px var(--primary);
-        }
-
-        button.danger {
-            color: var(--danger);
-            border-color: var(--danger-border);
-            background: var(--panel-bg);
-        }
-
-        button.danger:hover:not(:disabled) {
-            background: var(--danger-bg);
-        }
-
-        button.danger.confirming {
-            background: var(--danger);
-            color: #ffffff;
-            border-color: var(--danger);
-        }
-
-        /* 메인 작업 공간 */
-        .workspace {
-            flex: 1;
-            display: flex;
-            position: relative;
-            overflow: hidden;
-            min-height: 0;
-        }
-
         #stage {
-            flex: 1;
-            min-width: 0;
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
             padding: 10px;
-            background-color: var(--bg-canvas);
-            background-image:
-                linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
-                linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
-            background-size: 20px 20px;
-            min-height: 0;
-        }
-
-        .card {
-            background: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-            min-width: 0;
-            overflow: hidden;
-        }
-
-        .card:focus-within {
-            border-color: var(--primary);
-        }
-
-        .card-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 6px 10px;
-            background: var(--surface-sub);
-            border-bottom: 1px solid var(--grid-color);
-            flex-shrink: 0;
-        }
-
-        .card-title-wrap {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            min-width: 0;
-        }
-
-        .card-title {
-            font-size: 12.5px;
-            font-weight: 800;
-            color: var(--card-title);
-            white-space: nowrap;
         }
 
         .card-title-wrap .icon.in {
@@ -321,69 +64,6 @@
 
         .card-title-wrap .icon.out {
             color: var(--emerald);
-        }
-
-        .count-pill {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 1px 8px;
-            border-radius: 99px;
-            background: var(--primary-light);
-            color: var(--primary);
-            white-space: nowrap;
-        }
-
-        .count-pill.out {
-            background: var(--emerald-light);
-            color: var(--emerald);
-        }
-
-        .card-tools {
-            display: inline-flex;
-            gap: 4px;
-        }
-
-        .card-tools button {
-            height: 24px;
-            padding: 0 7px;
-            font-size: 11px;
-        }
-
-        .code-editor {
-            flex: 1;
-            display: flex;
-            min-height: 0;
-            background: var(--editor-bg);
-            overflow: hidden;
-        }
-
-        .line-gutter {
-            flex-shrink: 0;
-            min-width: 44px;
-            padding: 10px 8px 28px 6px;
-            background: var(--surface-sub);
-            border-right: 1px solid var(--grid-color);
-            color: var(--text-sub);
-            font-family: "D2Coding", Consolas, "Liberation Mono", Menlo, Monaco, monospace;
-            font-size: 13px;
-            line-height: 21px;
-            text-align: right;
-            user-select: none;
-            overflow: hidden;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .line-gutter .line-num {
-            display: block;
-            height: 21px;
-            line-height: 21px;
-            opacity: 0.6;
-        }
-
-        .line-gutter .line-num.active {
-            color: var(--primary);
-            font-weight: 800;
-            opacity: 1;
         }
 
         /* 구문 강조 오버레이 스택 */
@@ -673,131 +353,9 @@
             color: #ffffff;
         }
 
-        .card-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 3px 10px;
-            background: var(--surface-sub);
-            border-top: 1px solid var(--grid-color);
-            font-size: 11px;
-            color: var(--text-sub);
-            flex-shrink: 0;
-            font-variant-numeric: tabular-nums;
-        }
-
-        /* 우측 속성 패널 (Inspector) */
-        aside {
-            width: 325px;
-            background: var(--panel-bg);
-            border-left: 1px solid var(--border-color);
-            padding: 14px 16px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            z-index: 30;
-            flex-shrink: 0;
-        }
-
-        aside.collapsed {
-            display: none;
-        }
-
-        .panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--grid-color);
-        }
-
-        .panel-title {
-            font-size: 14px;
-            font-weight: 800;
-            color: var(--text-main);
-        }
-
-        .panel-badge {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 99px;
-            background: var(--primary-light);
-            color: var(--primary);
-        }
-
-        #inspector-content {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .field {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
-
-        .field-label {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text-sub);
-        }
-
-        .stat-box {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            background: var(--surface-sub);
-            border: 1px solid var(--grid-color);
-            border-radius: 8px;
-            padding: 8px 10px;
-            font-size: 12px;
-        }
-
-        .stat-box b {
-            color: var(--primary);
-            font-variant-numeric: tabular-nums;
-        }
-
-        .chip-box {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            background: var(--surface-sub);
-            border: 1px solid var(--grid-color);
-            border-radius: 8px;
-            padding: 7px;
-            max-height: 180px;
-            overflow-y: auto;
-        }
-
-        .chip {
-            font-family: "D2Coding", Consolas, monospace;
-            font-size: 11.5px;
-            padding: 2px 8px;
-            border-radius: 6px;
-            border: 1px solid var(--border-color);
-            background: var(--panel-bg);
-            color: var(--text-main);
-            cursor: pointer;
-        }
-
-        .chip:hover {
-            border-color: var(--primary);
-            color: var(--primary);
-        }
-
         .chip.param {
             border-color: var(--tok-param);
             color: var(--tok-param);
-        }
-
-        .chip small {
-            opacity: 0.7;
-            margin-left: 4px;
         }
 
         .outline-list,
@@ -1018,57 +576,7 @@
             flex: 1;
         }
 
-        .link-empty {
-            font-size: 12px;
-            color: var(--text-sub);
-            padding: 4px;
-            line-height: 1.5;
-        }
-
-        .warn-box {
-            font-size: 12px;
-            line-height: 1.55;
-            background: var(--warn-bg);
-            color: var(--warn-text);
-            border: 1px solid var(--warn-text);
-            border-radius: 8px;
-            padding: 8px 10px;
-        }
-
-        #toast {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateY(20px);
-            background: #1e293b;
-            color: #f8fafc;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            padding: 9px 18px;
-            border-radius: 8px;
-            font-size: 12.5px;
-            font-weight: 600;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.18s ease, transform 0.18s ease;
-            z-index: 100;
-        }
-
-        #toast.show {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
-        }
-
         @media (max-width: 900px) {
-            aside {
-                position: absolute;
-                right: 0;
-                top: 0;
-                bottom: 0;
-                width: 300px;
-                box-shadow: -4px 0 18px rgba(15, 23, 42, 0.22);
-            }
-
             #stage {
                 grid-template-columns: 1fr;
                 grid-template-rows: 1fr 1fr;
@@ -1078,75 +586,6 @@
 </head>
 
 <body>
-    <!-- Google Material Icons / Symbols (Apache-2.0) -->
-    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-        <symbol id="ic-format-align" viewBox="0 0 24 24">
-            <path d="M15 15H3v2h12v-2zm0-8H3v2h12V7zM3 13h18v-2H3v2zm0 8h18v-2H3v2zM3 3v2h18V3H3z" />
-        </symbol>
-        <symbol id="ic-compress" viewBox="0 0 24 24">
-            <path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
-        </symbol>
-        <symbol id="ic-unfold-less" viewBox="0 0 24 24">
-            <path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
-        </symbol>
-        <symbol id="ic-unfold-more" viewBox="0 0 24 24">
-            <path d="M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34l-3.17-3.17-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z" />
-        </symbol>
-        <symbol id="ic-play" viewBox="0 0 24 24">
-            <path d="M8 5v14l11-7z" />
-        </symbol>
-        <symbol id="ic-sync" viewBox="0 0 24 24">
-            <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" />
-        </symbol>
-        <symbol id="ic-text-fields" viewBox="0 0 24 24">
-            <path d="M2.5 4v3h5v12h3V7h5V4h-13zm19 5h-9v3h3v7h3v-7h3V9z" />
-        </symbol>
-        <symbol id="ic-code" viewBox="0 0 24 24">
-            <path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
-        </symbol>
-        <symbol id="ic-wrap-text" viewBox="0 0 24 24">
-            <path d="M4 19h6v-2H4v2zM20 5H4v2h16V5zm-3 6H4v2h13.25c1.1 0 2 .9 2 2s-.9 2-2 2H15v-2l-3 3 3 3v-2h2c2.21 0 4-1.79 4-4s-1.79-4-4-4z" />
-        </symbol>
-        <symbol id="ic-comment" viewBox="0 0 24 24">
-            <path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM18 14H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z" />
-        </symbol>
-        <symbol id="ic-lightbulb" viewBox="0 0 24 24">
-            <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z" />
-        </symbol>
-        <symbol id="ic-upload-file" viewBox="0 0 24 24">
-            <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" />
-        </symbol>
-        <symbol id="ic-delete" viewBox="0 0 24 24">
-            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
-        </symbol>
-        <symbol id="ic-arrow-back" viewBox="0 0 24 24">
-            <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-        </symbol>
-        <symbol id="ic-copy" viewBox="0 0 24 24">
-            <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
-        </symbol>
-        <symbol id="ic-download" viewBox="0 0 24 24">
-            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-        </symbol>
-        <symbol id="ic-database" viewBox="0 0 24 24">
-            <path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z" />
-        </symbol>
-        <symbol id="ic-dark-mode" viewBox="0 0 24 24">
-            <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
-        </symbol>
-        <symbol id="ic-light-mode" viewBox="0 0 24 24">
-            <path
-                d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z" />
-        </symbol>
-        <symbol id="ic-panel" viewBox="0 0 24 24">
-            <path d="M16 20H2V4h14v16zm2-12h4V4h-4v4zm0 12h4v-4h-4v4zm0-6h4v-4h-4v4z" />
-        </symbol>
-        <symbol id="ic-restart" viewBox="0 0 24 24">
-            <path
-                d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6 0 2.97-2.17 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93 0-4.42-3.58-8-8-8zm-6 8c0-1.65.67-3.15 1.76-4.24L6.34 7.34A7.901 7.901 0 0 0 4 13c0 4.08 3.05 7.44 7 7.93v-2.02c-2.83-.48-5-2.94-5-5.91z" />
-        </symbol>
-    </svg>
-
     <!-- 상단 그룹형 컴팩트 툴바 -->
     <header>
         <!-- 변환 그룹 -->
@@ -1280,7 +719,9 @@
     <input type="file" id="file-input" accept=".sql,.txt,.xml,.java,.log,text/*" style="display:none" />
     <div id="toast"></div>
 
+    <script src="../common/common.js"></script>
     <script>
+        const { $, escapeHtml, showToast, copyText, downloadText, loadJson, saveJson, initTheme, bindInspectorToggle, bindConfirmReset, bindFileOpen } = SPCommon;
         /*
          * Embedded SQL Formatter Engine (Oracle PL/SQL dialect only)
          * Source: sql-formatter v15.10.1 (github.com/sql-formatter-org/sql-formatter)
@@ -1705,11 +1146,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // ==========================================
         // 실시간 SQL 구문 강조 (손실 없는 문자 보존 토크나이저)
         // ==========================================
-        function escapeHtml(str) {
-            return String(str == null ? '' : str)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-
         function highlightSqlLines(sql) {
             if (!sql) return [];
             const n = sql.length;
@@ -3373,27 +2809,15 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // ==========================================
         // UI
         // ==========================================
-        const $ = (id) => document.getElementById(id);
         const inEditor = $('in-editor');
         const outViewerEl = $('out-viewer');
         const inArea = $('in-area');
         const inHl = $('in-hl');
         const inspector = $('inspector');
         const inspectorContent = $('inspector-content');
-        const toastEl = $('toast');
-        let isDarkMode = false;
-        let toastTimer = null;
         let runTimer = null;
         let saveTimer = null;
-        let resetConfirmTimer = null;
         let lastResult = null;
-
-        function showToast(msg) {
-            toastEl.textContent = msg;
-            toastEl.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
-        }
 
         function createEditorController(editorEl, textarea, gutter, hlEl, cursorEl) {
             let renderedCount = 0;
@@ -3827,9 +3251,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
 
         function scheduleSave() {
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(() => {
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { }
-            }, 400);
+            saveTimer = setTimeout(() => saveJson(STORAGE_KEY, state), 400);
         }
 
         function syncButtons() {
@@ -3860,51 +3282,23 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         }
 
         function loadState() {
-            try {
-                const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-                if (!saved || typeof saved !== 'object') return;
-                if (typeof saved.input === 'string') state.input = saved.input;
-                if (saved.mode === 'format' || saved.mode === 'minify') state.mode = saved.mode;
-                if (['upper', 'lower', 'keep'].indexOf(saved.kwCase) >= 0) state.kwCase = saved.kwCase;
-                if (['2', '4', 'tab'].indexOf(saved.indent) >= 0) state.indent = saved.indent;
-                if (['standard', 'tabularLeft', 'tabularRight'].indexOf(saved.indentStyle) >= 0) state.indentStyle = saved.indentStyle;
-                if (saved.andOrPos === 'before' || saved.andOrPos === 'after') state.andOrPos = saved.andOrPos;
-                ['keepComments', 'highlight', 'auto'].forEach((k) => {
-                    if (typeof saved[k] === 'boolean') state[k] = saved[k];
-                });
-            } catch (e) { }
-        }
-
-        function copyText(text, okMsg) {
-            const fallback = () => {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                try { document.execCommand('copy'); showToast(okMsg); } catch (e) { showToast('복사에 실패했습니다.'); }
-                document.body.removeChild(ta);
-            };
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(fallback);
-            } else fallback();
+            const saved = loadJson(STORAGE_KEY, null);
+            if (!saved || typeof saved !== 'object') return;
+            if (typeof saved.input === 'string') state.input = saved.input;
+            if (saved.mode === 'format' || saved.mode === 'minify') state.mode = saved.mode;
+            if (['upper', 'lower', 'keep'].indexOf(saved.kwCase) >= 0) state.kwCase = saved.kwCase;
+            if (['2', '4', 'tab'].indexOf(saved.indent) >= 0) state.indent = saved.indent;
+            if (['standard', 'tabularLeft', 'tabularRight'].indexOf(saved.indentStyle) >= 0) state.indentStyle = saved.indentStyle;
+            if (saved.andOrPos === 'before' || saved.andOrPos === 'after') state.andOrPos = saved.andOrPos;
+            ['keepComments', 'highlight', 'auto'].forEach((k) => {
+                if (typeof saved[k] === 'boolean') state[k] = saved[k];
+            });
         }
 
         function copyResult() {
             const txt = outViewer.getText();
             if (!txt) { showToast('복사할 결과가 없습니다.'); return; }
             copyText(txt, '결과를 클립보드에 복사했습니다.');
-        }
-
-        function applyTheme(dark, persist) {
-            isDarkMode = Boolean(dark);
-            document.body.classList.toggle('dark-mode', isDarkMode);
-            $('theme-icon-use').setAttribute('href', isDarkMode ? '#ic-light-mode' : '#ic-dark-mode');
-            $('btn-theme-toggle').title = isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환';
-            if (persist) {
-                try { localStorage.setItem(THEME_KEY, isDarkMode ? 'dark' : 'light'); } catch (e) { }
-            }
         }
 
         function setInput(text) {
@@ -3967,66 +3361,39 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             setInput(txt);
             showToast('결과를 입력창으로 가져왔습니다.');
         });
-        $('btn-open').addEventListener('click', () => $('file-input').click());
-        $('file-input').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => { setInput(String(reader.result || '')); showToast(file.name + ' 파일을 불러왔습니다.'); };
-            reader.onerror = () => showToast('파일을 읽는 중 오류가 발생했습니다.');
-            reader.readAsText(file);
-            e.target.value = '';
+        bindFileOpen({
+            onLoad: (content, file) => { setInput(content); showToast(file.name + ' 파일을 불러왔습니다.'); }
         });
         $('btn-copy').addEventListener('click', copyResult);
         $('btn-copy2').addEventListener('click', copyResult);
         $('btn-download').addEventListener('click', () => {
             const txt = outViewer.getText();
             if (!txt) { showToast('저장할 결과가 없습니다.'); return; }
-            const url = URL.createObjectURL(new Blob([txt + '\n'], { type: 'text/plain;charset=utf-8' }));
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = (state.mode === 'minify' ? 'minified_' : 'formatted_') + new Date().toISOString().slice(0, 10) + '.sql';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            downloadText((state.mode === 'minify' ? 'minified_' : 'formatted_') + new Date().toISOString().slice(0, 10) + '.sql', txt + '\n');
             showToast('.sql 파일로 저장했습니다.');
         });
 
-        $('btn-theme-toggle').addEventListener('click', () => applyTheme(!isDarkMode, true));
-        $('btn-toggle-inspector').addEventListener('click', () => inspector.classList.toggle('collapsed'));
-        $('btn-reset').addEventListener('click', () => {
-            const btn = $('btn-reset');
-            if (!btn.classList.contains('confirming')) {
-                btn.classList.add('confirming');
-                $('reset-label').textContent = '정말 초기화?';
-                clearTimeout(resetConfirmTimer);
-                resetConfirmTimer = setTimeout(() => { btn.classList.remove('confirming'); $('reset-label').textContent = '초기화'; }, 3000);
-                return;
+        initTheme({ storageKey: THEME_KEY });
+        bindInspectorToggle();
+        bindConfirmReset({
+            onConfirm: () => {
+                Object.assign(state, {
+                    mode: 'format', kwCase: 'upper', indent: '4', indentStyle: 'standard',
+                    andOrPos: 'before', keepComments: true, highlight: true, auto: true
+                });
+                bindValues.clear();
+                syncButtons();
+                setInput('');
+                showToast('옵션과 입력을 초기화했습니다.');
             }
-            clearTimeout(resetConfirmTimer);
-            btn.classList.remove('confirming');
-            $('reset-label').textContent = '초기화';
-            Object.assign(state, {
-                mode: 'format', kwCase: 'upper', indent: '4', indentStyle: 'standard',
-                andOrPos: 'before', keepComments: true, highlight: true, auto: true
-            });
-            bindValues.clear();
-            syncButtons();
-            setInput('');
-            showToast('옵션과 입력을 초기화했습니다.');
         });
 
         // 초기화
         (function init() {
-            let dark = false;
-            try { dark = localStorage.getItem(THEME_KEY) === 'dark'; } catch (e) { }
-            applyTheme(dark, false);
             loadState();
             inArea.value = state.input;
             syncButtons();
             inCtrl.render(true);
-            if (window.innerWidth <= 900) inspector.classList.add('collapsed');
             run();
         })();
     </script>
