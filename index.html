@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>singlepage</title>
+    <meta name="application-name" content="singlepage" />
+    <link rel="stylesheet" href="./common/common.css" />
+    <link rel="stylesheet" href="./index.css" />
+</head>
+
+<body>
+    <div class="hub-shell">
+        <!-- 좌측 IDE Activity Rail -->
+        <div id="activity-rail" role="complementary" aria-label="앱 탐색 레일">
+            <div class="rail-top">
+                <div class="rail-brand">
+                    <span class="rail-brand-dot" aria-hidden="true"></span>
+                    <span>SINGLEPAGE</span>
+                </div>
+                <button type="button" id="btn-rail-toggle" class="rail-icon-btn" title="사이드바 펼치기/접기 (Alt+B)" aria-label="사이드바 펼치기/접기">
+                    <svg class="icon" aria-hidden="true"><use id="rail-toggle-icon" href="#ic-panel-left" /></svg>
+                </button>
+            </div>
+
+            <div class="rail-search-wrap">
+                <input type="text" id="rail-search" placeholder="앱 검색 (이름·번호)..." aria-label="앱 검색" />
+            </div>
+
+            <nav id="rail-list" aria-label="싱글페이지 앱 목록"></nav>
+
+            <div class="rail-footer">
+                <span class="rail-footer-label">등록된 앱</span>
+                <span class="rail-count-pill" id="rail-count" title="등록된 앱 개수">0</span>
+            </div>
+        </div>
+
+        <!-- 우측 Keep-Alive 멀티 탭 워크스페이스 -->
+        <main id="hub-main">
+            <div id="tab-bar" role="tablist" aria-label="열린 앱 탭">
+                <div id="tab-strip"></div>
+                <div id="tab-actions">
+                    <span id="active-path-badge" title="현재 실행 중인 앱 경로">-</span>
+                    <button type="button" id="btn-reload-tab" class="tab-action-btn" title="현재 앱 새로고침" aria-label="현재 앱 새로고침">
+                        <svg class="icon" aria-hidden="true"><use href="#ic-sync" /></svg>
+                    </button>
+                    <button type="button" id="btn-open-external" class="tab-action-btn" title="현재 앱을 새 브라우저 탭으로 열기" aria-label="새 탭으로 열기">
+                        <svg class="icon" aria-hidden="true"><use href="#ic-open-in-new" /></svg>
+                    </button>
+                    <button type="button" id="btn-close-others" class="tab-action-btn" title="현재 탭 외 다른 열린 탭 모두 닫기" aria-label="다른 탭 모두 닫기">
+                        <svg class="icon" aria-hidden="true"><use href="#ic-close" /></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="iframe-stage"></div>
+        </main>
+    </div>
+
+    <div id="toast"></div>
+
+    <script src="./common/common.js"></script>
+    <script src="./common/apps.js"></script>
+    <script src="./index.js"></script>
+</body>
+
+</html>

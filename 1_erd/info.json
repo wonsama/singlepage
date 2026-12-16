@@ -1,5 +1,8 @@
 {
   "name": "1_erd",
   "version": "0.3.0",
-  "updatedAt": "2026-12-17"
+  "updatedAt": "2026-12-17",
+  "title": "ERD 데이터 모델",
+  "icon": "ic-database",
+  "color": "#2563eb"
 }

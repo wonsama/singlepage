@@ -13,6 +13,7 @@
     --border-color: #cbd5e1;
     --text-main: #1e293b;
     --text-sub: #64748b;
+    --meta-text: #64748b;
     --card-title: #0f172a;
     --doc-card-bg: rgba(255, 255, 255, 0.94);
     --hint-bg: #f1f5f9;
@@ -44,6 +45,7 @@ body.dark-mode {
     --border-color: #334155;
     --text-main: #f1f5f9;
     --text-sub: #cbd5e1;
+    --meta-text: #94a3b8;
     --card-title: #f8fafc;
     --doc-card-bg: rgba(30, 41, 59, 0.94);
     --hint-bg: #0f172a;
@@ -251,11 +253,38 @@ button.danger.confirming {
     flex: 1;
     min-width: 0;
     min-height: 0;
+    position: relative;
     background-color: var(--bg-canvas);
     background-image:
         linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
         linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
     background-size: 20px 20px;
+}
+
+/* 메인 화면 우측 하단 앱 버전/최종수정일 표시 (드래그·클릭 간섭 없음) */
+.sp-meta-host {
+    position: relative;
+}
+
+.sp-meta-pad {
+    padding-bottom: 22px !important;
+}
+
+.sp-app-meta {
+    position: absolute;
+    right: 12px;
+    bottom: 5px;
+    z-index: 15;
+    pointer-events: none;
+    user-select: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.2px;
+    color: var(--meta-text);
+    opacity: 0.85;
+    white-space: nowrap;
 }
 
 /* 문서 제목/설명 오버레이 카드 (캔버스형 도구 공통) */
@@ -455,6 +484,63 @@ aside.collapsed {
     display: none;
 }
 
+/* 우측 속성 패널 좌측 중앙 접기/펼치기 핸들 */
+.sp-inspector-handle-wrap {
+    position: relative;
+    width: 0;
+    flex-shrink: 0;
+    z-index: 35;
+    pointer-events: none;
+}
+
+button.sp-inspector-handle {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 54px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    background: var(--panel-bg);
+    color: var(--text-sub);
+    box-shadow: -2px 0 8px rgba(15, 23, 42, 0.1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body.dark-mode button.sp-inspector-handle {
+    box-shadow: -2px 0 10px rgba(0, 0, 0, 0.35);
+}
+
+button.sp-inspector-handle:hover:not(:disabled) {
+    background: var(--primary-light);
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+button.sp-inspector-handle:active:not(:disabled) {
+    transform: translateY(-50%);
+}
+
+.sp-inspector-handle-chevron {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-block;
+    transition: transform 0.14s ease;
+}
+
+.sp-inspector-handle-wrap.is-collapsed .sp-inspector-handle-chevron {
+    transform: rotate(180deg);
+}
+
 .panel-header {
     display: flex;
     align-items: center;
@@ -603,6 +689,14 @@ aside.collapsed {
     text-transform: uppercase;
 }
 
+.color-reset-btn {
+    margin-left: auto;
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11px;
+    border-radius: 5px;
+}
+
 input[type="color"] {
     width: 32px;
     height: 26px;
@@ -734,5 +828,17 @@ input[type="color"] {
         bottom: 0;
         width: 300px;
         box-shadow: -4px 0 18px rgba(15, 23, 42, 0.22);
+    }
+
+    .sp-inspector-handle-wrap {
+        position: absolute;
+        right: 300px;
+        top: 0;
+        bottom: 0;
+        width: 0;
+    }
+
+    .sp-inspector-handle-wrap.is-collapsed {
+        right: 0;
     }
 }

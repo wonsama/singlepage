@@ -33,11 +33,11 @@ description: >-
 
 1. **`common/` 동기화 및 압축 (`common/`이 대상에 포함된 경우)**:
    - `node .agents/scripts/minify_html.mjs --if-stale common`을 실행해 `common.svg -> common.js` 동기화 및 `common.min.css` / `common.min.js` 최신화를 수행합니다.
-2. **프로젝트 `.min.html` 자동 동기화 (대상 프로젝트 폴더별)**:
-   - 대상 폴더에 `<폴더>.html`이 존재할 때 `<폴더>.min.html`이 없거나 원본보다 오래된 경우 공용 스크립트를 실행해 최신화합니다:
+2. **프로젝트 `.min.*` 자동 동기화 (대상 프로젝트 폴더별)**:
+   - 대상 폴더에 `<폴더>.html`(+ 동반 `<폴더>.css`, `<폴더>.js`)이 존재할 때 `.min.html`·`.min.css`·`.min.js`가 없거나 원본보다 오래된 경우 공용 스크립트를 실행해 최신화합니다:
      `node .agents/scripts/minify_html.mjs --if-stale <폴더>`
 3. **외부 의존성 검증**:
-   - 대상 `common/*` 및 대상 폴더 내 모든 `*.html`(`*.min.html` 포함) 파일에 금지된 원격 외부 참조가 없는지 검사합니다.
+   - 대상 `common/*` 및 대상 폴더 내 모든 `*.html`·`*.css`·`*.js`(`*.min.*` 포함) 파일에 금지된 원격 외부 참조가 없는지 검사합니다.
    - 검사 대상: 원격 `<script[^>]+src=["'](https?:|//)`, 원격 `<link[^>]+href=["'](https?:|//)`, 원격 `@import`, 일반 `https?://`
    - 허용 예외:
      - 로컬 상대 경로 (`../common/common.css`, `../common/common.min.css`, `../common/common.js`, `../common/common.min.js` 등)
@@ -58,6 +58,7 @@ description: >-
      - **`patch` (`X.Y.(Z+1)`)**: 버그 수정, UI/스타일 미세 조정, 리팩토링, 문서/todo 수정 (기본값)
 3. **`<폴더>/info.json` 생성 또는 갱신**:
    - 기존 사용자 필드가 있다면 보존하고 `name`, `version`, `updatedAt`(오늘 날짜 `YYYY-MM-DD`)을 업데이트합니다.
+   - 프로젝트 폴더(`<N>_<name>/`)의 `info.json`을 갱신한 직후 `node .agents/scripts/minify_html.mjs <폴더>/<폴더>.html`을 실행해 새 `version`·`updatedAt`이 `<meta name="sp-version">`·`<meta name="sp-updated">`로 `.html` 및 `.min.html`에 자동 동기화되도록 반영합니다.
 
 ```json
 {

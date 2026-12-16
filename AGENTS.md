@@ -36,23 +36,45 @@
   - `common.css` / `common.js`를 확장할 때는 기존 앱(1~N)의 레이아웃·동작을 깨뜨리지 않도록 기본값을 보존하고 범용 선택자 충돌을 방지합니다.
   - `common/` 변경 후에는 반드시 `node .agents/scripts/minify_html.mjs common`으로 `common.min.css` / `common.min.js`를 갱신하며, 추후 `push` 시 `common/info.json` 버전 상승 및 `common/history/<버전>.md`에 자동 기록되도록 유지합니다.
 
+### 메인 화면 우측 하단 버전·최종수정일 표시 원칙 (필수, 모든 앱 공통)
+
+- **표시 위치 및 스타일**: 1~6번 및 앞으로 신규 생성되는 모든 HTML 앱은 메인 작업 화면 영역(`#canvas-container` / `#viewport` / `#editor-workspace` / `#stage`)의 **우측 하단 맨 바닥**에 `v<버전> · <YYYY-MM-DD>` 형식으로 버전과 최종수정일을 표시합니다.
+  - 텍스트 색상은 회색 계열(`--meta-text`: 라이트 `#64748b`, 다크 `#94a3b8`)로 라이트·다크 테마 모두에서 선명하게 보이도록 유지합니다.
+  - `.sp-app-meta`에 `pointer-events: none; user-select: none;`을 적용해 드래그·드롭, 선택 박스, 클릭, 스크롤 등 어떤 인터랙션에도 영향을 주지 않아야 합니다.
+- **선언 및 자동 동기화**:
+  - 각 앱 HTML의 파일명(`<N>_<name>.html`), `<title><N>_<name></title>`, `<meta name="application-name" content="<N>_<name>" />`, `info.json`의 `name`은 모두 **폴더명(`<N>_<name>`)과 동일하게 유지**합니다.
+  - 각 앱 HTML `<head>`에는 `<meta name="sp-version" content="<버전>" />`과 `<meta name="sp-updated" content="<YYYY-MM-DD>" />`를 포함합니다.
+  - `common/common.js`의 `SPCommon.injectAppMeta()`가 페이지 로드 시 해당 `<meta>`를 읽어 우측 하단에 자동 렌더링합니다.
+  - `.agents/scripts/minify_html.mjs` 실행 및 `push` 시 폴더명과 `<폴더>/info.json`의 `name`·`version`·`updatedAt`이 원본 `.html` 및 `.min.html`의 `<title>`·`<meta>` 태그에 자동 동기화됩니다.
+
 ## 3. 폴더 및 파일 표준 구조
 
 ```text
 singlepage/
+├── index.html                 # 전체 앱 전환용 IDE Activity Rail + Keep-Alive 허브 (개발용, ./common/apps.js 자동 로드)
+├── index.css                  # 허브 스타일시트 (개발용)
+├── index.js                   # 허브 스크립트 (개발용)
+├── index.min.html             # 허브 압축 HTML 배포본 (스크립트 자동 생성)
+├── index.min.css              # 허브 압축 CSS 배포본 (스크립트 자동 생성)
+├── index.min.js               # 허브 압축 JS 배포본 (스크립트 자동 생성)
 ├── common/
 │   ├── common.svg             # Google Material Icons (Apache-2.0) 누적 원본 Sprite
 │   ├── common.css             # 공통 CSS (개발용)
 │   ├── common.min.css         # 공통 CSS 압축본 (스크립트 자동 생성)
 │   ├── common.js              # 공통 JS + 동기화된 SVG Sprite 주입 (개발용)
 │   ├── common.min.js          # 공통 JS 압축본 (스크립트 자동 생성)
+│   ├── apps.js                # 전체 앱(<N>_<name>) 자동 등록 매니페스트 (스크립트 자동 생성)
 │   ├── info.json              # 공용 자원 버전(SemVer) 및 메타 정보
 │   └── history/
 │       └── <major.minor.patch>.md  # 공용 자원 버전별 작업 이력
 └── <N>_<name>/
-    ├── <N>_<name>.html        # 메인 HTML 파일 (개발·유지보수용, ../common/common.css·js 참조)
-    ├── <N>_<name>.min.html    # 압축 배포본 (스크립트 자동 생성, ../common/common.min.css·js 참조)
-    ├── info.json              # 버전(SemVer) 및 메타 정보
+    ├── <N>_<name>.html        # 메인 HTML 마크업 (개발·유지보수용, ../common/common.css·js 및 ./<N>_<name>.css·js 참조)
+    ├── <N>_<name>.css         # 앱 전용 스타일시트 (개발·유지보수용)
+    ├── <N>_<name>.js          # 앱 전용 스크립트 (개발·유지보수용)
+    ├── <N>_<name>.min.html    # 압축 HTML 배포본 (스크립트 자동 생성, .min.css·.min.js 참조)
+    ├── <N>_<name>.min.css     # 압축 CSS 배포본 (스크립트 자동 생성)
+    ├── <N>_<name>.min.js      # 압축 JS 배포본 (스크립트 자동 생성)
+    ├── info.json              # 버전(SemVer) 및 메타 정보 (선택: title, icon, color)
     ├── todo.md                # 할 일 및 요구사항 목록
     └── history/
         └── <major.minor.patch>.md  # 버전별 작업 이력
@@ -60,7 +82,7 @@ singlepage/
 
 ### 배포용 압축본(`.min.*`) 자동 생성 규칙 (토큰 절감)
 
-- `common/` 자원(`common.svg`, `common.css`, `common.js`) 또는 `<N>_<name>.html`을 신규 생성·수정 완료한 뒤에는 반드시 공용 스크립트(`.agents/scripts/minify_html.mjs`)를 실행하여 압축본을 생성·동기화합니다.
+- `common/` 자원(`common.svg`, `common.css`, `common.js`) 또는 `<N>_<name>/` 소스(`.html`, `.css`, `.js`)를 신규 생성·수정 완료한 뒤에는 반드시 공용 스크립트(`.agents/scripts/minify_html.mjs`)를 실행하여 모든 압축본(`.min.html`, `.min.css`, `.min.js`)을 생성·동기화합니다.
 - **직접 수동 작성 금지**: 토큰 소모와 구문 오류를 막기 위해 에이전트가 `.min.html` / `.min.css` / `.min.js` 내용을 직접 작성하지 않습니다.
   ```bash
   # common/ SVG 동기화 및 common.min.css / common.min.js 생성
@@ -70,7 +92,7 @@ singlepage/
   # 전체 공용 자원 + 프로젝트 최신화
   node .agents/scripts/minify_html.mjs --all --if-stale
   ```
-- 스크립트는 `common.svg -> common.js` 자동 동기화, 원격 외부 의존성 검사(로컬 `../common/*` 허용), `esbuild` AST 압축(오프라인 시 내장 fallback), `node --check` 구문 검증, DOM/SVG ID 일치 검증을 자동으로 수행합니다.
+- 스크립트는 `common.svg -> common.js` 자동 동기화, `common/apps.js` 앱 매니페스트 자동 갱신(`index.html` 신규 앱 자동 추가), 원격 외부 의존성 검사(로컬 `../common/*` 허용), `esbuild` AST 압축(오프라인 시 내장 fallback), `node --check` 구문 검증, DOM/SVG ID 일치 검증을 자동으로 수행합니다.
 - `.agents/scripts/`는 개발 보조 빌드 도구이며, 생성 결과물(`common/` + `<N>_<name>/`)은 모두 외부 네트워크 의존성 없이 `file://` 로컬 실행을 유지해야 합니다.
 
 ### `info.json` 기본 형식

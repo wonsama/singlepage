@@ -300,27 +300,151 @@ function verifyMinifiedOutput(origHtml, minHtml, outPath) {
     }
 }
 
-function rewriteCommonRefsToMin(html) {
-    return html
+function escapeRegExp(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function rewriteAssetRefsToMin(html, baseName, hasCss, hasJs) {
+    let out = html
         .replace(/(\bhref\s*=\s*["'][^"']*\/common\/common)\.css(["'])/gi, '$1.min.css$2')
         .replace(/(\bsrc\s*=\s*["'][^"']*\/common\/common)\.js(["'])/gi, '$1.min.js$2');
+    if (baseName) {
+        const esc = escapeRegExp(baseName);
+        if (hasCss) {
+            out = out.replace(new RegExp(`(\\bhref\\s*=\\s*["'](?:\\.\\/)?${esc})\\.css(["'])`, 'gi'), '$1.min.css$2');
+        }
+        if (hasJs) {
+            out = out.replace(new RegExp(`(\\bsrc\\s*=\\s*["'](?:\\.\\/)?${esc})\\.js(["'])`, 'gi'), '$1.min.js$2');
+        }
+    }
+    return out;
+}
+
+function minifyCompanionAsset(absSrc, kind, useEsbuild, ifStale, wrapIife) {
+    if (!fs.existsSync(absSrc)) return null;
+    const outPath = absSrc.replace(new RegExp(`\\.${kind}$`, 'i'), `.min.${kind}`);
+    if (ifStale && fs.existsSync(outPath)) {
+        if (fs.statSync(outPath).mtimeMs >= fs.statSync(absSrc).mtimeMs) {
+            return { skipped: true, srcPath: absSrc, outPath };
+        }
+    }
+    const raw = fs.readFileSync(absSrc, 'utf8');
+    checkExternalDependencies(raw, absSrc);
+    let out;
+    if (kind === 'css') {
+        out = useEsbuild ? minifyWithEsbuild(raw, 'css') : fallbackMinifyCss(raw);
+    } else {
+        const compacted = compactHtmlTemplateLiterals(raw);
+        const preMin = wrapIife ? `(()=>{\n${compacted}\n})();` : compacted;
+        out = useEsbuild ? minifyWithEsbuild(preMin, 'js') : fallbackMinifyJs(compacted);
+        checkJsSyntax(out);
+    }
+    fs.writeFileSync(outPath, out, 'utf8');
+    const origBytes = Buffer.byteLength(raw, 'utf8');
+    const minBytes = Buffer.byteLength(out, 'utf8');
+    return {
+        skipped: false,
+        srcPath: absSrc,
+        outPath,
+        origBytes,
+        minBytes,
+        pct: ((1 - minBytes / origBytes) * 100).toFixed(1),
+        engine: useEsbuild ? 'esbuild' : 'fallback'
+    };
+}
+
+function syncAppMetaFromInfoJson(absSrc) {
+    const dirPath = path.dirname(absSrc);
+    const folderName = path.basename(dirPath);
+    const infoPath = path.join(dirPath, 'info.json');
+    if (!fs.existsSync(infoPath)) return false;
+    let info;
+    try {
+        info = JSON.parse(fs.readFileSync(infoPath, 'utf8'));
+    } catch (e) {
+        return false;
+    }
+    const isProjectFolder = /^\d+_/.test(folderName);
+    let infoChanged = false;
+    if (isProjectFolder && info && info.name !== folderName) {
+        info.name = folderName;
+        infoChanged = true;
+    }
+    if (infoChanged) {
+        fs.writeFileSync(infoPath, JSON.stringify(info, null, 2) + '\n', 'utf8');
+    }
+
+    const appName = isProjectFolder
+        ? folderName
+        : (info && typeof info.name === 'string' ? info.name.trim() : '');
+    const ver = info && typeof info.version === 'string' ? info.version.trim() : '';
+    const upd = info && typeof info.updatedAt === 'string' ? info.updatedAt.trim() : '';
+    if (!appName && !ver && !upd) return false;
+
+    const orig = fs.readFileSync(absSrc, 'utf8');
+    let next = orig;
+    if (appName) {
+        if (/<title>[\s\S]*?<\/title>/i.test(next)) {
+            next = next.replace(/<title>[\s\S]*?<\/title>/i, `<title>${appName}</title>`);
+        }
+    }
+    const upsertMeta = (html, name, value) => {
+        if (!value) return html;
+        const re = new RegExp(`<meta\\s+name=["']${name}["']\\s+content=["'][^"']*["']\\s*\\/?>`, 'i');
+        const tag = `<meta name="${name}" content="${value}" />`;
+        if (re.test(html)) return html.replace(re, tag);
+        return html.replace(/(<title>[\s\S]*?<\/title>)/i, `$1\n    ${tag}`);
+    };
+    next = upsertMeta(next, 'sp-updated', upd);
+    next = upsertMeta(next, 'sp-version', ver);
+    next = upsertMeta(next, 'application-name', appName);
+    if (next !== orig) {
+        fs.writeFileSync(absSrc, next, 'utf8');
+        return true;
+    }
+    return infoChanged;
 }
 
 function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
     const absSrc = path.resolve(srcPath);
     if (!fs.existsSync(absSrc)) throw new Error(`File not found: ${srcPath}`);
-    if (absSrc.endsWith('.min.html')) return null;
+    if (absSrc.endsWith('.min.html')) return [];
+
+    const results = [];
+    const dirPath = path.dirname(absSrc);
+    const baseName = path.basename(absSrc, '.html');
+    const cssPath = path.join(dirPath, `${baseName}.css`);
+    const jsPath = path.join(dirPath, `${baseName}.js`);
+    const hasCss = fs.existsSync(cssPath);
+    const hasJs = fs.existsSync(jsPath);
+
+    const metaSynced = syncAppMetaFromInfoJson(absSrc);
+    const src = fs.readFileSync(absSrc, 'utf8');
+    const bodyMatchForHandlers = src.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    const bodyNoScriptsCheck = (bodyMatchForHandlers ? bodyMatchForHandlers[1] : '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    const hasInlineHandlers = /\bon[a-z]+\s*=/i.test(bodyNoScriptsCheck);
+
+    if (hasCss) {
+        const cssRes = minifyCompanionAsset(cssPath, 'css', useEsbuild, ifStale, false);
+        if (cssRes) results.push(cssRes);
+    }
+    if (hasJs) {
+        const jsRes = minifyCompanionAsset(jsPath, 'js', useEsbuild, ifStale, !hasInlineHandlers);
+        if (jsRes) results.push(jsRes);
+    }
 
     const outPath = absSrc.replace(/\.html$/i, '.min.html');
-    if (ifStale && fs.existsSync(outPath)) {
+    const infoPath = path.join(dirPath, 'info.json');
+    if (ifStale && !metaSynced && fs.existsSync(outPath)) {
         const srcStat = fs.statSync(absSrc);
         const outStat = fs.statSync(outPath);
-        if (outStat.mtimeMs >= srcStat.mtimeMs) {
-            return { skipped: true, srcPath: absSrc, outPath };
+        const infoMtime = fs.existsSync(infoPath) ? fs.statSync(infoPath).mtimeMs : 0;
+        if (outStat.mtimeMs >= Math.max(srcStat.mtimeMs, infoMtime)) {
+            results.push({ skipped: true, srcPath: absSrc, outPath });
+            return results;
         }
     }
 
-    const src = fs.readFileSync(absSrc, 'utf8');
     checkExternalDependencies(src, absSrc);
 
     const headMatch = src.match(/^([\s\S]*?<head[^>]*>)([\s\S]*?)(<\/head>)/i);
@@ -330,16 +454,14 @@ function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
     }
 
     const docPrefix = compactMarkup(headMatch[1]);
-    let headInner = rewriteCommonRefsToMin(headMatch[2]);
+    let headInner = rewriteAssetRefsToMin(headMatch[2], baseName, hasCss, hasJs);
     headInner = headInner.replace(/<style>([\s\S]*?)<\/style>/gi, (_, css) => {
         const minCss = useEsbuild ? minifyWithEsbuild(css, 'css') : fallbackMinifyCss(css);
         return `<style>${minCss}</style>`;
     });
     const minHeadInner = compactMarkup(headInner);
 
-    let bodyInner = rewriteCommonRefsToMin(bodyMatch[1]);
-    const bodyNoScripts = bodyInner.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-    const hasInlineHandlers = /\bon[a-z]+\s*=/i.test(bodyNoScripts);
+    let bodyInner = rewriteAssetRefsToMin(bodyMatch[1], baseName, hasCss, hasJs);
     const hasApacheNotice = /Apache-2\.0/i.test(src);
     const licenseComment = hasApacheNotice ? '<!-- Google Material Icons (Apache-2.0) -->' : '';
 
@@ -372,7 +494,7 @@ function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
 
     const origBytes = Buffer.byteLength(src, 'utf8');
     const minBytes = Buffer.byteLength(minHtml, 'utf8');
-    return {
+    results.push({
         skipped: false,
         srcPath: absSrc,
         outPath,
@@ -380,7 +502,106 @@ function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
         minBytes,
         pct: ((1 - minBytes / origBytes) * 100).toFixed(1),
         engine: useEsbuild ? 'esbuild' : 'fallback'
-    };
+    });
+    return results;
+}
+
+const APP_FALLBACK_COLORS = [
+    '#2563eb', '#7c3aed', '#0d9488', '#ea580c', '#dc2626', '#0284c7', '#16a34a', '#4f46e5', '#d97706', '#db2777'
+];
+
+function inferAppIcon(folderName) {
+    const key = folderName.toLowerCase();
+    if (key.includes('erd') || key.includes('db')) return 'ic-database';
+    if (key.includes('sql')) return 'ic-code';
+    if (key.includes('diff') || key.includes('compare')) return 'ic-compare';
+    if (key.includes('sheet') || key.includes('grid') || key.includes('table')) return 'ic-grid-on';
+    if (key.includes('flow') || key.includes('chart')) return 'ic-node-process';
+    if (key.includes('mind')) return 'ic-lightbulb';
+    if (key.includes('text')) return 'ic-text-fields';
+    return 'ic-data-object';
+}
+
+function generateAppsManifest(cwd) {
+    const commonDir = path.join(cwd, 'common');
+    if (!fs.existsSync(commonDir)) return null;
+
+    const svgPath = path.join(commonDir, 'common.svg');
+    const validIcons = new Set();
+    if (fs.existsSync(svgPath)) {
+        const svgSrc = fs.readFileSync(svgPath, 'utf8');
+        for (const m of svgSrc.matchAll(/<symbol\s+id="(ic-[^"]+)"/g)) validIcons.add(m[1]);
+    }
+
+    const dirs = fs.readdirSync(cwd, { withFileTypes: true })
+        .filter(e => e.isDirectory() && /^\d+_/.test(e.name))
+        .sort((a, b) => parseInt(a.name, 10) - parseInt(b.name, 10));
+
+    const apps = [];
+    dirs.forEach((entry, idx) => {
+        const dirName = entry.name;
+        const dirPath = path.join(cwd, dirName);
+        const mainHtml = fs.existsSync(path.join(dirPath, `${dirName}.html`))
+            ? `${dirName}.html`
+            : fs.readdirSync(dirPath).find(f => f.endsWith('.html') && !f.endsWith('.min.html'));
+        if (!mainHtml) return;
+
+        const minHtml = mainHtml.replace(/\.html$/i, '.min.html');
+        const hasMin = fs.existsSync(path.join(dirPath, minHtml));
+
+        let info = {};
+        const infoPath = path.join(dirPath, 'info.json');
+        if (fs.existsSync(infoPath)) {
+            try { info = JSON.parse(fs.readFileSync(infoPath, 'utf8')) || {}; } catch (e) {}
+        }
+
+        const htmlSrc = fs.readFileSync(path.join(dirPath, mainHtml), 'utf8');
+        const docTitleM = htmlSrc.match(/id=["']doc-card-title["'][^>]*>([^<]+)</i);
+        const docDescM = htmlSrc.match(/id=["']doc-card-desc["'][^>]*>([^<]+)</i);
+        const title = (typeof info.title === 'string' && info.title.trim())
+            || (docTitleM && docTitleM[1].trim())
+            || dirName;
+        const description = (typeof info.description === 'string' && info.description.trim())
+            || (docDescM && docDescM[1].trim())
+            || '';
+        const candidateIcon = typeof info.icon === 'string' && info.icon.trim()
+            ? info.icon.trim()
+            : inferAppIcon(dirName);
+        const icon = validIcons.size === 0 || validIcons.has(candidateIcon) ? candidateIcon : 'ic-data-object';
+        const color = typeof info.color === 'string' && /^#[0-9a-f]{6}$/i.test(info.color.trim())
+            ? info.color.trim()
+            : APP_FALLBACK_COLORS[idx % APP_FALLBACK_COLORS.length];
+
+        apps.push({
+            id: dirName,
+            num: parseInt(dirName, 10),
+            name: dirName,
+            title,
+            description,
+            version: typeof info.version === 'string' ? info.version.trim() : '0.1.0',
+            updatedAt: typeof info.updatedAt === 'string' ? info.updatedAt.trim() : '',
+            icon,
+            color,
+            path: `./${dirName}/${mainHtml}`,
+            minPath: `./${dirName}/${hasMin ? minHtml : mainHtml}`
+        });
+    });
+
+    const outPath = path.join(commonDir, 'apps.js');
+    const content = [
+        '/* Auto-generated by .agents/scripts/minify_html.mjs - do not edit manually */',
+        '(function (global) {',
+        '    global.SP_APPS = ' + JSON.stringify(apps, null, 4) + ';',
+        '})(typeof window !== "undefined" ? window : globalThis);',
+        ''
+    ].join('\n');
+
+    const prev = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : '';
+    if (prev !== content) {
+        fs.writeFileSync(outPath, content, 'utf8');
+        return { changed: true, outPath, count: apps.length };
+    }
+    return { changed: false, outPath, count: apps.length };
 }
 
 function collectTargets(args, cwd) {
@@ -390,6 +611,8 @@ function collectTargets(args, cwd) {
     const rawInputs = args.filter(a => !a.startsWith('--'));
 
     if (scanAll) {
+        const rootIndex = path.join(cwd, 'index.html');
+        if (fs.existsSync(rootIndex)) files.push(rootIndex);
         const entries = fs.readdirSync(cwd, { withFileTypes: true });
         entries
             .filter(e => e.isDirectory() && /^\d+_/.test(e.name))
@@ -456,15 +679,26 @@ if (needsCommon) {
 }
 
 for (const file of targets) {
-    const relSrc = path.relative(process.cwd(), file);
-    const res = minifyHtmlFile(file, useEsbuild, ifStale);
-    if (!res) continue;
-    const relOut = path.relative(process.cwd(), res.outPath);
-    if (res.skipped) {
-        console.log(`[skip] ${relOut} is up to date`);
+    const bundleResults = minifyHtmlFile(file, useEsbuild, ifStale);
+    for (const res of bundleResults) {
+        const relSrc = path.relative(process.cwd(), res.srcPath);
+        const relOut = path.relative(process.cwd(), res.outPath);
+        if (res.skipped) {
+            console.log(`[skip] ${relOut} is up to date`);
+        } else {
+            console.log(
+                `[ok:${res.engine}] ${relSrc} (${res.origBytes.toLocaleString()} B) -> ${relOut} (${res.minBytes.toLocaleString()} B, -${res.pct}%)`
+            );
+        }
+    }
+}
+
+const manifestRes = generateAppsManifest(process.cwd());
+if (manifestRes) {
+    const relManifest = path.relative(process.cwd(), manifestRes.outPath);
+    if (manifestRes.changed) {
+        console.log(`[sync] apps manifest -> ${relManifest} (${manifestRes.count} apps)`);
     } else {
-        console.log(
-            `[ok:${res.engine}] ${relSrc} (${res.origBytes.toLocaleString()} B) -> ${relOut} (${res.minBytes.toLocaleString()} B, -${res.pct}%)`
-        );
+        console.log(`[skip] ${relManifest} is up to date (${manifestRes.count} apps)`);
     }
 }
