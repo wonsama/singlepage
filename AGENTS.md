@@ -13,20 +13,28 @@
 - **오프라인 `file://` 실행 유지**: 모든 HTML 도구는 별도 서버 없이 로컬 파일(`file://`)로 직접 열어도 정상 동작해야 합니다.
   - `file://` CORS 차단을 피하기 위해 공용 스크립트는 `<script type="module">` 대신 일반 `<script>`(`window.SPCommon`)를 사용합니다.
 
-## 2. 공용 자원(`common/`) 및 아이콘 전략
+## 2. 공용 자원(`common/`) 자동 승격 및 아이콘 단일 관리 원칙
 
 모든 도구는 일관된 톤앤매너(Light/Dark 테마, 상단 그룹 툴바, 우측 Inspector, Toast 등)를 유지하기 위해 루트 `common/` 폴더의 공용 자원을 재사용합니다.
 
-- **`common/common.svg` (Google Material Icons 누적 원본)**:
-  - 이모지·외부 아이콘 폰트(Google Fonts CDN 등)·웹폰트 Base64 통째 임베딩 대신 **Google Material Icons (`fonts.google.com/icons`, Apache-2.0)**에서 필요한 아이콘만 `<symbol id="ic-<name>" viewBox="0 0 24 24">` 형태로 `common/common.svg`에 축적합니다.
-  - `file://` 환경에서는 `<use href="../common/common.svg#..."/>`가 브라우저 CORS 정책에 의해 차단되므로, 빌드 스크립트(`.agents/scripts/minify_html.mjs`)가 `common/common.svg` 내용을 `common/common.js`의 `SPCommon.injectIcons()`로 자동 동기화합니다.
-  - 각 HTML에서는 `<svg class="icon" aria-hidden="true"><use href="#ic-<name>"/></svg>` 형태로 호출하며, `fill: currentColor`로 버튼 상태 색상을 자동 연동합니다.
-  - 아이콘 단독 버튼에는 반드시 `title` 및 `aria-label` 속성을 부여합니다.
-- **`common/common.css` (+ `common/common.min.css`)**:
-  - Light/Dark Slate 컬러 토큰, 상단 그룹 툴바(`.toolbar-section`), 버튼(`.primary`, `.active-toggle`, `.danger`, `.confirming`), 카드, 문서 헤더 카드(`#doc-header-card`)·줌 배지(`.zoom-badge`), 색상 팔레트(`.color-palette-wrap`·`.swatch`), 줄번호 거터, 우측 `#inspector`, `#toast`, 모바일 반응형 규칙을 배치합니다.
-  - 각 앱의 `<style>`에는 해당 앱 고유 스타일만 작성합니다.
-- **`common/common.js` (+ `common/common.min.js`)**:
-  - `window.SPCommon` 네임스페이스로 공용 유틸(`$`, `escapeHtml`, `escapeXml`, `sanitizeFilename`, `iconSvg`, `injectIcons`, `showToast`, `copyText`, `downloadBlob`, `downloadText`, `exportSvgToPng`, `loadJson`, `saveJson`, `initTheme`, `bindInspectorToggle`, `bindConfirmReset`, `bindFileOpen`, `bindFileDrop`, `createLineGutter`, `PRESET_COLORS`, `derivePastelBg`, `deriveDarkTintBg`, `getContrastText`, `renderColorPalette`, `bindColorPalette`)을 제공합니다.
+### SVG 아이콘 단일 관리 (`common/common.svg` SSOT, 필수)
+
+- **단일 저장소 원칙**: 모든 UI용 SVG 아이콘은 **오직 `common/common.svg` 한 곳에서만 관리**합니다. 개별 앱 HTML(`<N>_<name>.html`) 내부에 인라인 `<svg><symbol id="ic-...">` 블록이나 중복 아이콘 `<path>`를 직접 작성하지 않습니다.
+- **추가 절차**:
+  1. 작업 중 아이콘이 필요하면 먼저 `common/common.svg`에 재사용 가능한 `<symbol id="ic-...">`가 있는지 확인합니다.
+  2. 없을 때만 **Google Material Icons (`fonts.google.com/icons`, Apache-2.0)**에서 필요한 아이콘을 `<symbol id="ic-<name>" viewBox="0 0 24 24">` 형태로 `common/common.svg`에 추가합니다. (이모지·외부 아이콘 폰트 CDN·웹폰트 Base64 통째 임베딩 금지)
+  3. `file://` 환경에서는 `<use href="../common/common.svg#..."/>`가 브라우저 CORS 정책에 의해 차단되므로, 수정 후 반드시 `node .agents/scripts/minify_html.mjs common`을 실행해 `common/common.js`(`SPCommon.injectIcons()`) 및 `common.min.js`에 자동 동기화합니다.
+- **사용 규칙**: 각 HTML에서는 `<svg class="icon" aria-hidden="true"><use href="#ic-<name>"/></svg>` 형태로 호출하며(`fill: currentColor`), 아이콘 단독 버튼에는 반드시 `title` 및 `aria-label` 속성을 부여합니다.
+
+### 공통 CSS / JS 자동 추가 원칙 (`common/common.css`, `common/common.js`)
+
+- **자동 선반영 원칙**: 신규 앱 생성 또는 기능 추가·수정 시 **기존 앱과 중복되거나 향후 다른 도구에서도 공통으로 사용될 것이 예상되는 CSS·JS**는 개별 앱 내부에 복제하지 않고, **작업 시점에 자동으로 `common/common.css` 또는 `common/common.js`에 먼저 추가**한 뒤 앱에서 재사용합니다.
+  - **`common/common.css` 승격 대상**: Light/Dark 테마 토큰, 상단 그룹 툴바(`.toolbar-section`), 버튼 상태(`.primary`, `.active-toggle`, `.danger`, `.confirming`), 카드·모달·탭·칩·배지·폼 입력(`.field`), 문서 헤더 카드(`#doc-header-card`)·줌 배지(`.zoom-badge`), 색상 팔레트(`.color-palette-wrap`·`.swatch`), 줄번호 거터, 우측 `#inspector`, `#toast`, 공통 반응형 규칙 등
+  - **`common/common.js` (`window.SPCommon`) 승격 대상**: 도메인 비종속 범용 유틸(`$`, `escapeHtml`, `escapeXml`, `sanitizeFilename`, `iconSvg`, `injectIcons`, `showToast`, `copyText`, `downloadBlob`, `downloadText`, `exportSvgToPng`, `loadJson`, `saveJson`, `initTheme`, `bindInspectorToggle`, `bindConfirmReset`, `bindFileOpen`, `bindFileDrop`, `createLineGutter`, `PRESET_COLORS`, `parseHexRgb`, `derivePastelBg`, `deriveDarkTintBg`, `getContrastText`, `renderColorPalette`, `bindColorPalette` 등) 및 신규 공통 UI/파일/포맷 헬퍼
+  - **앱 내부 유지 대상**: 특정 도메인 고유 알고리즘(예: ERD 파서, Diff 엔진, SQL 포맷터)이나 해당 앱 전용 특수 레이아웃·스타일
+- **하위 호환 및 즉시 동기화**:
+  - `common.css` / `common.js`를 확장할 때는 기존 앱(1~N)의 레이아웃·동작을 깨뜨리지 않도록 기본값을 보존하고 범용 선택자 충돌을 방지합니다.
+  - `common/` 변경 후에는 반드시 `node .agents/scripts/minify_html.mjs common`으로 `common.min.css` / `common.min.js`를 갱신하며, 추후 `push` 시 `common/info.json` 버전 상승 및 `common/history/<버전>.md`에 자동 기록되도록 유지합니다.
 
 ## 3. 폴더 및 파일 표준 구조
 
