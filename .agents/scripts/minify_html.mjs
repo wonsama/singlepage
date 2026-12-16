@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 /**
- * Singlepage HTML Minifier (.agents/scripts/minify_html.mjs)
+ * Singlepage Workspace Asset Sync & Minifier (.agents/scripts/minify_html.mjs)
  *
  * Usage:
- *   node .agents/scripts/minify_html.mjs <file.html | folder>...
+ *   node .agents/scripts/minify_html.mjs --common [--if-stale]
+ *   node .agents/scripts/minify_html.mjs common [--if-stale]
+ *   node .agents/scripts/minify_html.mjs <file.html | folder>... [--if-stale]
  *   node .agents/scripts/minify_html.mjs --all [--if-stale]
- *   node .agents/scripts/minify_html.mjs --if-stale 4_mindmap
  *
- * - Primary: esbuild AST minification (CSS + IIFE JS mangle + HTML/SVG compaction)
- * - Fallback: Built-in zero-dep minifier when offline / esbuild unavailable
- * - Built-in checks: external dependency check, JS syntax check (node --check), DOM/SVG ID parity
+ * - Common assets:
+ *   1) Syncs common/common.svg into common/common.js (SPCommon.injectIcons for file:// compatibility)
+ *   2) Minifies common/common.css -> common/common.min.css and common/common.js -> common/common.min.js
+ * - Project HTML:
+ *   1) Rewrites ../common/common.css -> ../common/common.min.css and ../common/common.js -> ../common/common.min.js
+ *   2) Minifies inline <style>, <body>, and inline <script> via esbuild (or offline fallback)
+ *   3) Verifies external dependency ban (remote URLs/CDN blocked, local ../common/* allowed),
+ *      JS syntax (node --check), and DOM/SVG ID parity
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,12 +28,14 @@ const ALLOWED_NS = new Set([
     'http://www.w3.org/1998/Math/MathML'
 ]);
 
-function checkExternalDependencies(html, filePath) {
-    const urls = [...new Set(html.match(/https?:\/\/[^\s"'<>)]+/g) || [])].filter(u => !ALLOWED_NS.has(u));
-    const badTags = html.match(/<script[^>]+src=|<link[^>]+href=|@import\b/gi) || [];
-    if (urls.length > 0 || badTags.length > 0) {
+function checkExternalDependencies(content, filePath) {
+    const urls = [...new Set(content.match(/https?:\/\/[^\s"'<>\\)]+/g) || [])].filter(u => !ALLOWED_NS.has(u));
+    const remoteTags = content.match(
+        /<script\b[^>]*\bsrc\s*=\s*["']\s*(?:https?:|\/\/)[^"']*["']|<link\b[^>]*\bhref\s*=\s*["']\s*(?:https?:|\/\/)[^"']*["']|@import\s+(?:url\(\s*)?["']?\s*(?:https?:|\/\/)/gi
+    ) || [];
+    if (urls.length > 0 || remoteTags.length > 0) {
         throw new Error(
-            `External dependency violation in ${filePath}: urls=${JSON.stringify(urls)}, tags=${JSON.stringify(badTags)}`
+            `External dependency violation in ${filePath}: urls=${JSON.stringify(urls)}, tags=${JSON.stringify(remoteTags)}`
         );
     }
 }
@@ -158,29 +166,144 @@ function minifyWithEsbuild(code, loader) {
     return execFileSync('npx', args, { input: code, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 }).trim();
 }
 
-function verifyMinifiedOutput(origHtml, minHtml, outPath) {
-    checkExternalDependencies(minHtml, outPath);
+function checkJsSyntax(code) {
+    const tmpFile = path.join(os.tmpdir(), `singlepage_check_${process.pid}_${Date.now()}.js`);
+    try {
+        fs.writeFileSync(tmpFile, code, 'utf8');
+        execFileSync(process.execPath, ['--check', tmpFile], { stdio: 'pipe' });
+    } finally {
+        try { fs.unlinkSync(tmpFile); } catch { }
+    }
+}
 
-    const minScriptMatch = minHtml.match(/<script>([\s\S]*?)<\/script>/);
-    if (minScriptMatch) {
-        const tmpFile = path.join(os.tmpdir(), `singlepage_check_${process.pid}_${Date.now()}.js`);
-        try {
-            fs.writeFileSync(tmpFile, minScriptMatch[1], 'utf8');
-            execFileSync(process.execPath, ['--check', tmpFile], { stdio: 'pipe' });
-        } finally {
-            try { fs.unlinkSync(tmpFile); } catch { }
+function compactMarkup(str) {
+    return str
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/>\s+</g, '><')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/ ?\/>/g, '/>')
+        .replace(/>\s+/g, '>')
+        .replace(/\s+</g, '<')
+        .trim();
+}
+
+function syncAndMinifyCommon(cwd, useEsbuild, ifStale) {
+    const commonDir = path.join(cwd, 'common');
+    if (!fs.existsSync(commonDir)) return [];
+
+    const results = [];
+    const svgPath = path.join(commonDir, 'common.svg');
+    const jsPath = path.join(commonDir, 'common.js');
+    const cssPath = path.join(commonDir, 'common.css');
+    const minJsPath = path.join(commonDir, 'common.min.js');
+    const minCssPath = path.join(commonDir, 'common.min.css');
+
+    // 1) Sync common/common.svg -> common/common.js
+    if (fs.existsSync(svgPath) && fs.existsSync(jsPath)) {
+        const svgRaw = fs.readFileSync(svgPath, 'utf8');
+        checkExternalDependencies(svgRaw, svgPath);
+        const svgCompact = compactMarkup(svgRaw);
+        const jsRaw = fs.readFileSync(jsPath, 'utf8');
+        const markerRe = /(\/\*__COMMON_SVG_START__\*\/)([\s\S]*?)(\/\*__COMMON_SVG_END__\*\/)/;
+        if (!markerRe.test(jsRaw)) {
+            throw new Error(`Missing SVG sync markers in ${jsPath}`);
+        }
+        const replacement = `$1\n    const SVG_SPRITE = ${JSON.stringify(svgCompact)};\n    $3`;
+        const nextJs = jsRaw.replace(markerRe, () => {
+            return `/*__COMMON_SVG_START__*/\n    const SVG_SPRITE = ${JSON.stringify(svgCompact)};\n    /*__COMMON_SVG_END__*/`;
+        });
+        if (nextJs !== jsRaw) {
+            fs.writeFileSync(jsPath, nextJs, 'utf8');
+            results.push({ type: 'sync', srcPath: svgPath, outPath: jsPath, skipped: false });
         }
     }
 
+    // 2) Minify common/common.css -> common/common.min.css
+    if (fs.existsSync(cssPath)) {
+        const isStale = !ifStale || !fs.existsSync(minCssPath) ||
+            fs.statSync(minCssPath).mtimeMs < fs.statSync(cssPath).mtimeMs;
+        if (!isStale) {
+            results.push({ type: 'asset', srcPath: cssPath, outPath: minCssPath, skipped: true });
+        } else {
+            const cssRaw = fs.readFileSync(cssPath, 'utf8');
+            checkExternalDependencies(cssRaw, cssPath);
+            const minCss = useEsbuild ? minifyWithEsbuild(cssRaw, 'css') : fallbackMinifyCss(cssRaw);
+            checkExternalDependencies(minCss, minCssPath);
+            fs.writeFileSync(minCssPath, minCss, 'utf8');
+            const origBytes = Buffer.byteLength(cssRaw, 'utf8');
+            const minBytes = Buffer.byteLength(minCss, 'utf8');
+            results.push({
+                type: 'asset',
+                srcPath: cssPath,
+                outPath: minCssPath,
+                origBytes,
+                minBytes,
+                pct: ((1 - minBytes / origBytes) * 100).toFixed(1),
+                engine: useEsbuild ? 'esbuild' : 'fallback',
+                skipped: false
+            });
+        }
+    }
+
+    // 3) Minify common/common.js -> common/common.min.js
+    if (fs.existsSync(jsPath)) {
+        const jsMtime = fs.statSync(jsPath).mtimeMs;
+        const svgMtime = fs.existsSync(svgPath) ? fs.statSync(svgPath).mtimeMs : 0;
+        const isStale = !ifStale || !fs.existsSync(minJsPath) ||
+            fs.statSync(minJsPath).mtimeMs < Math.max(jsMtime, svgMtime);
+        if (!isStale) {
+            results.push({ type: 'asset', srcPath: jsPath, outPath: minJsPath, skipped: true });
+        } else {
+            const jsRaw = fs.readFileSync(jsPath, 'utf8');
+            checkExternalDependencies(jsRaw, jsPath);
+            const compacted = compactHtmlTemplateLiterals(jsRaw);
+            const minJs = useEsbuild ? minifyWithEsbuild(compacted, 'js') : fallbackMinifyJs(compacted);
+            checkExternalDependencies(minJs, minJsPath);
+            checkJsSyntax(minJs);
+            fs.writeFileSync(minJsPath, minJs, 'utf8');
+            const origBytes = Buffer.byteLength(jsRaw, 'utf8');
+            const minBytes = Buffer.byteLength(minJs, 'utf8');
+            results.push({
+                type: 'asset',
+                srcPath: jsPath,
+                outPath: minJsPath,
+                origBytes,
+                minBytes,
+                pct: ((1 - minBytes / origBytes) * 100).toFixed(1),
+                engine: useEsbuild ? 'esbuild' : 'fallback',
+                skipped: false
+            });
+        }
+    }
+
+    return results;
+}
+
+function verifyMinifiedOutput(origHtml, minHtml, outPath) {
+    checkExternalDependencies(minHtml, outPath);
+
+    const inlineScripts = [...minHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    for (const m of inlineScripts) {
+        if (m[1].trim()) checkJsSyntax(m[1]);
+    }
+
     const getIds = (s) => new Set([...s.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
-    const origBody = (origHtml.match(/<body>([\s\S]*?)<script>/) || [])[1] || '';
-    const minBody = (minHtml.match(/<body>([\s\S]*?)<script>/) || [])[1] || '';
-    const origIds = getIds(origBody);
-    const minIds = getIds(minBody);
+    const origBody = (origHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || '';
+    const minBody = (minHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || '';
+    const origBodyNoScript = origBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    const minBodyNoScript = minBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    const origIds = getIds(origBodyNoScript);
+    const minIds = getIds(minBodyNoScript);
     const missing = [...origIds].filter(id => !minIds.has(id));
     if (missing.length > 0) {
         throw new Error(`DOM/SVG ID mismatch in ${outPath}: missing ${JSON.stringify(missing)}`);
     }
+}
+
+function rewriteCommonRefsToMin(html) {
+    return html
+        .replace(/(\bhref\s*=\s*["'][^"']*\/common\/common)\.css(["'])/gi, '$1.min.css$2')
+        .replace(/(\bsrc\s*=\s*["'][^"']*\/common\/common)\.js(["'])/gi, '$1.min.js$2');
 }
 
 function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
@@ -200,48 +323,49 @@ function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
     const src = fs.readFileSync(absSrc, 'utf8');
     checkExternalDependencies(src, absSrc);
 
-    const headPreMatch = src.match(/^([\s\S]*?)<style>/);
-    const styleMatch = src.match(/<style>([\s\S]*?)<\/style>/);
-    const bodyMatch = src.match(/<body>([\s\S]*?)<script>/);
-    const scriptMatch = src.match(/<script>([\s\S]*?)<\/script>/);
-
-    if (!headPreMatch || !styleMatch || !bodyMatch || !scriptMatch) {
-        throw new Error(`Unsupported HTML structure (expected <style>, <body>, <script>): ${srcPath}`);
+    const headMatch = src.match(/^([\s\S]*?<head[^>]*>)([\s\S]*?)(<\/head>)/i);
+    const bodyMatch = src.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    if (!headMatch || !bodyMatch) {
+        throw new Error(`Unsupported HTML structure (expected <head> and <body>): ${srcPath}`);
     }
 
-    const minCss = useEsbuild
-        ? minifyWithEsbuild(styleMatch[1], 'css')
-        : fallbackMinifyCss(styleMatch[1]);
+    const docPrefix = compactMarkup(headMatch[1]);
+    let headInner = rewriteCommonRefsToMin(headMatch[2]);
+    headInner = headInner.replace(/<style>([\s\S]*?)<\/style>/gi, (_, css) => {
+        const minCss = useEsbuild ? minifyWithEsbuild(css, 'css') : fallbackMinifyCss(css);
+        return `<style>${minCss}</style>`;
+    });
+    const minHeadInner = compactMarkup(headInner);
 
-    const hasInlineHandlers = /\bon[a-z]+\s*=/i.test(bodyMatch[1]);
-    const compactedJs = compactHtmlTemplateLiterals(scriptMatch[1]);
-    const preMinJs = hasInlineHandlers ? compactedJs : `(()=>{\n${compactedJs}\n})();`;
-
-    const minJs = useEsbuild
-        ? minifyWithEsbuild(preMinJs, 'js')
-        : fallbackMinifyJs(compactedJs);
-
-    const minHeadPre = headPreMatch[1]
-        .replace(/<!--[\s\S]*?-->/g, '')
-        .replace(/>\s+</g, '><')
-        .replace(/\s+/g, ' ')
-        .replace(/>\s+/g, '>')
-        .replace(/\s+</g, '<')
-        .trim();
-
+    let bodyInner = rewriteCommonRefsToMin(bodyMatch[1]);
+    const bodyNoScripts = bodyInner.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    const hasInlineHandlers = /\bon[a-z]+\s*=/i.test(bodyNoScripts);
     const hasApacheNotice = /Apache-2\.0/i.test(src);
     const licenseComment = hasApacheNotice ? '<!-- Google Material Icons (Apache-2.0) -->' : '';
 
-    const minBody = bodyMatch[1]
-        .replace(/<!--[\s\S]*?-->/g, '')
-        .replace(/>\s+</g, '><')
-        .replace(/\s{2,}/g, ' ')
-        .replace(/ ?\/>/g, '/>')
-        .replace(/>\s+/g, '>')
-        .replace(/\s+</g, '<')
-        .trim();
+    // Preserve <script> blocks intact while compacting surrounding markup
+    const scriptSlots = [];
+    const bodyWithSlots = bodyInner.replace(/<script(\b[^>]*)>([\s\S]*?)<\/script>/gi, (full, attrs, js) => {
+        const idx = scriptSlots.length;
+        if (/\bsrc\s*=/i.test(attrs)) {
+            scriptSlots.push(`<script${attrs.replace(/\s+/g, ' ')}></script>`);
+        } else if (js.trim()) {
+            const compactedJs = compactHtmlTemplateLiterals(js);
+            const preMinJs = hasInlineHandlers ? compactedJs : `(()=>{\n${compactedJs}\n})();`;
+            const minJs = useEsbuild ? minifyWithEsbuild(preMinJs, 'js') : fallbackMinifyJs(compactedJs);
+            scriptSlots.push(`<script>${minJs}</script>`);
+        } else {
+            scriptSlots.push('');
+        }
+        return `__SP_SCRIPT_SLOT_${idx}__`;
+    });
 
-    const minHtml = `${minHeadPre}<style>${minCss}</style></head><body>${licenseComment}${minBody}<script>${minJs}</script></body></html>`;
+    let minBody = compactMarkup(bodyWithSlots);
+    scriptSlots.forEach((slotHtml, idx) => {
+        minBody = minBody.replace(`__SP_SCRIPT_SLOT_${idx}__`, () => slotHtml);
+    });
+
+    const minHtml = `${docPrefix}${minHeadInner}</head><body>${licenseComment}${minBody}</body></html>`;
 
     verifyMinifiedOutput(src, minHtml, outPath);
     fs.writeFileSync(outPath, minHtml, 'utf8');
@@ -262,6 +386,7 @@ function minifyHtmlFile(srcPath, useEsbuild, ifStale) {
 function collectTargets(args, cwd) {
     const files = [];
     const scanAll = args.includes('--all');
+    let includeCommon = scanAll || args.includes('--common');
     const rawInputs = args.filter(a => !a.startsWith('--'));
 
     if (scanAll) {
@@ -277,6 +402,10 @@ function collectTargets(args, cwd) {
         for (const input of rawInputs) {
             const full = path.resolve(cwd, input);
             if (!fs.existsSync(full)) throw new Error(`Target not found: ${input}`);
+            if (path.basename(full) === 'common' && fs.statSync(full).isDirectory()) {
+                includeCommon = true;
+                continue;
+            }
             const stat = fs.statSync(full);
             if (stat.isDirectory()) {
                 const base = path.basename(full);
@@ -293,19 +422,39 @@ function collectTargets(args, cwd) {
             }
         }
     }
-    return [...new Set(files)];
+    return { files: [...new Set(files)], includeCommon };
 }
 
 const argv = process.argv.slice(2);
 const ifStale = argv.includes('--if-stale');
-const targets = collectTargets(argv, process.cwd());
+const { files: targets, includeCommon } = collectTargets(argv, process.cwd());
 
-if (targets.length === 0) {
-    console.error('Usage: node .agents/scripts/minify_html.mjs [--all] [--if-stale] [<file.html | folder>...]');
+if (targets.length === 0 && !includeCommon) {
+    console.error('Usage: node .agents/scripts/minify_html.mjs [--all] [--common] [--if-stale] [<file.html | folder | common>...]');
     process.exit(1);
 }
 
 const useEsbuild = detectEsbuild();
+
+// Auto-sync common/ if requested OR if any target HTML references ../common/
+const needsCommon = includeCommon || targets.some(f => /\/common\/common\.(?:css|js)/i.test(fs.readFileSync(f, 'utf8')));
+if (needsCommon) {
+    const commonResults = syncAndMinifyCommon(process.cwd(), useEsbuild, ifStale);
+    for (const r of commonResults) {
+        const relSrc = path.relative(process.cwd(), r.srcPath);
+        const relOut = path.relative(process.cwd(), r.outPath);
+        if (r.type === 'sync') {
+            console.log(`[sync] ${relSrc} -> ${relOut}`);
+        } else if (r.skipped) {
+            console.log(`[skip] ${relOut} is up to date`);
+        } else {
+            console.log(
+                `[ok:${r.engine}] ${relSrc} (${r.origBytes.toLocaleString()} B) -> ${relOut} (${r.minBytes.toLocaleString()} B, -${r.pct}%)`
+            );
+        }
+    }
+}
+
 for (const file of targets) {
     const relSrc = path.relative(process.cwd(), file);
     const res = minifyHtmlFile(file, useEsbuild, ifStale);

@@ -1,49 +1,69 @@
 # Singlepage Workspace Rules
 
-이 저장소는 외부 의존성 없이 브라우저에서 단독 실행 가능한 업무 보조용 단일 HTML 도구 모음입니다.
+이 저장소는 외부 네트워크 의존성 없이 오프라인 브라우저(`file://`)에서 실행 가능한 업무 보조용 HTML 도구 모음입니다.
 
-## 1. 단일 HTML & 무의존성 원칙 (필수)
+## 1. 외부 리소스 금지 & 오프라인 실행 원칙 (필수)
 
-- **외부 리소스 금지**: HTML 파일 내에 외부 CSS, JS, CDN, 웹폰트(Google Fonts 등), 외부 이미지, 원격 API 호출을 포함하지 않습니다.
-  - 금지 예: `<script src="http...">`, `<link href="http...">`, `@import url("http...")`, 외부 `fetch(...)`
-  - 허용 예외: 표준 XML 네임스페이스 선언 (`http://www.w3.org/2000/svg`, `http://www.w3.org/1999/xlink`, `http://www.w3.org/1998/Math/MathML`)
-- **최소 적재 원칙**: 외부 라이브러리를 통째로 복사·번들하지 않습니다. 필요한 기능만 바닐라 JS/CSS/인라인 SVG로 직접 구현하거나, 불가피하게 오픈소스 알고리즘 일부를 발췌할 경우 꼭 필요한 코드만 최소한으로 적재하고 출처와 라이선스를 주석으로 명시합니다.
-- **오프라인 단독 실행**: 모든 HTML 도구는 별도 서버나 빌드 과정 없이 로컬 파일(`file://`)로 직접 열어도 정상 동작해야 합니다.
+- **외부 리소스 금지**: HTML/CSS/JS/SVG 파일 내에 원격 CSS, JS, CDN, 웹폰트(Google Fonts 등), 외부 이미지, 원격 API 호출을 포함하지 않습니다.
+  - 금지 예: `<script src="http...">`, `<script src="//...">`, `<link href="http...">`, `@import url("http...")`, 외부 `fetch(...)`
+  - 허용 예외:
+    - 워크스페이스 내부 로컬 상대 경로 참조 (예: `<link rel="stylesheet" href="../common/common.css">`, `<script src="../common/common.js"></script>`)
+    - 표준 XML 네임스페이스 선언 (`http://www.w3.org/2000/svg`, `http://www.w3.org/1999/xlink`, `http://www.w3.org/1998/Math/MathML`)
+- **최소 적재 원칙**: 외부 라이브러리를 통째로 복사·번들하지 않습니다. 필요한 기능만 바닐라 JS/CSS/SVG로 직접 구현하거나, 불가피하게 오픈소스 알고리즘 일부를 발췌할 경우 꼭 필요한 코드만 최소한으로 적재하고 출처와 라이선스를 주석으로 명시합니다.
+- **오프라인 `file://` 실행 유지**: 모든 HTML 도구는 별도 서버 없이 로컬 파일(`file://`)로 직접 열어도 정상 동작해야 합니다.
+  - `file://` CORS 차단을 피하기 위해 공용 스크립트는 `<script type="module">` 대신 일반 `<script>`(`window.SPCommon`)를 사용합니다.
 
-## 2. 아이콘 전략 (Google Material Icons 인라인 SVG)
+## 2. 공용 자원(`common/`) 및 아이콘 전략
 
-- **필요 아이콘만 발췌**: 이모지·외부 아이콘 폰트(Google Fonts CDN 등)·웹폰트 Base64 통째 임베딩 대신 **Google Material Icons / Material Symbols**에서 실제로 사용하는 아이콘의 SVG `<path>`만 선별해 HTML 내부에 포함합니다.
-- **SVG Sprite 재사용 방식**:
-  - HTML 내에 숨김 `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">` 블록을 두고 필요한 아이콘만 `<symbol id="ic-<name>" viewBox="...">`로 등록합니다.
-  - UI에서는 `<svg class="icon" aria-hidden="true"><use href="#ic-<name>"/></svg>` 형태로 호출하고, `fill: currentColor`를 적용해 버튼 상태(`hover`, `disabled`, `active`, `danger`)와 색상이 자동 연동되도록 합니다.
-  - 아이콘 단독 버튼에는 반드시 `title` 및 `aria-label` 속성을 부여해 직관성과 접근성을 보장합니다.
-- **출처 및 라이선스 주석**: SVG Sprite 상단에 `<!-- Google Material Icons / Symbols (Apache-2.0) -->` 주석을 명시합니다.
+모든 도구는 일관된 톤앤매너(Light/Dark 테마, 상단 그룹 툴바, 우측 Inspector, Toast 등)를 유지하기 위해 루트 `common/` 폴더의 공용 자원을 재사용합니다.
+
+- **`common/common.svg` (Google Material Icons 누적 원본)**:
+  - 이모지·외부 아이콘 폰트(Google Fonts CDN 등)·웹폰트 Base64 통째 임베딩 대신 **Google Material Icons (`fonts.google.com/icons`, Apache-2.0)**에서 필요한 아이콘만 `<symbol id="ic-<name>" viewBox="0 0 24 24">` 형태로 `common/common.svg`에 축적합니다.
+  - `file://` 환경에서는 `<use href="../common/common.svg#..."/>`가 브라우저 CORS 정책에 의해 차단되므로, 빌드 스크립트(`.agents/scripts/minify_html.mjs`)가 `common/common.svg` 내용을 `common/common.js`의 `SPCommon.injectIcons()`로 자동 동기화합니다.
+  - 각 HTML에서는 `<svg class="icon" aria-hidden="true"><use href="#ic-<name>"/></svg>` 형태로 호출하며, `fill: currentColor`로 버튼 상태 색상을 자동 연동합니다.
+  - 아이콘 단독 버튼에는 반드시 `title` 및 `aria-label` 속성을 부여합니다.
+- **`common/common.css` (+ `common/common.min.css`)**:
+  - Light/Dark Slate 컬러 토큰, 상단 그룹 툴바(`.toolbar-section`), 버튼(`.primary`, `.active-toggle`, `.danger`, `.confirming`), 카드, 문서 헤더 카드(`#doc-header-card`)·줌 배지(`.zoom-badge`), 색상 팔레트(`.color-palette-wrap`·`.swatch`), 줄번호 거터, 우측 `#inspector`, `#toast`, 모바일 반응형 규칙을 배치합니다.
+  - 각 앱의 `<style>`에는 해당 앱 고유 스타일만 작성합니다.
+- **`common/common.js` (+ `common/common.min.js`)**:
+  - `window.SPCommon` 네임스페이스로 공용 유틸(`$`, `escapeHtml`, `escapeXml`, `sanitizeFilename`, `iconSvg`, `injectIcons`, `showToast`, `copyText`, `downloadBlob`, `downloadText`, `exportSvgToPng`, `loadJson`, `saveJson`, `initTheme`, `bindInspectorToggle`, `bindConfirmReset`, `bindFileOpen`, `bindFileDrop`, `createLineGutter`, `PRESET_COLORS`, `derivePastelBg`, `deriveDarkTintBg`, `getContrastText`, `renderColorPalette`, `bindColorPalette`)을 제공합니다.
 
 ## 3. 폴더 및 파일 표준 구조
 
-각 도구는 워크스페이스 루트에 `<번호>_<이름>/` 형식의 폴더로 관리합니다.
-
 ```text
-<N>_<name>/
-├── <N>_<name>.html        # 메인 단일 HTML 파일 (개발·유지보수용)
-├── <N>_<name>.min.html    # 최대 압축 배포본 (스크립트 자동 생성)
-├── info.json              # 버전(SemVer) 및 메타 정보
-├── todo.md                # 할 일 및 요구사항 목록
-└── history/
-    └── <major.minor.patch>.md  # 버전별 작업 이력
+singlepage/
+├── common/
+│   ├── common.svg             # Google Material Icons (Apache-2.0) 누적 원본 Sprite
+│   ├── common.css             # 공통 CSS (개발용)
+│   ├── common.min.css         # 공통 CSS 압축본 (스크립트 자동 생성)
+│   ├── common.js              # 공통 JS + 동기화된 SVG Sprite 주입 (개발용)
+│   ├── common.min.js          # 공통 JS 압축본 (스크립트 자동 생성)
+│   ├── info.json              # 공용 자원 버전(SemVer) 및 메타 정보
+│   └── history/
+│       └── <major.minor.patch>.md  # 공용 자원 버전별 작업 이력
+└── <N>_<name>/
+    ├── <N>_<name>.html        # 메인 HTML 파일 (개발·유지보수용, ../common/common.css·js 참조)
+    ├── <N>_<name>.min.html    # 압축 배포본 (스크립트 자동 생성, ../common/common.min.css·js 참조)
+    ├── info.json              # 버전(SemVer) 및 메타 정보
+    ├── todo.md                # 할 일 및 요구사항 목록
+    └── history/
+        └── <major.minor.patch>.md  # 버전별 작업 이력
 ```
 
-### 배포용 압축본(`.min.html`) 자동 생성 규칙 (토큰 절감)
+### 배포용 압축본(`.min.*`) 자동 생성 규칙 (토큰 절감)
 
-- `<N>_<name>.html`을 신규 생성하거나 수정 완료한 뒤에는 반드시 동일한 폴더에 `<N>_<name>.min.html`을 함께 생성·동기화합니다.
-- **직접 수동 작성 금지**: 토큰 소모와 구문 오류를 막기 위해 에이전트가 `.min.html` 내용을 직접 작성하지 않고, 워크스페이스 공용 스크립트(`.agents/scripts/minify_html.mjs`)를 실행하여 생성합니다.
+- `common/` 자원(`common.svg`, `common.css`, `common.js`) 또는 `<N>_<name>.html`을 신규 생성·수정 완료한 뒤에는 반드시 공용 스크립트(`.agents/scripts/minify_html.mjs`)를 실행하여 압축본을 생성·동기화합니다.
+- **직접 수동 작성 금지**: 토큰 소모와 구문 오류를 막기 위해 에이전트가 `.min.html` / `.min.css` / `.min.js` 내용을 직접 작성하지 않습니다.
   ```bash
+  # common/ SVG 동기화 및 common.min.css / common.min.js 생성
+  node .agents/scripts/minify_html.mjs common
+  # 특정 프로젝트 압축 (.min.html 내부 common 경로를 .min.css / .min.js로 자동 치환)
   node .agents/scripts/minify_html.mjs <N>_<name>/<N>_<name>.html
-  # 또는 전체 프로젝트 최신화
+  # 전체 공용 자원 + 프로젝트 최신화
   node .agents/scripts/minify_html.mjs --all --if-stale
   ```
-- 스크립트는 외부 의존성 검사, `esbuild` AST 압축(오프라인 시 내장 fallback), `node --check` 구문 검증, DOM/SVG ID 일치 검증을 자동으로 수행합니다.
-- `.agents/scripts/`는 개발 보조 빌드 도구이며, 생성 결과물(`.html`, `.min.html`)은 모두 외부 의존성 없이 `file://` 단독 실행을 유지해야 합니다.
+- 스크립트는 `common.svg -> common.js` 자동 동기화, 원격 외부 의존성 검사(로컬 `../common/*` 허용), `esbuild` AST 압축(오프라인 시 내장 fallback), `node --check` 구문 검증, DOM/SVG ID 일치 검증을 자동으로 수행합니다.
+- `.agents/scripts/`는 개발 보조 빌드 도구이며, 생성 결과물(`common/` + `<N>_<name>/`)은 모두 외부 네트워크 의존성 없이 `file://` 로컬 실행을 유지해야 합니다.
 
 ### `info.json` 기본 형식
 
@@ -60,4 +80,4 @@
 ## 4. 워크스페이스 스킬
 
 - **`todo` 스킬** (`.agents/skills/todo/SKILL.md`): `todo` 또는 `todo <번호>` 요청 시 대상 폴더의 `todo.md`를 분석·검토하고 작업 계획을 보고합니다.
-- **`push` 스킬** (`.agents/skills/push/SKILL.md`): `push` 또는 `push <번호> [major|minor|patch]` 요청 시 외부 의존성 점검, `info.json` 버전 상승, `history/<버전>.md` 기록, 해당 폴더 `todo.md` 초기화 후 커밋 및 푸시를 수행합니다.
+- **`push` 스킬** (`.agents/skills/push/SKILL.md`): `push`, `push common`, `push <번호> [major|minor|patch]` 요청 시 `common/`·`.min.*` 동기화, 외부 의존성 점검, `info.json` 버전 상승, `history/<버전>.md` 기록, 해당 폴더 `todo.md` 초기화 후 커밋 및 푸시를 수행합니다.
