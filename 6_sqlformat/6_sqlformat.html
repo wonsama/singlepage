@@ -327,6 +327,53 @@
             white-space: pre;
             color: var(--text-main);
             min-height: 21px;
+            outline: none;
+            caret-color: var(--primary);
+            cursor: text;
+        }
+
+        .tok-paren {
+            border-radius: 3px;
+            transition: background 0.08s ease, box-shadow 0.08s ease;
+        }
+
+        .tok-paren.paren-match {
+            background: var(--paren-match-bg);
+            box-shadow: inset 0 0 0 1px var(--paren-match-ring);
+            font-weight: 800;
+        }
+
+        .tok-paren.paren-unmatched {
+            background: var(--paren-unmatched-bg);
+            box-shadow: inset 0 0 0 1px var(--paren-unmatched-ring);
+            font-weight: 800;
+        }
+
+        .fold-copy-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            height: 17px;
+            margin-left: 4px;
+            padding: 0 6px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--surface-sub);
+            color: var(--text-sub);
+            font-family: inherit;
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            vertical-align: middle;
+            user-select: none;
+        }
+
+        .fold-copy-btn:hover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+            color: var(--primary);
         }
 
         .fold-pill {
@@ -694,8 +741,6 @@
                         <span class="count-pill out" id="out-count">0자 · 0줄</span>
                     </div>
                     <div class="card-tools">
-                        <button id="btn-fold-all" title="최상위 구문 단위로 모두 접기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-unfold-less" /></svg>모두 접기</button>
-                        <button id="btn-unfold-all" title="접힌 구문 모두 펼치기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-unfold-more" /></svg>모두 펼치기</button>
                         <button id="btn-copy2" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
                     </div>
                 </div>
@@ -1146,10 +1191,15 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // ==========================================
         // 실시간 SQL 구문 강조 (손실 없는 문자 보존 토크나이저)
         // ==========================================
-        function highlightSqlLines(sql) {
+        function highlightSqlLines(sql, opts) {
             if (!sql) return [];
+            const cfg = opts || {};
+            const colorize = cfg.colorize !== false;
+            const tagParens = Boolean(cfg.tagParens);
             const n = sql.length;
             const lines = [[]];
+            const parenStack = [];
+            let nextParenId = 0;
             let i = 0;
 
             const pushRaw = (text) => {
@@ -1160,12 +1210,13 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 }
             };
             const emit = (cls, text) => {
+                const useCls = colorize ? cls : '';
                 const parts = text.split('\n');
                 for (let k = 0; k < parts.length; k++) {
                     if (k > 0) lines.push([]);
                     if (parts[k]) {
                         lines[lines.length - 1].push(
-                            cls ? '<span class="' + cls + '">' + escapeHtml(parts[k]) + '</span>' : escapeHtml(parts[k])
+                            useCls ? '<span class="' + useCls + '">' + escapeHtml(parts[k]) + '</span>' : escapeHtml(parts[k])
                         );
                     }
                 }
@@ -1315,8 +1366,30 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     i++;
                     continue;
                 }
+                if (tagParens && (ch === '(' || ch === ')')) {
+                    const curLine = lines[lines.length - 1];
+                    if (ch === '(') {
+                        const pid = ++nextParenId;
+                        const slotIdx = curLine.length;
+                        curLine.push('(');
+                        parenStack.push({ id: pid, lineIdx: lines.length - 1, slotIdx });
+                    } else if (parenStack.length > 0) {
+                        const open = parenStack.pop();
+                        lines[open.lineIdx][open.slotIdx] = '<span class="tok-paren" data-paren-id="p' + open.id + '">(</span>';
+                        curLine.push('<span class="tok-paren" data-paren-id="p' + open.id + '">)</span>');
+                    } else {
+                        curLine.push('<span class="tok-paren paren-unmatched" data-paren-unmatched="1">)</span>');
+                    }
+                    i++;
+                    continue;
+                }
                 emit('', ch);
                 i++;
+            }
+            if (tagParens && parenStack.length > 0) {
+                parenStack.forEach((open) => {
+                    lines[open.lineIdx][open.slotIdx] = '<span class="tok-paren paren-unmatched" data-paren-unmatched="1">(</span>';
+                });
             }
             return lines.map(parts => parts.join(''));
         }
@@ -1729,8 +1802,109 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             return out.trim();
         }
 
+        // tabularLeft / tabularRight 모드에서 중첩 괄호(특히 AND/OR 내부 표현식 괄호) 계단형 들여쓰기 보정
+        function reindentTabularParens(formatted, indentUnit) {
+            if (!formatted) return formatted;
+            const rawLines = formatted.split('\n');
+            const { tokens } = tokenize(formatted);
+            const lineStarts = [0];
+            for (let i = 0; i < rawLines.length - 1; i++) {
+                lineStarts.push(lineStarts[i] + rawLines[i].length + 1);
+            }
+            const offsetToLine = (pos) => {
+                let lo = 0, hi = lineStarts.length - 1;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (lineStarts[mid] <= pos) lo = mid + 1;
+                    else hi = mid - 1;
+                }
+                return Math.max(0, hi);
+            };
+            const isSig = (t) => t && t.type !== 'lc' && t.type !== 'bc';
+            const nextSigTok = (idx) => {
+                for (let k = idx + 1; k < tokens.length; k++) {
+                    if (isSig(tokens[k])) return tokens[k];
+                }
+                return null;
+            };
+
+            const lineEvents = Array.from({ length: rawLines.length }, () => []);
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'punct' && (t.text === '(' || t.text === ')')) {
+                    const ln = offsetToLine(t.start);
+                    if (t.text === '(') {
+                        const nxt = nextSigTok(i);
+                        const isSub = Boolean(nxt && nxt.type === 'word' && (nxt.up === 'SELECT' || nxt.up === 'WITH'));
+                        lineEvents[ln].push({ type: '(', isSub });
+                    } else {
+                        lineEvents[ln].push({ type: ')' });
+                    }
+                }
+            }
+
+            const stack = [];
+            const outLines = [];
+            for (let ln = 0; ln < rawLines.length; ln++) {
+                const line = rawLines[ln];
+                const evs = lineEvents[ln];
+                let leadingCloses = 0;
+                if (/^\s*\)/.test(line)) {
+                    for (let k = 0; k < evs.length && evs[k].type === ')'; k++) leadingCloses++;
+                }
+
+                // 현재 줄의 선행 닫는 괄호 반영 전/후 exprDepth 계산
+                let popCount = 0;
+                let closedExpr = false;
+                while (popCount < leadingCloses && stack.length > 0) {
+                    const top = stack.pop();
+                    if (!top.isSub) closedExpr = true;
+                    popCount++;
+                }
+
+                let exprDepth = 0;
+                let subDepth = 0;
+                for (let k = 0; k < stack.length; k++) {
+                    if (stack[k].isSub) subDepth++;
+                    else exprDepth++;
+                }
+
+                let nextLine = line;
+                const trimmed = line.trim();
+                if (trimmed && (exprDepth > 0 || closedExpr)) {
+                    const baseCol = 10 * (subDepth + 1);
+                    const extraPad = indentUnit.repeat(exprDepth);
+                    // tabularLeft / tabularRight 에서 괄호 안의 AND/OR가 키워드 컬럼(0열/우측정렬)으로 당겨진 경우 본문 기준으로 정렬
+                    const andOrMatch = line.match(/^\s*(AND|OR)\s+([\s\S]+)$/i);
+                    if (andOrMatch && exprDepth > 0) {
+                        nextLine = ' '.repeat(baseCol) + extraPad + andOrMatch[1] + ' ' + andOrMatch[2].trimStart();
+                    } else if (exprDepth > 0) {
+                        // 이미 subDepth 기반 공백(baseCol)으로 시작하면 그대로 추가 들여쓰기만 삽입
+                        if (line.startsWith(' '.repeat(baseCol))) {
+                            nextLine = ' '.repeat(baseCol) + extraPad + line.slice(baseCol);
+                        } else {
+                            nextLine = ' '.repeat(baseCol) + extraPad + trimmed;
+                        }
+                    } else if (closedExpr) {
+                        // 최외곽 표현식 닫는 괄호 `)` 정렬
+                        nextLine = ' '.repeat(baseCol) + trimmed;
+                    }
+                }
+                outLines.push(nextLine);
+
+                // 남은 괄호 이벤트 반영
+                for (let k = leadingCloses; k < evs.length; k++) {
+                    if (evs[k].type === '(') stack.push({ isSub: evs[k].isSub });
+                    else if (stack.length > 0) stack.pop();
+                }
+            }
+            return outLines.join('\n');
+        }
+
         function formatSqlDialectRaw(sql, opts) {
             const kwCase = opts.kwCase === 'keep' ? 'preserve' : opts.kwCase;
+            const style = opts.indentStyle || 'standard';
+            const indentUnit = opts.indent === 'tab' ? '\t' : ' '.repeat(Number(opts.indent) || 4);
             let formatted = __SQLF.formatDialect(sql, {
                 dialect: ORACLE9I_DIALECT,
                 tabWidth: opts.indent === 'tab' ? 4 : (Number(opts.indent) || 4),
@@ -1738,7 +1912,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 keywordCase: kwCase,
                 dataTypeCase: kwCase,
                 functionCase: kwCase,
-                indentStyle: opts.indentStyle || 'standard',
+                indentStyle: style,
                 logicalOperatorNewline: opts.andOrPos || 'before',
                 linesBetweenQueries: 1,
                 paramTypes: {
@@ -1747,7 +1921,11 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     custom: [{ regex: '[#$]\\{[^}]*\\}' }, { regex: '&&?[A-Za-z_][A-Za-z0-9_$#]*\\.?' }]
                 }
             });
-            return normalizeOracleOuterJoin(formatted);
+            formatted = normalizeOracleOuterJoin(formatted);
+            if (style === 'tabularLeft' || style === 'tabularRight') {
+                formatted = reindentTabularParens(formatted, indentUnit);
+            }
+            return formatted;
         }
 
         function formatCallableSql(sql, opts, indentUnit) {
@@ -2892,38 +3070,43 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             let ranges = new Map();
             let folded = new Set();
             let activeLine = -1;
+            let activeCol = 1;
             let tooLarge = false;
-
-            function syncFoldButtons() {
-                const hasFoldable = ranges.size > 0;
-                $('btn-fold-all').disabled = !hasFoldable;
-                $('btn-unfold-all').disabled = folded.size === 0;
-            }
+            let hoveredParenId = null;
+            let caretParenId = null;
 
             function updateCursorLabel() {
-                const lnText = 'Ln ' + (activeLine >= 0 ? activeLine + 1 : 1);
+                const lnText = 'Ln ' + (activeLine >= 0 ? activeLine + 1 : 1) + ', Col ' + activeCol;
                 cursorEl.textContent = folded.size > 0 ? lnText + ' · 접힘 ' + folded.size + '개' : lnText;
             }
 
             function rebuildHighlight() {
                 tooLarge = rawText.length > HL_MAX_CHARS;
-                if (state.highlight && !tooLarge && rawText) {
-                    hlLines = highlightSqlLines(rawText);
+                if (!tooLarge && rawText) {
+                    hlLines = highlightSqlLines(rawText, { colorize: state.highlight, tagParens: true });
                 } else {
                     hlLines = [];
                 }
             }
 
+            function syncParenHighlight() {
+                viewerEl.querySelectorAll('.tok-paren.paren-match').forEach((el) => el.classList.remove('paren-match'));
+                const targetId = hoveredParenId || caretParenId;
+                if (!targetId) return;
+                viewerEl.querySelectorAll('.tok-paren[data-paren-id="' + targetId + '"]').forEach((el) => el.classList.add('paren-match'));
+            }
+
             function renderRows(preserveScroll) {
                 const prevTop = preserveScroll ? viewerEl.scrollTop : 0;
                 const prevLeft = preserveScroll ? viewerEl.scrollLeft : 0;
+                hoveredParenId = null;
+                caretParenId = null;
                 if (!rawText) {
                     viewerEl.innerHTML = '<div class="out-placeholder">변환 결과가 여기에 표시됩니다.</div>';
-                    syncFoldButtons();
                     updateCursorLabel();
                     return;
                 }
-                const useHl = state.highlight && !tooLarge && hlLines.length === rawLines.length;
+                const useRich = !tooLarge && hlLines.length === rawLines.length;
                 const parts = [];
                 let i = 0;
                 while (i < rawLines.length) {
@@ -2937,14 +3120,15 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                         foldHtml = '<span class="fold-slot"><button type="button" class="fold-btn' + (isFolded ? ' is-folded' : '') +
                             '" data-fold="' + i + '" title="' + label + '" aria-label="' + label + '">' + arrow + '</button></span>';
                     }
-                    const codeHtml = useHl ? (hlLines[i] || '') : escapeHtml(rawLines[i]);
-                    const pillHtml = isFolded
-                        ? '<button type="button" class="fold-pill" data-fold="' + i + '" title="클릭하여 ' + (rng.end - rng.start) + '줄 펼치기">... ' + (rng.end - rng.start) + '줄</button>'
+                    const codeHtml = useRich ? (hlLines[i] || '') : escapeHtml(rawLines[i]);
+                    const foldedToolsHtml = isFolded
+                        ? '<button type="button" class="fold-pill" contenteditable="false" data-fold="' + i + '" title="클릭하여 ' + (rng.end - rng.start) + '줄 펼치기">... ' + (rng.end - rng.start) + '줄</button>' +
+                          '<button type="button" class="fold-copy-btn" contenteditable="false" data-fold-copy="' + i + '" title="접힌 구문 전체(' + (rng.end - rng.start + 1) + '줄) 복사" aria-label="접힌 구문 복사">' + SPCommon.iconSvg('ic-copy', 'icon-sm') + '복사</button>'
                         : '';
                     parts.push(
                         '<div class="' + rowCls + '" data-line="' + i + '">' +
                         '<div class="out-gutter"><span class="out-ln">' + (i + 1) + '</span>' + foldHtml + '</div>' +
-                        '<div class="out-code">' + codeHtml + pillHtml + '</div></div>'
+                        '<div class="out-code" contenteditable="true" spellcheck="false">' + codeHtml + foldedToolsHtml + '</div></div>'
                     );
                     if (isFolded) {
                         i = rng.end + 1;
@@ -2957,7 +3141,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     viewerEl.scrollTop = prevTop;
                     viewerEl.scrollLeft = prevLeft;
                 }
-                syncFoldButtons();
                 updateCursorLabel();
             }
 
@@ -2967,6 +3150,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 ranges = computeFoldRanges(rawText);
                 folded = new Set();
                 activeLine = rawLines.length ? 0 : -1;
+                activeCol = 1;
                 rebuildHighlight();
                 renderRows(false);
             }
@@ -2985,25 +3169,12 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 return true;
             }
 
-            function foldAllTopLevel() {
-                const next = new Set();
-                ranges.forEach((rng, start) => {
-                    if (rng.topLevel) next.add(start);
-                });
-                if (next.size === 0) {
-                    ranges.forEach((rng, start) => next.add(start));
-                }
-                folded = next;
-                renderRows(true);
-                return folded.size;
-            }
-
-            function unfoldAll() {
-                if (folded.size === 0) return 0;
-                const prev = folded.size;
-                folded = new Set();
-                renderRows(true);
-                return prev;
+            function copyFoldedBlock(lineIdx) {
+                const rng = ranges.get(lineIdx);
+                if (!rng) return false;
+                const blockText = rawLines.slice(rng.start, rng.end + 1).join('\n');
+                copyText(blockText, '접힌 구문 (' + (rng.end - rng.start + 1) + '줄)을 복사했습니다.');
+                return true;
             }
 
             function jumpToLine(lineIdx) {
@@ -3016,6 +3187,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     }
                 });
                 activeLine = lineIdx;
+                activeCol = 1;
                 if (unfoldedAny) {
                     renderRows(true);
                 } else {
@@ -3033,7 +3205,111 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 return true;
             }
 
+            // 읽기 전용 보호 (커서·선택·복사·방향키는 허용, 편집 입력만 차단)
+            viewerEl.addEventListener('beforeinput', (e) => e.preventDefault());
+            viewerEl.addEventListener('paste', (e) => e.preventDefault());
+            viewerEl.addEventListener('cut', (e) => e.preventDefault());
+            viewerEl.addEventListener('drop', (e) => e.preventDefault());
+            viewerEl.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) {
+                    const k = (e.key || '').toLowerCase();
+                    if (k === 'v' || k === 'x' || k === 'z' || k === 'y') e.preventDefault();
+                    return;
+                }
+                const navKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'Escape', 'Shift', 'Control', 'Meta', 'Alt', 'CapsLock'];
+                if (navKeys.indexOf(e.key) >= 0 || /^F\d+$/.test(e.key)) return;
+                e.preventDefault();
+            });
+
+            // 괄호 마우스 호버 동시 하이라이트
+            viewerEl.addEventListener('mouseover', (e) => {
+                const parenEl = e.target && e.target.closest ? e.target.closest('.tok-paren[data-paren-id]') : null;
+                const nextId = parenEl ? parenEl.getAttribute('data-paren-id') : null;
+                if (nextId !== hoveredParenId) {
+                    hoveredParenId = nextId;
+                    syncParenHighlight();
+                }
+            });
+            viewerEl.addEventListener('mouseleave', () => {
+                if (hoveredParenId) {
+                    hoveredParenId = null;
+                    syncParenHighlight();
+                }
+            });
+
+            // 커서 위치(Ln/Col) 및 커서 인접 괄호 동시 하이라이트
+            function findParenNearCaret(node, offset) {
+                if (!node) return null;
+                const el = node.nodeType === 3 ? node.parentElement : node;
+                if (el && el.classList && el.classList.contains('tok-paren')) {
+                    return el.getAttribute('data-paren-id');
+                }
+                if (node.nodeType === 3) {
+                    if (offset === 0 && node.previousSibling && node.previousSibling.getAttribute) {
+                        const id = node.previousSibling.getAttribute('data-paren-id');
+                        if (id) return id;
+                    }
+                    if (offset === (node.nodeValue || '').length && node.nextSibling && node.nextSibling.getAttribute) {
+                        const id = node.nextSibling.getAttribute('data-paren-id');
+                        if (id) return id;
+                    }
+                } else if (node.childNodes) {
+                    const prev = node.childNodes[offset - 1];
+                    const next = node.childNodes[offset];
+                    if (prev && prev.getAttribute && prev.getAttribute('data-paren-id')) return prev.getAttribute('data-paren-id');
+                    if (next && next.getAttribute && next.getAttribute('data-paren-id')) return next.getAttribute('data-paren-id');
+                }
+                return null;
+            }
+
+            if (typeof document !== 'undefined' && document.addEventListener) {
+                document.addEventListener('selectionchange', () => {
+                    const sel = typeof window.getSelection === 'function' ? window.getSelection() : null;
+                    if (!sel || !sel.rangeCount) return;
+                    const anchor = sel.anchorNode;
+                    if (!anchor || !viewerEl.contains(anchor)) {
+                        if (caretParenId) { caretParenId = null; syncParenHighlight(); }
+                        return;
+                    }
+                    const anchorEl = anchor.nodeType === 3 ? anchor.parentElement : anchor;
+                    const rowTarget = anchorEl && anchorEl.closest ? anchorEl.closest('.out-row') : null;
+                    if (rowTarget) {
+                        const ln = Number(rowTarget.getAttribute('data-line'));
+                        const codeEl = rowTarget.querySelector('.out-code');
+                        let col = 1;
+                        if (codeEl && typeof document.createRange === 'function') {
+                            try {
+                                const r = document.createRange();
+                                r.setStart(codeEl, 0);
+                                r.setEnd(anchor, sel.anchorOffset);
+                                col = r.toString().length + 1;
+                            } catch (err) { col = 1; }
+                        }
+                        if (ln !== activeLine) {
+                            const prev = viewerEl.querySelector('.out-row.active');
+                            if (prev) prev.classList.remove('active');
+                            rowTarget.classList.add('active');
+                            activeLine = ln;
+                        }
+                        activeCol = col;
+                        updateCursorLabel();
+                    }
+                    const nextParen = findParenNearCaret(anchor, sel.anchorOffset);
+                    if (nextParen !== caretParenId) {
+                        caretParenId = nextParen;
+                        syncParenHighlight();
+                    }
+                });
+            }
+
             viewerEl.addEventListener('click', (e) => {
+                const copyTarget = e.target && e.target.closest ? e.target.closest('[data-fold-copy]') : null;
+                if (copyTarget) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    copyFoldedBlock(Number(copyTarget.getAttribute('data-fold-copy')));
+                    return;
+                }
                 const foldTarget = e.target && e.target.closest ? e.target.closest('[data-fold]') : null;
                 if (foldTarget) {
                     e.preventDefault();
@@ -3058,8 +3334,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 getText: () => rawText,
                 renderHighlight,
                 toggleFold,
-                foldAllTopLevel,
-                unfoldAll,
+                copyFoldedBlock,
                 jumpToLine,
                 getRanges: () => ranges,
                 getFolded: () => folded
@@ -3144,9 +3419,20 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 '<div>입력: <b>' + inLen + '자</b></div><div>결과: <b>' + outLen + '자</b></div>' +
                 '<div style="grid-column:1/-1">크기: <b>' + sizeLabel + '</b></div></div></div>' +
                 '<div class="field"><span class="field-label">구문 아웃라인 (' + outline.length + ')</span>' + outlineHtml + '</div>' +
-                '<div class="field"><span class="field-label">테이블 / Alias (' + analysis.tables.length + '개)</span><div class="chip-box">' + tableHtml + '</div></div>' +
+                '<div class="field"><div class="field-header"><span class="field-label">테이블 / Alias (' + analysis.tables.length + '개)</span>' +
+                (analysis.tables.length > 0 ? '<button type="button" class="field-action-btn" id="btn-copy-all-tables" title="감지된 모든 테이블명을 쉼표로 구분해 복사">' + SPCommon.iconSvg('ic-copy', 'icon-sm') + '전체 복사</button>' : '') +
+                '</div><div class="chip-box">' + tableHtml + '</div></div>' +
                 '<div class="field"><span class="field-label">조인 조건 요약 (' + analysis.joins.length + '건)</span>' + joinHtml + '</div>' +
                 '<div class="field"><span class="field-label">바인드 변수 치환 (' + analysis.params.length + '종)</span>' + bindHtml + '</div>';
+
+            const copyAllTablesBtn = $('btn-copy-all-tables');
+            if (copyAllTablesBtn) {
+                copyAllTablesBtn.addEventListener('click', () => {
+                    const allNames = analysis.tables.map((t) => t.name).join(', ');
+                    if (!allNames) return;
+                    copyText(allNames, '테이블 ' + analysis.tables.length + '개 전체 복사됨');
+                });
+            }
 
             inspectorContent.querySelectorAll('[data-copy]').forEach((el) => {
                 el.addEventListener('click', () => copyText(el.getAttribute('data-copy'), '"' + el.getAttribute('data-copy') + '" 복사됨'));
@@ -3343,14 +3629,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 ? '100KB 초과로 입력 구문 강조 자동 일시중지'
                 : 'Ctrl+Enter: 실행';
             scheduleSave();
-        });
-        $('btn-fold-all').addEventListener('click', () => {
-            const cnt = outViewer.foldAllTopLevel();
-            if (cnt > 0) showToast('최상위 구문 ' + cnt + '개를 접었습니다.');
-        });
-        $('btn-unfold-all').addEventListener('click', () => {
-            const cnt = outViewer.unfoldAll();
-            if (cnt > 0) showToast('접힌 구문 ' + cnt + '개를 모두 펼쳤습니다.');
         });
 
         $('btn-sample').addEventListener('click', () => { setInput(SAMPLE_SQL); showToast('Oracle 9i + MyBatis 예제를 불러왔습니다.'); });
