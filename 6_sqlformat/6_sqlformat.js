@@ -1277,6 +1277,75 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             return lines;
         }
 
+        function formatPlsqlCaseExprStmt(buf, opts, indentUnit, baseDepth) {
+            let hasCase = false;
+            for (let k = 0; k < buf.length; k++) {
+                if (buf[k].type === 'word' && buf[k].text.toUpperCase() === 'CASE') {
+                    hasCase = true;
+                    break;
+                }
+            }
+            if (!hasCase) return null;
+
+            const lines = [];
+            let seg = [];
+            let segDepth = baseDepth;
+            let caseDepth = 0;
+
+            const flushSeg = () => {
+                if (!seg.length) return;
+                const txt = formatInlineTokens(seg, opts);
+                if (txt) lines.push(indentUnit.repeat(Math.max(0, segDepth)) + txt);
+                seg = [];
+            };
+
+            for (let k = 0; k < buf.length; k++) {
+                const tok = buf[k];
+                const up = tok.type === 'word' ? tok.text.toUpperCase() : '';
+
+                if (tok.type === 'line_comment') {
+                    if (opts.keepComments) {
+                        seg.push(tok);
+                        flushSeg();
+                        segDepth = baseDepth + caseDepth;
+                    }
+                    continue;
+                }
+
+                if (up === 'CASE') {
+                    seg.push(tok);
+                    caseDepth++;
+                    continue;
+                }
+
+                if (up === 'WHEN' && caseDepth > 0) {
+                    flushSeg();
+                    segDepth = baseDepth + caseDepth;
+                    seg.push(tok);
+                    continue;
+                }
+
+                if (up === 'ELSE' && caseDepth > 0) {
+                    flushSeg();
+                    segDepth = baseDepth + caseDepth;
+                    seg.push(tok);
+                    continue;
+                }
+
+                if (up === 'END' && caseDepth > 0) {
+                    flushSeg();
+                    caseDepth--;
+                    segDepth = baseDepth + caseDepth;
+                    seg.push(tok);
+                    continue;
+                }
+
+                seg.push(tok);
+            }
+            flushSeg();
+            return lines.length > 1 ? lines : null;
+        }
+
         function formatPlsqlUnit(unit, opts, indentUnit) {
             const toks = unit.tokens.filter(t => opts.keepComments || (t.type !== 'lc' && (t.type !== 'bc' || t.hint)));
             const out = [];
@@ -1529,7 +1598,12 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
 
                 // 13) 일반 PL/SQL 문장 (변수 선언, PRAGMA, := 대입, RETURN, COMMIT, ROLLBACK, 프로시저 호출 등)
                 const { buf, next } = collectStmt(i);
-                emitLine(depth, formatInlineTokens(buf, opts));
+                const caseLines = formatPlsqlCaseExprStmt(buf, opts, indentUnit, depth);
+                if (caseLines) {
+                    caseLines.forEach(l => out.push(l));
+                } else {
+                    emitLine(depth, formatInlineTokens(buf, opts));
+                }
                 i = next;
             }
 
@@ -2745,7 +2819,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             $('out-count').textContent = countInfo(res.text);
             $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
                 ? '100KB 초과로 입력 구문 강조 자동 일시중지'
-                : 'Ctrl+Enter: 실행';
+                : '자동 변환 · Ctrl+Enter: 즉시 실행';
             $('out-title').textContent = state.mode === 'minify' ? '압축 결과' : '정렬 결과';
             if (!src.trim()) {
                 $('out-note').textContent = '대기 중';
@@ -2774,8 +2848,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
 
         function syncButtons() {
             const set = (id, on) => $(id).classList.toggle('active-toggle', !!on);
-            set('mode-format', state.mode === 'format');
-            set('mode-minify', state.mode === 'minify');
             set('kw-upper', state.kwCase === 'upper');
             set('kw-lower', state.kwCase === 'lower');
             set('kw-keep', state.kwCase === 'keep');
@@ -2785,11 +2857,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             set('style-standard', state.indentStyle === 'standard');
             set('style-tabularLeft', state.indentStyle === 'tabularLeft');
             set('style-tabularRight', state.indentStyle === 'tabularRight');
-            set('opt-andor-pos', state.andOrPos === 'before');
-            $('andor-label').textContent = state.andOrPos === 'before' ? 'AND/OR 앞' : 'AND/OR 뒤';
             set('opt-comments', state.keepComments);
-            set('opt-highlight', state.highlight);
-            set('opt-auto', state.auto);
         }
 
         function changeOption(key, value) {
@@ -2803,14 +2871,14 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             const saved = loadJson(STORAGE_KEY, null);
             if (!saved || typeof saved !== 'object') return;
             if (typeof saved.input === 'string') state.input = saved.input;
-            if (saved.mode === 'format' || saved.mode === 'minify') state.mode = saved.mode;
             if (['upper', 'lower', 'keep'].indexOf(saved.kwCase) >= 0) state.kwCase = saved.kwCase;
             if (['2', '4', 'tab'].indexOf(saved.indent) >= 0) state.indent = saved.indent;
             if (['standard', 'tabularLeft', 'tabularRight'].indexOf(saved.indentStyle) >= 0) state.indentStyle = saved.indentStyle;
-            if (saved.andOrPos === 'before' || saved.andOrPos === 'after') state.andOrPos = saved.andOrPos;
-            ['keepComments', 'highlight', 'auto'].forEach((k) => {
-                if (typeof saved[k] === 'boolean') state[k] = saved[k];
-            });
+            if (typeof saved.keepComments === 'boolean') state.keepComments = saved.keepComments;
+            state.mode = 'format';
+            state.andOrPos = 'before';
+            state.highlight = true;
+            state.auto = true;
         }
 
         function copyResult() {
@@ -2837,10 +2905,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); run(); }
         });
 
-        $('mode-format').addEventListener('click', () => changeOption('mode', 'format'));
-        $('mode-minify').addEventListener('click', () => changeOption('mode', 'minify'));
-        $('btn-run').addEventListener('click', run);
-        $('opt-auto').addEventListener('click', () => { state.auto = !state.auto; syncButtons(); scheduleSave(); if (state.auto) run(); });
         $('kw-upper').addEventListener('click', () => changeOption('kwCase', 'upper'));
         $('kw-lower').addEventListener('click', () => changeOption('kwCase', 'lower'));
         $('kw-keep').addEventListener('click', () => changeOption('kwCase', 'keep'));
@@ -2850,31 +2914,13 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         $('style-standard').addEventListener('click', () => changeOption('indentStyle', 'standard'));
         $('style-tabularLeft').addEventListener('click', () => changeOption('indentStyle', 'tabularLeft'));
         $('style-tabularRight').addEventListener('click', () => changeOption('indentStyle', 'tabularRight'));
-        $('opt-andor-pos').addEventListener('click', () => changeOption('andOrPos', state.andOrPos === 'before' ? 'after' : 'before'));
         $('opt-comments').addEventListener('click', () => changeOption('keepComments', !state.keepComments));
-        $('opt-highlight').addEventListener('click', () => {
-            state.highlight = !state.highlight;
-            syncButtons();
-            inCtrl.renderHighlight(true);
-            outViewer.renderHighlight();
-            $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
-                ? '100KB 초과로 입력 구문 강조 자동 일시중지'
-                : 'Ctrl+Enter: 실행';
-            scheduleSave();
-        });
 
         $('btn-sample').addEventListener('click', () => { setInput(SAMPLE_SQL); showToast('Oracle 9i + MyBatis 예제를 불러왔습니다.'); });
         $('btn-clear').addEventListener('click', () => { setInput(''); showToast('입력을 지웠습니다.'); });
-        $('btn-apply').addEventListener('click', () => {
-            const txt = outViewer.getText();
-            if (!txt) { showToast('가져올 결과가 없습니다.'); return; }
-            setInput(txt);
-            showToast('결과를 입력창으로 가져왔습니다.');
-        });
         bindFileOpen({
             onLoad: (content, file) => { setInput(content); showToast(file.name + ' 파일을 불러왔습니다.'); }
         });
-        $('btn-copy').addEventListener('click', copyResult);
         $('btn-copy2').addEventListener('click', copyResult);
         $('btn-download').addEventListener('click', () => {
             const txt = outViewer.getText();
