@@ -18,8 +18,10 @@ const BORDER_PALETTE_30 = SPCommon.PRESET_COLORS;
 // 신규 1차 브랜치 자동 배정 대표색 순환표
 const BRANCH_AUTO_COLORS = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#0284c7', '#dc2626', '#0d9488', '#4f46e5'];
 
-function createDefaultState() {
+function createDefaultSheetData(id = 'sh_1', name = '시트 1') {
     return {
+        id,
+        name,
         title: DEFAULT_TITLE,
         description: DEFAULT_DESC,
         layoutMode: 'both',
@@ -38,7 +40,39 @@ function createDefaultState() {
             m_b3_2: { id: 'm_b3_2', parentId: 'm_b3', text: '사용성 테스트', color: '#d97706', note: '', collapsed: false, children: [] },
             m_b4: { id: 'm_b4', parentId: 'm_root', text: '배포 및 운영', color: '#9333ea', note: '', collapsed: false, side: -1, children: ['m_b4_1'] },
             m_b4_1: { id: 'm_b4_1', parentId: 'm_b4', text: '릴리즈 및 피드백 반영', color: '#9333ea', note: '', collapsed: false, children: [] }
-        }
+        },
+        view: null
+    };
+}
+
+function createEmptyMindmapSheet(id, name) {
+    const label = name || '시트 1';
+    return {
+        id: id || ('sh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        name: label,
+        title: label,
+        description: '',
+        layoutMode: 'both',
+        routingMode: 'bezier',
+        rootId: 'm_root',
+        nodes: {
+            m_root: { id: 'm_root', parentId: null, text: label, color: '#2563eb', note: '', collapsed: false, children: [] }
+        },
+        view: null
+    };
+}
+
+function createDefaultState() {
+    const sh = createDefaultSheetData('sh_1', '시트 1');
+    return {
+        activeSheetId: sh.id,
+        sheets: [sh],
+        title: sh.title,
+        description: sh.description,
+        layoutMode: sh.layoutMode,
+        routingMode: sh.routingMode,
+        rootId: sh.rootId,
+        nodes: sh.nodes
     };
 }
 
@@ -46,24 +80,19 @@ let state = createDefaultState();
 let selectedNodeId = 'm_root';
 let view = { scale: 1, panX: 0, panY: 0 };
 let layoutMap = new Map(); // id -> { x, y, w, h, depth, side }
+let viewRestoredFromSheet = false;
 
 let undoStack = [];
 let redoStack = [];
 
-let isPanMode = false;
 let isSpacePressed = false;
 let panInfo = null;
 let dragNodeInfo = null; // { id, startClientX, startClientY, active, targetId, dropSide }
 let activeInlineEditor = null;
-let resetConfirmTimer = null;
-let toastTimer = null;
 
 // DOM 캐싱
 const viewport = document.getElementById('viewport');
 const world = document.getElementById('world');
-const docHeaderCard = document.getElementById('doc-header-card');
-const docCardTitle = document.getElementById('doc-card-title');
-const docCardDesc = document.getElementById('doc-card-desc');
 const branchesContainer = document.getElementById('branches-container');
 const dragPreviewWire = document.getElementById('drag-preview-wire');
 const nodesContainer = document.getElementById('nodes-container');
@@ -83,13 +112,9 @@ const routingIconUse = document.getElementById('routing-icon-use');
 const routingLabel = document.getElementById('routing-label');
 const btnUndo = document.getElementById('btn-undo');
 const btnRedo = document.getElementById('btn-redo');
-const btnPanMode = document.getElementById('btn-pan-mode');
-const btnThemeToggle = document.getElementById('btn-theme-toggle');
-const themeIconUse = document.getElementById('theme-icon-use');
 const btnReset = document.getElementById('btn-reset');
 const resetLabel = document.getElementById('reset-label');
 const dragGhost = document.getElementById('drag-ghost');
-const toastEl = document.getElementById('toast');
 
 const THEME_KEY = 'mindmap_theme_v1';
 let isDarkMode = false;
@@ -126,22 +151,56 @@ function getNodeVisualColors(node, depth) {
 }
 
 let themeReady = false;
-const themeCtrl = SPCommon.initTheme({
+SPCommon.initTheme({
     storageKey: THEME_KEY,
     onChange: (dark) => {
         isDarkMode = dark;
         if (themeReady) render();
     }
 });
-function applyTheme(dark, persist = true) { themeCtrl.apply(dark, persist); }
 function loadTheme() { themeReady = true; }
 
-// 로컬 저장 및 히스토리
-function saveLocal() {
-    SPCommon.saveJson(STORAGE_KEY, state);
+// 멀티 시트 워크북 유틸리티
+function getActiveMindmapSheet() {
+    if (!state || !Array.isArray(state.sheets) || state.sheets.length === 0) return null;
+    return state.sheets.find(s => s.id === state.activeSheetId) || state.sheets[0];
 }
 
-function validateLoadedState(parsed) {
+function bindActiveSheetShortcuts() {
+    const sh = getActiveMindmapSheet();
+    if (!sh) return;
+    state.activeSheetId = sh.id;
+    state.title = sh.title;
+    state.description = sh.description;
+    state.layoutMode = sh.layoutMode;
+    state.routingMode = sh.routingMode;
+    state.rootId = sh.rootId;
+    state.nodes = sh.nodes;
+}
+
+function syncActiveSheetToWorkbook() {
+    const sh = getActiveMindmapSheet();
+    if (!sh) return;
+    sh.title = state.title;
+    sh.description = state.description;
+    sh.layoutMode = state.layoutMode;
+    sh.routingMode = state.routingMode;
+    sh.rootId = state.rootId;
+    sh.nodes = state.nodes;
+    if (viewRestoredFromSheet) {
+        sh.view = { panX: view.panX, panY: view.panY, scale: view.scale };
+    }
+}
+
+function serializeWorkbook() {
+    syncActiveSheetToWorkbook();
+    return {
+        activeSheetId: state.activeSheetId,
+        sheets: state.sheets
+    };
+}
+
+function validateLoadedSheet(parsed, fallbackIdx) {
     if (!parsed || typeof parsed !== 'object' || !parsed.nodes || !parsed.rootId || !parsed.nodes[parsed.rootId]) {
         return null;
     }
@@ -166,14 +225,68 @@ function validateLoadedState(parsed) {
     const syncedDesc = rootNode.note !== '' ? rootNode.note : (typeof parsed.description === 'string' ? parsed.description : '');
     rootNode.text = syncedTitle;
     rootNode.note = syncedDesc;
+    const rawView = parsed.view && typeof parsed.view === 'object' ? parsed.view : null;
+    const cleanView = rawView && Number.isFinite(Number(rawView.scale)) && Number.isFinite(Number(rawView.panX)) && Number.isFinite(Number(rawView.panY))
+        ? {
+            scale: Math.max(0.25, Math.min(2.4, Number(rawView.scale))),
+            panX: Number(rawView.panX),
+            panY: Number(rawView.panY)
+        }
+        : null;
     return {
+        id: typeof parsed.id === 'string' && parsed.id.trim() ? parsed.id.trim() : ('sh_' + (fallbackIdx + 1)),
+        name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : ('시트 ' + (fallbackIdx + 1)),
         title: syncedTitle,
         description: syncedDesc,
         layoutMode: ['both', 'right', 'left'].includes(parsed.layoutMode) ? parsed.layoutMode : 'both',
         routingMode: parsed.routingMode === 'orthogonal' ? 'orthogonal' : 'bezier',
         rootId: parsed.rootId,
-        nodes: cleanNodes
+        nodes: cleanNodes,
+        view: cleanView
     };
+}
+
+function validateLoadedState(parsed) {
+    if (!parsed || typeof parsed !== 'object') return null;
+    let sheets = [];
+    if (Array.isArray(parsed.sheets) && parsed.sheets.length > 0) {
+        sheets = parsed.sheets.map((sh, i) => validateLoadedSheet(sh, i)).filter(Boolean);
+    } else {
+        const single = validateLoadedSheet(parsed, 0);
+        if (single) sheets = [single];
+    }
+    if (sheets.length === 0) return null;
+    const activeSheetId = sheets.some(s => s.id === parsed.activeSheetId) ? parsed.activeSheetId : sheets[0].id;
+    const active = sheets.find(s => s.id === activeSheetId) || sheets[0];
+    return {
+        activeSheetId: active.id,
+        sheets,
+        title: active.title,
+        description: active.description,
+        layoutMode: active.layoutMode,
+        routingMode: active.routingMode,
+        rootId: active.rootId,
+        nodes: active.nodes
+    };
+}
+
+function restoreActiveSheetView() {
+    const sh = getActiveMindmapSheet();
+    if (sh && sh.view && Number.isFinite(sh.view.panX) && Number.isFinite(sh.view.panY) && Number.isFinite(sh.view.scale)) {
+        view.scale = Math.max(0.25, Math.min(2.4, sh.view.scale));
+        view.panX = sh.view.panX;
+        view.panY = sh.view.panY;
+        viewRestoredFromSheet = true;
+        applyViewTransform();
+        return true;
+    }
+    viewRestoredFromSheet = false;
+    return false;
+}
+
+// 로컬 저장 및 히스토리
+function saveLocal() {
+    SPCommon.saveJson(STORAGE_KEY, serializeWorkbook());
 }
 
 function loadLocal() {
@@ -182,12 +295,13 @@ function loadLocal() {
     const validated = validateLoadedState(raw);
     if (validated) {
         state = validated;
+        bindActiveSheetShortcuts();
         selectedNodeId = state.rootId;
     }
 }
 
 function pushHistory() {
-    undoStack.push(JSON.stringify(state));
+    undoStack.push(JSON.stringify(serializeWorkbook()));
     if (undoStack.length > 60) undoStack.shift();
     redoStack = [];
     updateHistoryButtons();
@@ -200,20 +314,32 @@ function updateHistoryButtons() {
 
 function undo() {
     if (undoStack.length === 0) return;
-    redoStack.push(JSON.stringify(state));
-    state = JSON.parse(undoStack.pop());
+    redoStack.push(JSON.stringify(serializeWorkbook()));
+    const restored = validateLoadedState(JSON.parse(undoStack.pop()));
+    if (!restored) return;
+    state = restored;
+    bindActiveSheetShortcuts();
     if (selectedNodeId && !state.nodes[selectedNodeId]) selectedNodeId = state.rootId;
+    viewRestoredFromSheet = false;
     render();
+    if (!restoreActiveSheetView()) fitToScreen();
+    saveLocal();
     updateHistoryButtons();
     showToast('실행취소 (Undo)');
 }
 
 function redo() {
     if (redoStack.length === 0) return;
-    undoStack.push(JSON.stringify(state));
-    state = JSON.parse(redoStack.pop());
+    undoStack.push(JSON.stringify(serializeWorkbook()));
+    const restored = validateLoadedState(JSON.parse(redoStack.pop()));
+    if (!restored) return;
+    state = restored;
+    bindActiveSheetShortcuts();
     if (selectedNodeId && !state.nodes[selectedNodeId]) selectedNodeId = state.rootId;
+    viewRestoredFromSheet = false;
     render();
+    if (!restoreActiveSheetView()) fitToScreen();
+    saveLocal();
     updateHistoryButtons();
     showToast('다시실행 (Redo)');
 }
@@ -222,6 +348,11 @@ function redo() {
 function applyViewTransform() {
     world.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`;
     zoomDisplay.textContent = Math.round(view.scale * 100) + '%';
+    const sh = getActiveMindmapSheet();
+    if (sh) {
+        sh.view = { panX: view.panX, panY: view.panY, scale: view.scale };
+        viewRestoredFromSheet = true;
+    }
 }
 
 function clientToWorld(clientX, clientY) {
@@ -473,13 +604,8 @@ function buildBranchPath(parentBox, childBox) {
     return `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
 }
 
-// 문서 카드 및 툴바 상태 동기화
+// 툴바 상태 동기화
 function renderHeaderAndToolbar() {
-    docCardTitle.textContent = state.title && state.title.trim() ? state.title : '제목 없는 마인드맵';
-    docCardDesc.textContent = state.description && state.description.trim()
-        ? state.description
-        : '설명을 입력하려면 클릭하세요.';
-
     btnLayoutBoth.classList.toggle('active-toggle', state.layoutMode === 'both');
     btnLayoutRight.classList.toggle('active-toggle', state.layoutMode === 'right');
     btnLayoutLeft.classList.toggle('active-toggle', state.layoutMode === 'left');
@@ -498,6 +624,7 @@ function renderHeaderAndToolbar() {
 // SVG 브랜치 렌더링
 function renderBranches() {
     branchesContainer.innerHTML = '';
+    const frag = document.createDocumentFragment();
     layoutMap.forEach((childBox, id) => {
         const node = state.nodes[id];
         if (!node || !node.parentId) return;
@@ -510,13 +637,15 @@ function renderBranches() {
         path.setAttribute('stroke-width', childBox.depth === 1 ? '3' : (childBox.depth === 2 ? '2.2' : '1.8'));
         path.setAttribute('stroke-linecap', 'round');
         path.setAttribute('stroke-linejoin', 'round');
-        branchesContainer.appendChild(path);
+        frag.appendChild(path);
     });
+    branchesContainer.appendChild(frag);
 }
 
 // 노드 렌더링
 function renderNodes() {
     nodesContainer.innerHTML = '';
+    const frag = document.createDocumentFragment();
     layoutMap.forEach((box, id) => {
         const node = state.nodes[id];
         if (!node) return;
@@ -585,7 +714,7 @@ function renderNodes() {
 
         // 클릭 선택 및 드래그 재배치 시작
         el.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 || isPanMode || isSpacePressed) return;
+            if (e.button !== 0 || isSpacePressed) return;
             e.stopPropagation();
             closeInlineEditor(true);
             if (selectedNodeId !== id) {
@@ -613,8 +742,9 @@ function renderNodes() {
             openInlineEditor(id);
         });
 
-        nodesContainer.appendChild(el);
+        frag.appendChild(el);
     });
+    nodesContainer.appendChild(frag);
 }
 
 // 인라인 편집기
@@ -696,8 +826,13 @@ function renderInspector() {
 
         inspectorContent.innerHTML = `
   <div class="field">
-    <label>${isRoot ? '노드 텍스트 (문서 제목과 동기화)' : '노드 텍스트 (더블클릭 / F2 즉시 편집)'}</label>
+    <label>제목</label>
     <textarea id="insp-node-text" rows="2">${escapeHtml(node.text)}</textarea>
+  </div>
+
+  <div class="field">
+    <label>메모</label>
+    <textarea id="insp-node-note" rows="3" placeholder="상세 설명, 담당자, 일정 메모...">${escapeHtml(node.note || '')}</textarea>
   </div>
 
   <div class="field">
@@ -709,11 +844,6 @@ function renderInspector() {
   <button id="btn-apply-subtree-color" title="현재 노드 색상을 하위 ${descCount}개 노드에 일괄 적용">
     ${iconSvg('ic-palette', 'icon-sm')}하위 ${descCount}개 노드에 색상 일괄 적용
   </button>` : ''}
-
-  <div class="field">
-    <label>${isRoot ? '노드 메모 (문서 설명과 동기화)' : '노드 메모 (Note)'}</label>
-    <textarea id="insp-node-note" rows="3" placeholder="상세 설명, 담당자, 일정 메모...">${escapeHtml(node.note || '')}</textarea>
-  </div>
 
   <div class="row-2col">
     <button class="primary" id="insp-add-child">${iconSvg('ic-add-child', 'icon-sm')}자식 추가</button>
@@ -771,16 +901,22 @@ function renderInspector() {
         selectionBadge.textContent = '문서 정보';
         const totalNodes = Object.keys(state.nodes).length;
         const topBranches = state.nodes[state.rootId]?.children.length || 0;
+        const activeSheet = getActiveMindmapSheet();
 
         inspectorContent.innerHTML = `
   <div class="field">
-    <label>마인드맵 제목 (최상위 노드 텍스트와 동기화)</label>
+    <label>제목</label>
     <input type="text" id="insp-doc-title" value="${escapeHtml(state.title || '')}" placeholder="예: 2026 프로젝트 기획" />
   </div>
 
   <div class="field">
-    <label>마인드맵 설명 (최상위 노드 메모와 동기화)</label>
+    <label>메모</label>
     <textarea id="insp-doc-desc" rows="3" placeholder="마인드맵의 목적, 범위 등을 입력하세요...">${escapeHtml(state.description || '')}</textarea>
+  </div>
+
+  <div class="field">
+    <label>현재 시트 이름 (총 ${state.sheets.length}개)</label>
+    <input type="text" id="insp-sheet-name" maxlength="40" value="${escapeHtml(activeSheet ? activeSheet.name : '시트 1')}" placeholder="시트 이름 입력" />
   </div>
 
   <div class="stat-box">
@@ -803,6 +939,27 @@ function renderInspector() {
         document.getElementById('insp-doc-desc').addEventListener('input', (e) => {
             updateDocumentMeta('description', e.target.value);
         });
+        const sheetNameInput = document.getElementById('insp-sheet-name');
+        if (sheetNameInput && activeSheet) {
+            let sheetNamePushed = false;
+            sheetNameInput.addEventListener('input', (e) => {
+                const val = e.target.value.trim();
+                if (!val) return;
+                if (!sheetNamePushed) {
+                    pushHistory();
+                    sheetNamePushed = true;
+                }
+                activeSheet.name = val;
+                if (sheetTabsUI) sheetTabsUI.renderTabs();
+                saveLocal();
+            });
+            sheetNameInput.addEventListener('change', (e) => {
+                sheetNamePushed = false;
+                if (!e.target.value.trim()) {
+                    e.target.value = activeSheet.name;
+                }
+            });
+        }
     }
 }
 
@@ -830,6 +987,7 @@ function render() {
     renderBranches();
     renderNodes();
     renderInspector();
+    if (sheetTabsUI) sheetTabsUI.renderTabs();
     saveLocal();
 }
 
@@ -1078,19 +1236,23 @@ function navigateTree(key) {
 // 내보내기 (JSON / SVG / PNG / Markdown)
 function exportJSON() {
     const base = sanitizeFilename(state.title);
-    SPCommon.downloadText(`${base}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
+    SPCommon.downloadText(`${base}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(serializeWorkbook(), null, 2), 'application/json');
     showToast('JSON 파일로 저장되었습니다.');
 }
 
 function importJSONText(rawText) {
     try {
-        const validated = validateLoadedState(JSON.parse(rawText));
+        const parsed = JSON.parse(rawText);
+        const validated = validateLoadedState(parsed);
         if (!validated) throw new Error('invalid');
         pushHistory();
         state = validated;
+        bindActiveSheetShortcuts();
         selectedNodeId = state.rootId;
+        viewRestoredFromSheet = false;
         render();
-        fitToScreen();
+        if (!restoreActiveSheetView()) fitToScreen();
+        saveLocal();
         showToast(`'${state.title}' 마인드맵을 불러왔습니다.`);
     } catch (err) {
         showToast('올바른 마인드맵 JSON 파일이 아닙니다.');
@@ -1240,20 +1402,105 @@ function exportPNG() {
 function resetMindmap() {
     pushHistory();
     state = createDefaultState();
+    bindActiveSheetShortcuts();
     selectedNodeId = state.rootId;
+    viewRestoredFromSheet = false;
     render();
     fitToScreen();
     showToast('마인드맵이 기본 상태로 초기화되었습니다.');
 }
 
+// ===== 멀티 시트 관리 =====
+function addSheet() {
+    closeInlineEditor(true);
+    pushHistory();
+    syncActiveSheetToWorkbook();
+    const name = sheetTabsUI ? sheetTabsUI.getNextSheetName() : ('시트 ' + (state.sheets.length + 1));
+    const newSh = createEmptyMindmapSheet('sh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name);
+    state.sheets.push(newSh);
+    state.activeSheetId = newSh.id;
+    bindActiveSheetShortcuts();
+    selectedNodeId = state.rootId;
+    viewRestoredFromSheet = false;
+    render();
+    fitToScreen();
+    if (sheetTabsUI) sheetTabsUI.scrollTabIntoView(newSh.id);
+    showToast(`'${newSh.name}' 시트가 추가되었습니다.`);
+}
+
+function switchSheet(sheetId) {
+    if (!sheetId || sheetId === state.activeSheetId) return;
+    if (!state.sheets.some(s => s.id === sheetId)) return;
+    closeInlineEditor(true);
+    syncActiveSheetToWorkbook();
+    state.activeSheetId = sheetId;
+    bindActiveSheetShortcuts();
+    selectedNodeId = state.rootId;
+    viewRestoredFromSheet = false;
+    render();
+    if (!restoreActiveSheetView()) fitToScreen();
+    saveLocal();
+}
+
+function renameSheet(sheetId, newName) {
+    const sh = state.sheets.find(s => s.id === sheetId);
+    const clean = String(newName || '').trim();
+    if (!sh || !clean || sh.name === clean) return;
+    pushHistory();
+    sh.name = clean;
+    render();
+    showToast(`시트 이름이 '${clean}'(으)로 변경되었습니다.`);
+}
+
+function deleteSheetById(sheetId) {
+    if (state.sheets.length <= 1) {
+        showToast('시트가 1개 이하인 경우 삭제할 수 없습니다.');
+        return;
+    }
+    const idx = state.sheets.findIndex(s => s.id === sheetId);
+    if (idx < 0) return;
+    closeInlineEditor(true);
+    pushHistory();
+    syncActiveSheetToWorkbook();
+    const removed = state.sheets.splice(idx, 1)[0];
+    const wasActive = state.activeSheetId === sheetId;
+    if (wasActive) {
+        const nextIdx = Math.max(0, idx - 1);
+        state.activeSheetId = state.sheets[nextIdx].id;
+        bindActiveSheetShortcuts();
+        selectedNodeId = state.rootId;
+        viewRestoredFromSheet = false;
+    }
+    render();
+    if (wasActive && !restoreActiveSheetView()) fitToScreen();
+    if (wasActive) saveLocal();
+    showToast(`'${removed.name}' 시트가 삭제되었습니다.`);
+}
+
+const sheetTabsUI = SPCommon.createSheetTabsUI({
+    getSheets: () => state.sheets,
+    getActiveId: () => state.activeSheetId,
+    getItemSummary: (sh) => {
+        const childCount = Math.max(0, Object.keys(sh.nodes || {}).length - 1);
+        return {
+            total: childCount,
+            detail: childCount > 0 ? `하위 노드 ${childCount}개` : ''
+        };
+    },
+    onAdd: addSheet,
+    onSwitch: switchSheet,
+    onRename: renameSheet,
+    onDelete: deleteSheetById
+});
+
 // 뷰포트 포인터 이벤트 (팬 + 빈 영역 클릭)
 viewport.addEventListener('contextmenu', (e) => e.preventDefault());
 
 viewport.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#doc-header-card') || e.target.closest('.inline-editor')) return;
+    if (e.target.closest('.inline-editor')) return;
     closeInlineEditor(true);
 
-    if (e.button === 2 || isPanMode || isSpacePressed) {
+    if (e.button === 2 || isSpacePressed) {
         panInfo = {
             startX: e.clientX - view.panX,
             startY: e.clientY - view.panY
@@ -1326,7 +1573,7 @@ window.addEventListener('pointerup', () => {
     if (panInfo) {
         panInfo = null;
         viewport.classList.remove('panning');
-        if (!isPanMode && !isSpacePressed) viewport.classList.remove('pan-mode');
+        if (!isSpacePressed) viewport.classList.remove('pan-mode');
     }
     if (dragNodeInfo) {
         const info = dragNodeInfo;
@@ -1381,6 +1628,10 @@ window.addEventListener('keydown', (e) => {
         e.preventDefault();
         navigateTree(e.key);
     } else if (e.key === 'Escape') {
+        if (sheetTabsUI && sheetTabsUI.isDeleteModalOpen()) {
+            sheetTabsUI.closeDeleteModal();
+            return;
+        }
         selectedNodeId = null;
         renderNodes();
         renderHeaderAndToolbar();
@@ -1391,22 +1642,11 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') {
         isSpacePressed = false;
-        if (!isPanMode && !panInfo) viewport.classList.remove('pan-mode');
+        if (!panInfo) viewport.classList.remove('pan-mode');
     }
 });
 
-// 상단 툴바 & 문서 카드 이벤트 연결
-docHeaderCard.addEventListener('pointerdown', (e) => e.stopPropagation());
-docHeaderCard.addEventListener('click', () => {
-    selectedNodeId = null;
-    inspector.classList.remove('collapsed');
-    renderNodes();
-    renderHeaderAndToolbar();
-    renderInspector();
-    const titleInp = document.getElementById('insp-doc-title');
-    if (titleInp) titleInp.focus();
-});
-
+// 상단 툴바 이벤트 연결
 btnAddChild.addEventListener('click', () => addChildNode(selectedNodeId || state.rootId, true));
 btnAddSibling.addEventListener('click', () => addSiblingNode(selectedNodeId || state.rootId, true));
 btnToggleCollapse.addEventListener('click', () => { if (selectedNodeId) toggleNodeCollapse(selectedNodeId); });
@@ -1435,13 +1675,8 @@ btnUndo.addEventListener('click', undo);
 btnRedo.addEventListener('click', redo);
 document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(view.scale + 0.15));
 document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(view.scale - 0.15));
+zoomDisplay.addEventListener('click', () => setZoom(1));
 document.getElementById('btn-fit').addEventListener('click', fitToScreen);
-
-btnPanMode.addEventListener('click', () => {
-    isPanMode = !isPanMode;
-    btnPanMode.classList.toggle('active-toggle', isPanMode);
-    viewport.classList.toggle('pan-mode', isPanMode);
-});
 
 SPCommon.bindInspectorToggle({ collapseBreakpoint: 0 });
 
@@ -1457,4 +1692,6 @@ loadTheme();
 loadLocal();
 updateHistoryButtons();
 render();
-requestAnimationFrame(fitToScreen);
+requestAnimationFrame(() => {
+    if (!restoreActiveSheetView()) fitToScreen();
+});

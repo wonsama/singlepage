@@ -10,35 +10,10 @@ body {
     user-select: none;
 }
 
-#viewport {
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-    background-color: var(--bg-canvas);
-    cursor: default;
-}
-
-#viewport.pan-mode {
-    cursor: grab;
-}
-
-#viewport.pan-mode.panning {
-    cursor: grabbing;
-}
-
-/* 20px 격자 월드 스테이지 */
+/* 월드 스테이지 크기 (기본 뷰포트·격자는 common.css 사용) */
 #world {
-    position: absolute;
-    top: 0;
-    left: 0;
     width: 4400px;
     height: 3400px;
-    transform-origin: 0 0;
-    background-color: var(--bg-canvas);
-    background-image:
-        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
-    background-size: 20px 20px;
 }
 
 /* SVG 브랜치 연결선 레이어 */

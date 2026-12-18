@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>4_mindmap</title>
     <meta name="application-name" content="4_mindmap" />
-    <meta name="sp-updated" content="2026-12-16" />
-    <meta name="sp-version" content="0.3.1" />
+    <meta name="sp-updated" content="2026-12-19" />
+    <meta name="sp-version" content="0.4.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./4_mindmap.css" />
 </head>
@@ -15,26 +15,26 @@
 <body>
     <!-- 상단 그룹형 컴팩트 툴바 -->
     <header>
-        <!-- Node 추가 그룹 -->
-        <section class="toolbar-section" aria-label="Node 추가">
-            <div class="toolbar-section-title">Node 추가</div>
+        <!-- 노드 그룹 -->
+        <section class="toolbar-section" aria-label="노드">
+            <div class="toolbar-section-title">노드</div>
             <div class="toolbar-group">
-                <button class="primary" id="btn-add-child" title="선택 노드에 하위 자식 노드 추가 (Tab)"><svg class="icon"
+                <button class="btn-add" id="btn-add-child" title="선택 노드에 하위 자식 노드 추가 (Tab)"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-add-child" />
                     </svg>자식</button>
-                <button class="primary" id="btn-add-sibling" title="선택 노드와 같은 레벨의 형제 노드 추가 (Enter)"><svg class="icon"
+                <button class="btn-add" id="btn-add-sibling" title="선택 노드와 같은 레벨의 형제 노드 추가 (Enter)"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-add" />
                     </svg>형제</button>
-                <button class="icon-only" id="btn-toggle-collapse" title="선택 노드 하위 접기/펼치기 (C)"
+                <button id="btn-toggle-collapse" title="선택 노드 하위 접기/펼치기 (C)"
                     aria-label="브랜치 접기/펼치기"><svg class="icon" aria-hidden="true">
                         <use href="#ic-unfold" />
-                    </svg></button>
-                <button class="danger icon-only" id="btn-delete-node" title="선택 노드 및 하위 삭제 (Del)"
+                    </svg>접기/펼치기</button>
+                <button class="danger" id="btn-delete-node" title="선택 노드 및 하위 삭제 (Del)"
                     aria-label="선택 노드 삭제"><svg class="icon" aria-hidden="true">
                         <use href="#ic-delete" />
-                    </svg></button>
+                    </svg>삭제</button>
             </div>
         </section>
 
@@ -42,24 +42,30 @@
         <section class="toolbar-section" aria-label="배치">
             <div class="toolbar-section-title">배치</div>
             <div class="toolbar-group">
-                <button id="btn-layout-both" title="양방향(좌우 균형) 배치"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-layout-both" />
-                    </svg>양방향</button>
-                <button id="btn-layout-right" title="우측 트리 배치"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-layout-right" />
-                    </svg>우측</button>
-                <button id="btn-layout-left" title="좌측 트리 배치"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-layout-left" />
-                    </svg>좌측</button>
+                <div class="btn-radio-group" role="group" aria-label="배치 방향">
+                    <button id="btn-layout-both" title="양방향(좌우 균형) 배치"><svg class="icon" aria-hidden="true">
+                            <use href="#ic-layout-both" />
+                        </svg>양방향</button>
+                    <button id="btn-layout-right" title="우측 트리 배치"><svg class="icon" aria-hidden="true">
+                            <use href="#ic-layout-right" />
+                        </svg>우측</button>
+                    <button id="btn-layout-left" title="좌측 트리 배치"><svg class="icon" aria-hidden="true">
+                            <use href="#ic-layout-left" />
+                        </svg>좌측</button>
+                </div>
                 <div class="sub-divider"></div>
-                <button class="icon-only" id="btn-expand-all" title="모든 브랜치 펼치기" aria-label="모두 펼치기"><svg class="icon"
+                <button id="btn-expand-all" title="모든 브랜치 펼치기" aria-label="모두 펼치기"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-expand-all" />
-                    </svg></button>
-                <button class="icon-only" id="btn-collapse-all" title="1차 브랜치 하위 모두 접기" aria-label="모두 접기"><svg
+                    </svg>전체 펼침</button>
+                <button id="btn-collapse-all" title="1차 브랜치 하위 모두 접기" aria-label="모두 접기"><svg
                         class="icon" aria-hidden="true">
                         <use href="#ic-collapse-all" />
-                    </svg></button>
+                    </svg>전체 접힘</button>
+                <div class="sub-divider"></div>
+                <button id="btn-routing-toggle" title="브랜치 연결선 스타일 전환 (곡선/직교선)"><svg class="icon" aria-hidden="true">
+                        <use id="routing-icon-use" href="#ic-route-curve" />
+                    </svg><span id="routing-label">곡선</span></button>
             </div>
         </section>
 
@@ -68,10 +74,10 @@
             <div class="toolbar-section-title">저장</div>
             <div class="toolbar-group">
                 <button id="btn-export-json" title="현재 마인드맵을 JSON 파일로 저장"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-download" />
+                        <use href="#ic-save" />
                     </svg>SAVE</button>
                 <button id="btn-import-json" title="JSON 파일에서 마인드맵 불러오기"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-upload-file" />
+                        <use href="#ic-folder-open" />
                     </svg>LOAD</button>
                 <input type="file" id="file-input" accept=".json" style="display:none" />
                 <button id="btn-export-svg" title="SVG 벡터 이미지로 저장"><svg class="icon" aria-hidden="true">
@@ -90,41 +96,36 @@
         <section class="toolbar-section" aria-label="기타">
             <div class="toolbar-section-title">기타</div>
             <div class="toolbar-group">
-                <button id="btn-routing-toggle" title="브랜치 연결선 스타일 전환 (곡선/직교선)"><svg class="icon" aria-hidden="true">
-                        <use id="routing-icon-use" href="#ic-route-curve" />
-                    </svg><span id="routing-label">곡선</span></button>
-                <div class="sub-divider"></div>
-                <button class="icon-only" id="btn-undo" title="실행취소 (Ctrl+Z)" aria-label="실행취소"><svg class="icon"
+                <button id="btn-undo" title="실행취소 (Ctrl+Z)" aria-label="실행취소"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-undo" />
-                    </svg></button>
-                <button class="icon-only" id="btn-redo" title="다시실행 (Ctrl+Y)" aria-label="다시실행"><svg class="icon"
+                    </svg>실행취소</button>
+                <button id="btn-redo" title="다시실행 (Ctrl+Y)" aria-label="다시실행"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-redo" />
-                    </svg></button>
+                    </svg>다시실행</button>
                 <div class="sub-divider"></div>
-                <button class="icon-only" id="btn-zoom-out" title="축소" aria-label="축소"><svg class="icon"
+                <button id="btn-zoom-out" title="축소" aria-label="축소"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-zoom-out" />
-                    </svg></button>
-                <span class="zoom-badge" id="zoom-display">100%</span>
-                <button class="icon-only" id="btn-zoom-in" title="확대" aria-label="확대"><svg class="icon"
+                    </svg>축소</button>
+                <span class="zoom-badge" id="zoom-display" title="클릭 시 100% 초기화">100%</span>
+                <button id="btn-zoom-in" title="확대" aria-label="확대"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-zoom-in" />
-                    </svg></button>
-                <button class="icon-only" id="btn-fit" title="전체 마인드맵 화면 맞춤 (Fit)" aria-label="화면 맞춤"><svg class="icon"
+                    </svg>확대</button>
+                <button id="btn-fit" title="전체 마인드맵 화면 맞춤 (Fit)" aria-label="화면 맞춤"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-fit-screen" />
-                    </svg></button>
-                <button class="icon-only" id="btn-pan-mode" title="화면 이동 모드 전환 (또는 마우스 우클릭 드래그 / Space+드래그)"
-                    aria-label="화면 이동 모드"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-pan-tool" />
-                    </svg></button>
+                    </svg>화면 맞춤</button>
                 <div class="sub-divider"></div>
-                <button class="icon-only" id="btn-theme-toggle" title="다크 모드로 전환" aria-label="다크/라이트 테마 전환"><svg
+                <button type="button" id="btn-maximize" title="메인 화면 최대화 (Alt+M)" aria-label="최대화"><svg class="icon" aria-hidden="true">
+                        <use href="#ic-maximize" />
+                    </svg>최대화</button>
+                <button id="btn-theme-toggle" title="테마 전환 (다크/라이트)" aria-label="테마 전환 (다크/라이트)"><svg
                         class="icon" aria-hidden="true">
                         <use id="theme-icon-use" href="#ic-dark-mode" />
-                    </svg></button>
+                    </svg>테마</button>
                 <button class="danger" id="btn-reset" title="마인드맵 기본 상태로 초기화"><svg class="icon" aria-hidden="true">
                         <use href="#ic-restart" />
                     </svg><span id="reset-label">초기화</span></button>
@@ -134,28 +135,27 @@
 
     <!-- 메인 작업 공간 -->
     <div class="workspace">
-        <div id="viewport">
-            <!-- 캔버스 좌측 상단 문서 정보 카드 -->
-            <div id="doc-header-card" title="클릭하여 마인드맵 제목과 설명을 편집합니다">
-                <div class="doc-card-header">
-                    <div id="doc-card-title">업무 기획 마인드맵</div>
-                    <span class="doc-edit-pill"><svg class="icon icon-sm" aria-hidden="true">
-                            <use href="#ic-edit" />
-                        </svg>문서 설정</span>
+        <div class="main-stage-col">
+            <div id="viewport">
+                <div id="world">
+                    <!-- 브랜치 연결선 레이어 -->
+                    <svg id="branch-layer">
+                        <g id="branches-container"></g>
+                        <path id="drag-preview-wire" fill="none" stroke="#10b981" stroke-width="2.4" stroke-dasharray="6,4"
+                            style="display:none; pointer-events:none;" />
+                    </svg>
+
+                    <!-- 노드 레이어 -->
+                    <div id="nodes-container"></div>
                 </div>
-                <div id="doc-card-desc">핵심 주제에서 세부 실행 항목까지 구조화하는 업무용 마인드맵</div>
             </div>
 
-            <div id="world">
-                <!-- 브랜치 연결선 레이어 -->
-                <svg id="branch-layer">
-                    <g id="branches-container"></g>
-                    <path id="drag-preview-wire" fill="none" stroke="#10b981" stroke-width="2.4" stroke-dasharray="6,4"
-                        style="display:none; pointer-events:none;" />
-                </svg>
-
-                <!-- 노드 레이어 -->
-                <div id="nodes-container"></div>
+            <!-- 하단 엑셀 스타일 시트 탭 바 -->
+            <div id="sheet-tabs-bar" role="tablist" aria-label="시트 탭">
+                <button type="button" class="sheet-add-btn" id="btn-add-sheet" title="새 시트 추가" aria-label="새 시트 추가"><svg class="icon" aria-hidden="true">
+                        <use href="#ic-add" />
+                    </svg></button>
+                <div id="sheet-tabs-list"></div>
             </div>
         </div>
 
@@ -167,6 +167,23 @@
             </div>
             <div id="inspector-content"></div>
         </aside>
+    </div>
+
+    <!-- 시트 삭제 확인 모달 -->
+    <div class="modal-overlay" id="sheet-delete-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-delete-title">
+        <div class="confirm-card">
+            <div class="confirm-header">
+                <span class="confirm-title" id="sheet-delete-title">시트 삭제 확인</span>
+                <button type="button" class="confirm-close" id="btn-sheet-del-x" title="닫기" aria-label="닫기"><svg class="icon icon-sm" aria-hidden="true">
+                        <use href="#ic-close" />
+                    </svg></button>
+            </div>
+            <div class="confirm-body" id="sheet-delete-msg"></div>
+            <div class="confirm-actions">
+                <button type="button" id="btn-sheet-del-cancel">취소</button>
+                <button type="button" class="danger" id="btn-sheet-del-confirm">삭제</button>
+            </div>
+        </div>
     </div>
 
     <div id="drag-ghost"></div>
