@@ -93,6 +93,10 @@ singlepage/
   node .agents/scripts/minify_html.mjs --all --if-stale
   ```
 - 스크립트는 `common.svg -> common.js` 자동 동기화, `common/apps.js` 앱 매니페스트 자동 갱신(`index.html` 신규 앱 자동 추가), 원격 외부 의존성 검사(로컬 `../common/*` 허용), `esbuild` AST 압축(오프라인 시 내장 fallback), `node --check` 구문 검증, DOM/SVG ID 일치 검증을 자동으로 수행합니다.
+- **원본 단일 검증 원칙 (중복 테스트 생략)**:
+  - 기능·로직·VM 검증은 **원본 소스(`.html`, `.css`, `.js`) 기준으로 1회만 수행**합니다.
+  - `.min.*` 파일은 `.agents/scripts/minify_html.mjs` 실행(생성 + 내장 `node --check` / ID 일치 / 외부 의존성 검증)으로 마무리하며, 에이전트가 `.min.*` 파일을 다시 읽거나 별도 VM·정규식 테스트를 중복 수행하지 않습니다.
+  - 단, `minify_html.mjs` 자체를 수정했거나 전역 함수 노출·`<script>` 로딩 구조를 변경한 경우에만 예외적으로 `.min.*` 동작을 확인합니다.
 - `.agents/scripts/`는 개발 보조 빌드 도구이며, 생성 결과물(`common/` + `<N>_<name>/`)은 모두 외부 네트워크 의존성 없이 `file://` 로컬 실행을 유지해야 합니다.
 
 ### `info.json` 기본 형식

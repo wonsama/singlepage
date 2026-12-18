@@ -159,3 +159,5 @@ vite.config.ts.timestamp-*
 # macOS
 .DS_Store
 
+.agents/scripts/z85-io/*
+.agents/scripts/z85-codec.config.json

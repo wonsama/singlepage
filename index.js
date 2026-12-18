@@ -10,7 +10,17 @@ const STATE_KEY = 'singlepage_hub_state_v1';
 
 const apps = Array.isArray(window.SP_APPS) ? window.SP_APPS : [];
 const appMap = new Map(apps.map(a => [a.id, a]));
+const appOrder = new Map(apps.map((a, idx) => [a.id, typeof a.num === 'number' ? a.num : idx]));
 const framePool = new Map(); // appId -> HTMLIFrameElement
+const maximizedFrames = new Set(); // appId set currently maximized
+
+function syncHubMaximize() {
+    document.body.classList.toggle('hub-maximized', Boolean(hub.activeId && maximizedFrames.has(hub.activeId)));
+}
+
+function sortOpenTabs() {
+    hub.openTabs.sort((a, b) => (appOrder.get(a) ?? 9999) - (appOrder.get(b) ?? 9999));
+}
 
 const railEl = $('activity-rail');
 const railListEl = $('rail-list');
@@ -83,7 +93,10 @@ function ensureIframe(app) {
         iframe.className = 'app-frame';
         iframe.dataset.appId = app.id;
         iframe.title = `${app.name} - ${app.title || app.name}`;
-        iframe.addEventListener('load', () => postThemeToFrame(iframe, themeCtrl.isDark()));
+        iframe.addEventListener('load', () => {
+            postThemeToFrame(iframe, themeCtrl.isDark());
+            if (maximizedFrames.delete(app.id)) syncHubMaximize();
+        });
         iframe.src = targetSrc;
         iframe.dataset.loadedSrc = targetSrc;
         iframeStageEl.appendChild(iframe);
@@ -101,10 +114,12 @@ function openApp(appId, opts) {
     if (!app) return;
     if (!hub.openTabs.includes(app.id)) {
         hub.openTabs.push(app.id);
+        sortOpenTabs();
     }
     hub.activeId = app.id;
     ensureIframe(app);
     syncFrames();
+    syncHubMaximize();
     renderRail();
     renderTabs();
     updateHeaderMeta();
@@ -126,6 +141,7 @@ function closeTab(appId) {
         frame.remove();
         framePool.delete(appId);
     }
+    maximizedFrames.delete(appId);
 
     if (hub.activeId === appId) {
         const nextId = hub.openTabs[Math.min(idx, hub.openTabs.length - 1)] || hub.openTabs[0];
@@ -135,6 +151,7 @@ function closeTab(appId) {
         updateLocationHash(nextId);
     }
     syncFrames();
+    syncHubMaximize();
     renderRail();
     renderTabs();
     updateHeaderMeta();
@@ -151,9 +168,11 @@ function closeOtherTabs() {
             frame.remove();
             framePool.delete(id);
         }
+        maximizedFrames.delete(id);
     });
     hub.openTabs = [keep];
     syncFrames();
+    syncHubMaximize();
     renderRail();
     renderTabs();
     updateHeaderMeta();
@@ -167,6 +186,8 @@ function reloadActiveTab() {
     const frame = framePool.get(app.id);
     const targetSrc = getAppTargetPath(app);
     if (frame) {
+        maximizedFrames.delete(app.id);
+        syncHubMaximize();
         // file:// 안전 리로드: contentWindow 접근 없이 src 재할당
         frame.src = 'about:blank';
         setTimeout(() => {
@@ -220,9 +241,10 @@ function renderRail() {
         return;
     }
 
+    const openSet = new Set(hub.openTabs);
     railListEl.innerHTML = list.map(app => {
         const isActive = app.id === hub.activeId;
-        const isOpen = hub.openTabs.includes(app.id);
+        const isOpen = openSet.has(app.id);
         const shortcut = app.num >= 1 && app.num <= 9 ? ` [Alt+${app.num}]` : '';
         const tip = `${app.name}${app.title && app.title !== app.name ? ' · ' + app.title : ''} (v${app.version})${shortcut}`;
         return `
@@ -241,10 +263,6 @@ function renderRail() {
                 </span>
             </button>`;
     }).join('');
-
-    railListEl.querySelectorAll('.rail-item[data-app-id]').forEach(btn => {
-        btn.addEventListener('click', () => openApp(btn.dataset.appId));
-    });
 }
 
 function renderTabs() {
@@ -265,38 +283,46 @@ function renderTabs() {
             </div>`;
     }).join('');
 
-    tabStripEl.querySelectorAll('.hub-tab[data-tab-id]').forEach(tabEl => {
-        const id = tabEl.dataset.tabId;
-        tabEl.addEventListener('click', (e) => {
-            if (e.target.closest('.tab-close')) return;
-            openApp(id);
-        });
-        tabEl.addEventListener('auxclick', (e) => {
-            if (e.button === 1) {
-                e.preventDefault();
-                closeTab(id);
-            }
-        });
-        tabEl.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openApp(id);
-            }
-        });
-    });
-
-    tabStripEl.querySelectorAll('.tab-close[data-close-tab]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeTab(btn.dataset.closeTab);
-        });
-    });
-
     const activeTab = tabStripEl.querySelector('.hub-tab.active');
     if (activeTab && typeof activeTab.scrollIntoView === 'function') {
         activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 }
+
+// 이벤트 위임 (레일/탭 재렌더 시 리스너 중복 등록 방지)
+railListEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.rail-item[data-app-id]');
+    if (btn) openApp(btn.dataset.appId);
+});
+
+tabStripEl.addEventListener('click', (e) => {
+    const closeBtn = e.target.closest('.tab-close[data-close-tab]');
+    if (closeBtn) {
+        e.stopPropagation();
+        closeTab(closeBtn.dataset.closeTab);
+        return;
+    }
+    const tabEl = e.target.closest('.hub-tab[data-tab-id]');
+    if (tabEl) openApp(tabEl.dataset.tabId);
+});
+
+tabStripEl.addEventListener('auxclick', (e) => {
+    if (e.button !== 1) return;
+    const tabEl = e.target.closest('.hub-tab[data-tab-id]');
+    if (tabEl) {
+        e.preventDefault();
+        closeTab(tabEl.dataset.tabId);
+    }
+});
+
+tabStripEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const tabEl = e.target.closest('.hub-tab[data-tab-id]');
+    if (tabEl) {
+        e.preventDefault();
+        openApp(tabEl.dataset.tabId);
+    }
+});
 
 // 이벤트 바인딩
 btnRailToggle.addEventListener('click', () => {
@@ -317,6 +343,20 @@ btnOpenExternal.addEventListener('click', () => {
     const app = appMap.get(hub.activeId);
     if (!app) return;
     window.open(getAppTargetPath(app), '_blank', 'noopener');
+});
+
+window.addEventListener('message', (e) => {
+    const msg = e && e.data;
+    if (!msg || msg.type !== 'sp-maximize-sync') return;
+    let sourceAppId = null;
+    framePool.forEach((frame, id) => {
+        if (frame && frame.contentWindow === e.source) sourceAppId = id;
+    });
+    const targetId = sourceAppId || hub.activeId;
+    if (!targetId) return;
+    if (msg.maximized) maximizedFrames.add(targetId);
+    else maximizedFrames.delete(targetId);
+    syncHubMaximize();
 });
 
 window.addEventListener('hashchange', () => {
@@ -380,6 +420,7 @@ function bootstrap() {
     if (hub.openTabs.length === 0) {
         hub.openTabs = [apps[0].id];
     }
+    sortOpenTabs();
     if (!hub.activeId || !hub.openTabs.includes(hub.activeId)) {
         hub.activeId = hub.openTabs[0];
     }

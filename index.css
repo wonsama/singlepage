@@ -523,3 +523,9 @@ button.rail-item.active:hover:not(:disabled) {
         display: none;
     }
 }
+
+/* 앱 내부 최대화 연동 시 허브 레일·탭 바 숨김 */
+body.hub-maximized #activity-rail,
+body.hub-maximized #tab-bar {
+    display: none !important;
+}
