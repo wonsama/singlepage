@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>1_erd</title>
     <meta name="application-name" content="1_erd" />
-    <meta name="sp-updated" content="2026-12-17" />
-    <meta name="sp-version" content="0.3.0" />
+    <meta name="sp-updated" content="2026-12-19" />
+    <meta name="sp-version" content="0.4.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./1_erd.css" />
 </head>
@@ -20,26 +20,30 @@
         <section class="toolbar-section" aria-label="보기 및 연결 기준">
             <div class="toolbar-section-title">보기 · 연결</div>
             <div class="toolbar-group">
-                <button id="mode-btn-name" class="active-toggle" title="테이블 및 컬럼을 필드명(물리명)으로 표시"><svg class="icon"
-                        aria-hidden="true">
-                        <use href="#ic-badge" />
-                    </svg>필드명</button>
-                <button id="mode-btn-comment" title="테이블 및 컬럼을 코멘트(논리명)로 표시 (미입력 시 필드명 표시)">코멘트</button>
+                <div class="btn-radio-group" role="group" aria-label="표시 기준">
+                    <button id="mode-btn-name" class="active-toggle" title="테이블 및 컬럼을 필드명(물리명)으로 표시"><svg class="icon"
+                            aria-hidden="true">
+                            <use href="#ic-badge" />
+                        </svg>필드명</button>
+                    <button id="mode-btn-comment" title="테이블 및 컬럼을 코멘트(논리명)로 표시 (미입력 시 필드명 표시)">코멘트</button>
+                </div>
                 <div class="sub-divider"></div>
-                <button id="rel-btn-fk" class="active-toggle" title="FK 제약조건 기준으로 테이블 관계선 연결"><svg class="icon"
-                        aria-hidden="true">
-                        <use href="#ic-link" />
-                    </svg>FK</button>
-                <button id="rel-btn-id" title="~ID로 끝나는 동일 필드명 기준으로 모든 테이블 연결">ID</button>
-                <button id="rel-btn-custom"
-                    title="필드 우측 + 에서 드래그해 직접 연결 · 선 클릭 또는 우측 패널에서 삭제 (기본 연결 없음)">CUSTOM</button>
+                <div class="btn-radio-group" role="group" aria-label="연결 기준">
+                    <button id="rel-btn-fk" class="active-toggle" title="FK 제약조건 기준으로 테이블 관계선 연결"><svg class="icon"
+                            aria-hidden="true">
+                            <use href="#ic-link" />
+                        </svg>FK</button>
+                    <button id="rel-btn-id" title="~ID로 끝나는 동일 필드명 기준으로 모든 테이블 연결">ID</button>
+                    <button id="rel-btn-custom"
+                        title="필드 우측 + 에서 드래그해 직접 연결 · 선 클릭 또는 우측 패널에서 삭제 (기본 연결 없음)">CUSTOM</button>
+                </div>
                 <div class="sub-divider"></div>
-                <button id="btn-routing-toggle" title="연결선 스타일 전환 (곡선 ↔ 직교 꺾은선)"><svg class="icon"
+                <button class="btn-toggle" id="btn-routing-toggle" title="연결선 스타일 전환 (곡선 ↔ 직교 꺾은선)"><svg class="icon"
                         aria-hidden="true">
                         <use id="routing-icon-use" href="#ic-route-curve" />
                     </svg><span id="routing-label">곡선</span></button>
                 <div class="sub-divider"></div>
-                <button id="btn-field-visibility"
+                <button class="btn-toggle" id="btn-field-visibility"
                     title="필드 SHOW / HIDE: 현재 연결 기준(FK/ID/CUSTOM)으로 연결된 필드가 없는 필드를 테이블에서 숨깁니다"><svg class="icon"
                         aria-hidden="true">
                         <use id="field-vis-icon-use" href="#ic-visibility" />
@@ -51,17 +55,22 @@
         <section class="toolbar-section" aria-label="데이터 및 배치">
             <div class="toolbar-section-title">데이터 · 배치</div>
             <div class="toolbar-group">
-                <button class="oracle-btn" id="btn-oracle" title="Oracle 9i 조회 SQL 생성 및 Orange 결과로 테이블 추가"><svg
+                <button class="btn-add" id="btn-oracle" title="Oracle 9i 조회 SQL 생성 및 Orange 결과로 테이블 추가"><svg
                         class="icon" aria-hidden="true">
                         <use href="#ic-add" />
                     </svg>테이블 추가</button>
-                <button class="zone-btn" id="btn-add-zone" title="영역 박스 추가 (선택 테이블이 있으면 자동으로 감쌉니다)"><svg
+                <button class="btn-add dashed" id="btn-add-zone" title="영역 박스 추가 (선택 테이블이 있으면 자동으로 감쌉니다)"><svg
                         class="icon" aria-hidden="true">
                         <use href="#ic-node-zone" />
                     </svg>영역 추가</button>
-                <button id="btn-auto-layout" title="현재 연결 기준으로 연관 테이블을 인접하게 자동 배치"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-auto-layout" />
-                    </svg>자동 정렬</button>
+                <div class="sub-divider"></div>
+                <div class="move-sheet-group" role="group" aria-label="다른 시트로 이동">
+                    <select id="sel-move-sheet" title="이동할 대상 시트 선택" aria-label="이동할 대상 시트"></select>
+                    <button id="btn-move-sheet" title="선택된 테이블 또는 영역(내부 테이블 포함)을 대상 시트로 이동"><svg
+                            class="icon" aria-hidden="true">
+                            <use href="#ic-arrow-forward" />
+                        </svg>이동</button>
+                </div>
             </div>
         </section>
 
@@ -70,10 +79,10 @@
             <div class="toolbar-section-title">저장</div>
             <div class="toolbar-group">
                 <button id="btn-export-json" title="현재 ERD 데이터를 JSON 파일로 저장"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-download" />
+                        <use href="#ic-save" />
                     </svg>SAVE</button>
                 <button id="btn-import-json" title="JSON 파일에서 ERD 불러오기"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-upload-file" />
+                        <use href="#ic-folder-open" />
                     </svg>LOAD</button>
                 <input type="file" id="file-input" accept=".json" style="display:none" />
                 <button id="btn-export-svg" title="전체 ERD를 벡터 SVG 이미지로 저장"><svg class="icon" aria-hidden="true">
@@ -89,28 +98,36 @@
         <section class="toolbar-section" aria-label="기타">
             <div class="toolbar-section-title">기타</div>
             <div class="toolbar-group">
-                <button class="icon-only" id="btn-zoom-out" title="축소" aria-label="축소"><svg class="icon"
+                <button id="btn-undo" title="실행 취소 (Ctrl+Z)" aria-label="실행취소" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#ic-undo" />
+                    </svg>실행취소</button>
+                <button id="btn-redo" title="다시 실행 (Ctrl+Y / Ctrl+Shift+Z)" aria-label="다시실행" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#ic-redo" />
+                    </svg>다시실행</button>
+                <div class="sub-divider"></div>
+                <button id="btn-zoom-out" title="축소" aria-label="축소"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-zoom-out" />
-                    </svg></button>
+                    </svg>축소</button>
                 <span class="zoom-badge" id="zoom-level" title="클릭 시 100% 초기화">100%</span>
-                <button class="icon-only" id="btn-zoom-in" title="확대" aria-label="확대"><svg class="icon"
+                <button id="btn-zoom-in" title="확대" aria-label="확대"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-zoom-in" />
-                    </svg></button>
-                <button class="icon-only" id="btn-fit" title="전체 테이블 화면 맞춤 (Fit)" aria-label="화면 맞춤"><svg class="icon"
+                    </svg>확대</button>
+                <button id="btn-fit" title="전체 테이블 화면 맞춤 (Fit)" aria-label="화면 맞춤"><svg class="icon"
                         aria-hidden="true">
                         <use href="#ic-fit-screen" />
-                    </svg></button>
-                <button class="icon-only" id="btn-pan-mode" title="화면 이동(Pan) 모드 전환 (우클릭 또는 Space+드래그 가능)"
-                    aria-label="화면 이동 모드"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-pan-tool" />
-                    </svg></button>
+                    </svg>화면 맞춤</button>
                 <div class="sub-divider"></div>
-                <button class="icon-only" id="btn-theme-toggle" title="다크/라이트 테마 전환" aria-label="다크/라이트 테마 전환"><svg
+                <button type="button" id="btn-maximize" title="메인 화면 최대화 (Alt+M)" aria-label="최대화"><svg class="icon" aria-hidden="true">
+                        <use href="#ic-maximize" />
+                    </svg>최대화</button>
+                <button id="btn-theme-toggle" title="테마 전환 (다크/라이트)" aria-label="테마 전환 (다크/라이트)"><svg
                         class="icon" aria-hidden="true">
                         <use id="theme-icon-use" href="#ic-dark-mode" />
-                    </svg></button>
+                    </svg>테마</button>
                 <button class="danger" id="btn-reset" title="초기 샘플 ERD 데이터로 복원"><svg class="icon" aria-hidden="true">
                         <use href="#ic-restart" />
                     </svg><span id="reset-label">초기화</span></button>
@@ -118,33 +135,32 @@
         </section>
     </header>
 
-    <!-- 메인 작업 공간 (중앙 ERD 캔버스 + 우측 속성/문서 패널) -->
+    <!-- 메인 작업 공간 (중앙 ERD 캔버스 + 하단 시트 탭 바 + 우측 속성/문서 패널) -->
     <div class="workspace">
-        <div id="canvas-container">
-            <!-- 좌측 상단 문서 제목 및 설명 카드 -->
-            <div id="doc-header-card" title="클릭하여 ERD 제목과 설명을 편집합니다">
-                <div class="doc-card-header">
-                    <div id="doc-card-title">ERD 데이터 모델</div>
-                    <span class="doc-edit-pill"><svg class="icon icon-sm" aria-hidden="true">
-                            <use href="#ic-edit" />
-                        </svg>문서 설정</span>
-                </div>
-                <div id="doc-card-desc">테이블 구조와 연관 관계를 시각화하는 업무용 ERD</div>
+        <div class="main-stage-col">
+            <div id="canvas-container">
+                <!-- 컨텐츠 영역 맨 아랫줄 연관 테이블 메모 한줄 입력 바 (테이블 선택 시 표시) -->
+                <section id="relation-memo-bar" aria-label="연관 테이블 메모">
+                    <div class="relation-memo-meta" id="relation-memo-meta">
+                        <span class="relation-memo-title"><svg class="icon icon-sm" aria-hidden="true">
+                                <use href="#ic-note" />
+                            </svg>연관 메모</span>
+                        <span class="relation-memo-badge" id="relation-memo-badge">0개</span>
+                    </div>
+                    <input type="text" id="relation-memo-input" placeholder="연관 테이블 그룹 메모를 한 줄로 입력하세요..." autocomplete="off"
+                        aria-label="연관 테이블 메모 입력" />
+                </section>
+
+                <canvas id="erd-canvas"></canvas>
             </div>
 
-            <!-- 컨텐츠 영역 맨 아랫줄 연관 테이블 메모 한줄 입력 바 (테이블 선택 시 표시) -->
-            <section id="relation-memo-bar" aria-label="연관 테이블 메모">
-                <div class="relation-memo-meta" id="relation-memo-meta">
-                    <span class="relation-memo-title"><svg class="icon icon-sm" aria-hidden="true">
-                            <use href="#ic-note" />
-                        </svg>연관 메모</span>
-                    <span class="relation-memo-badge" id="relation-memo-badge">0개</span>
-                </div>
-                <input type="text" id="relation-memo-input" placeholder="연관 테이블 그룹 메모를 한 줄로 입력하세요..." autocomplete="off"
-                    aria-label="연관 테이블 메모 입력" />
-            </section>
-
-            <canvas id="erd-canvas"></canvas>
+            <!-- 하단 엑셀형 시트 탭 바 -->
+            <nav id="sheet-tabs-bar" aria-label="시트 탭 목록">
+                <button type="button" id="btn-add-sheet" class="sheet-add-btn" title="새 시트 추가" aria-label="새 시트 추가">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-add" /></svg>
+                </button>
+                <div id="sheet-tabs-list" role="tablist" aria-label="워크북 시트"></div>
+            </nav>
         </div>
 
         <!-- 우측 속성 및 ERD 문서 설정 패널 -->
@@ -221,6 +237,24 @@
             <div class="modal-footer">
                 <button type="button" id="btn-cancel-oracle">취소</button>
                 <button type="button" class="primary" id="btn-apply-oracle">ERD에 추가</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 시트 삭제 확인 모달 -->
+    <div id="sheet-delete-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-delete-title">
+        <div class="confirm-dialog">
+            <div class="confirm-header">
+                <span id="sheet-delete-title">시트 삭제 확인</span>
+                <button type="button" id="btn-sheet-del-x" class="sheet-del-x" title="닫기 (Esc)" aria-label="닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-close" /></svg></button>
+            </div>
+            <div class="confirm-body">
+                <p id="sheet-delete-msg"></p>
+                <p class="confirm-sub">삭제한 시트는 <code>Ctrl+Z</code>로 되돌릴 수 있습니다.</p>
+            </div>
+            <div class="confirm-actions">
+                <button type="button" id="btn-sheet-del-cancel">취소</button>
+                <button type="button" id="btn-sheet-del-confirm" class="danger"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>시트 삭제</button>
             </div>
         </div>
     </div>

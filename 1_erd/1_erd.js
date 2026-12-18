@@ -85,9 +85,6 @@
         const canvasContainer = document.getElementById('canvas-container');
         const canvas = document.getElementById('erd-canvas');
         const ctx = canvas.getContext('2d');
-        const docHeaderCard = document.getElementById('doc-header-card');
-        const docCardTitle = document.getElementById('doc-card-title');
-        const docCardDesc = document.getElementById('doc-card-desc');
         const relationMemoBar = document.getElementById('relation-memo-bar');
         const relationMemoMeta = document.getElementById('relation-memo-meta');
         const relationMemoBadge = document.getElementById('relation-memo-badge');
@@ -96,18 +93,20 @@
         const inspectorContent = document.getElementById('inspector-content');
         const selectionBadge = document.getElementById('selection-badge');
         const zoomLevelLabel = document.getElementById('zoom-level');
-        const btnThemeToggle = document.getElementById('btn-theme-toggle');
-        const themeIconUse = document.getElementById('theme-icon-use');
+        const btnUndo = document.getElementById('btn-undo');
+        const btnRedo = document.getElementById('btn-redo');
         const btnReset = document.getElementById('btn-reset');
         const resetLabel = document.getElementById('reset-label');
         const oracleModal = document.getElementById('oracle-modal');
-        const toastEl = document.getElementById('toast');
         const btnFieldVisibility = document.getElementById('btn-field-visibility');
         const fieldVisIconUse = document.getElementById('field-vis-icon-use');
         const fieldVisLabel = document.getElementById('field-vis-label');
 
         const FIELD_HIDE_KEY = 'erd_viewer_field_hide_v1';
         const ROUTING_KEY = 'erd_viewer_routing_v1';
+        const MAX_HISTORY = 40;
+        let undoStack = [];
+        let redoStack = [];
         const MIN_TABLE_WIDTH = 216;
         const MAX_TABLE_WIDTH = 440;
         const HEADER_HEIGHT = 34;
@@ -120,14 +119,9 @@
         let hoveredTableName = null;      // CUSTOM 모드 호버 중인 테이블 (임시 전체 표시)
         let exportLayoutMode = false;     // 내보내기 중에는 임시 전체 표시 해제
         let linkedKeyCache = null;
-        let draggingTable = null;
-        let dragOffsetX = 0;
-        let dragOffsetY = 0;
-        let isDraggingMoved = false;
         let selectedTable = null;
         let selectedTables = new Set();
         let selectedZone = null;
-        let isPanMode = false;
         let isSpacePressed = false;
         let marqueeBox = null;         // { startX, startY, curX, curY, additive }
         let dragGroup = null;          // { type: 'tables'|'zone'|'zone-resize', startWorldX, startWorldY, moved, items, zone, origZone, clickTarget }
@@ -136,8 +130,9 @@
         let routingMode = 'bezier';    // 'bezier' | 'orthogonal'
         let hoveredPlusBtn = null;     // { tableName, colName }
         let hoveredCustomRelIdx = -1;  // CUSTOM 모드 선 호버 시 삭제 대상 인덱스
+        let hoveredZoneId = null;      // 영역 박스 호버 시 우측 상단 삭제 버튼 표시
+        let hoveredZoneDelId = null;   // 영역 박스 우측 상단 삭제 버튼 직접 호버
         let linkingDrag = null;        // { fromTable, fromCol, fromIdx, curX, curY, hoverTarget }
-        const btnPanMode = document.getElementById('btn-pan-mode');
         const btnRoutingToggle = document.getElementById('btn-routing-toggle');
         const routingIconUse = document.getElementById('routing-icon-use');
         const routingLabel = document.getElementById('routing-label');
@@ -165,15 +160,23 @@
 
         // 테마 적용 (라이트 기본 / 다크모드 시 밝은 폰트 자동 전환)
         let themeReady = false;
-        const themeCtrl = SPCommon.initTheme({
+        let marqueeColors = { fill: 'rgba(37, 99, 235, 0.12)', stroke: '#2563eb' };
+        function refreshMarqueeColors() {
+            const styles = typeof getComputedStyle === 'function' ? getComputedStyle(document.body) : null;
+            marqueeColors = {
+                fill: (styles && styles.getPropertyValue('--marquee-bg').trim()) || (isDarkMode ? 'rgba(59, 130, 246, 0.2)' : 'rgba(37, 99, 235, 0.12)'),
+                stroke: (styles && styles.getPropertyValue('--marquee-border').trim()) || (isDarkMode ? '#60a5fa' : '#2563eb')
+            };
+        }
+        SPCommon.initTheme({
             storageKey: THEME_KEY,
             onChange: (dark) => {
                 isDarkMode = dark;
+                refreshMarqueeColors();
                 if (themeReady) draw();
             }
         });
-        function applyTheme(dark, persist = true) { themeCtrl.apply(dark, persist); }
-        function loadTheme() { themeReady = true; draw(); }
+        function loadTheme() { themeReady = true; refreshMarqueeColors(); draw(); }
 
         // 무방향 연결 키 및 ID 기본값 시드
         function isIdFieldName(name) {
@@ -334,6 +337,20 @@
             });
         }
 
+        function getZoneDeleteButtonRect(zone) {
+            return { x: zone.x + zone.w - 30, y: zone.y + 8, w: 22, h: 22 };
+        }
+
+        function findZoneDeleteButtonAt(wx, wy) {
+            ensureCustomRelations(erdData);
+            for (let i = erdData.zones.length - 1; i >= 0; i--) {
+                const z = erdData.zones[i];
+                const r = getZoneDeleteButtonRect(z);
+                if (wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h) return z;
+            }
+            return null;
+        }
+
         function isOnZoneResizeHandle(zone, wx, wy) {
             if (!zone) return false;
             const hx = zone.x + zone.w - 14;
@@ -374,6 +391,7 @@
                 x = Math.round(center.x - w / 2);
                 y = Math.round(center.y - h / 2);
             }
+            pushHistory();
             const zone = {
                 id: 'z_' + Date.now(),
                 title: `영역 ${erdData.zones.length + 1}`,
@@ -394,6 +412,7 @@
         function deleteTables(tablesToDelete) {
             const list = Array.isArray(tablesToDelete) ? tablesToDelete.filter(Boolean) : [];
             if (list.length === 0) return;
+            pushHistory();
             const delSet = new Set(list);
             const delNames = new Set(list.map(t => t.name));
             erdData.tables = erdData.tables.filter(t => !delSet.has(t));
@@ -409,8 +428,11 @@
         function deleteZone(zone) {
             if (!zone) return;
             ensureCustomRelations(erdData);
+            pushHistory();
             erdData.zones = erdData.zones.filter(z => z !== zone && z.id !== zone.id);
             if (selectedZone && (selectedZone === zone || selectedZone.id === zone.id)) selectedZone = null;
+            if (hoveredZoneId === zone.id) hoveredZoneId = null;
+            if (hoveredZoneDelId === zone.id) hoveredZoneDelId = null;
             saveToStorage();
             draw();
             renderInspector();
@@ -424,24 +446,348 @@
             return (item && item.name) ? item.name : '';
         }
 
-        function renderDocHeaderCard() {
-            docCardTitle.textContent = erdData.title && erdData.title.trim() ? erdData.title : '제목 없는 ERD';
-            docCardDesc.textContent = erdData.description && erdData.description.trim()
-                ? erdData.description
-                : '설명을 입력하려면 클릭하세요.';
+        // 로컬 저장 & 멀티 시트 워크북 & 실행취소 / 다시실행 히스토리
+        function createEmptyErdSheet(id, name) {
+            return {
+                id: id || ('sh_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+                name: name || '시트 1',
+                tables: [],
+                customRelations: [],
+                zones: [],
+                relationMemos: {},
+                view: { panX: 0, panY: 0, scale: 1 }
+            };
         }
 
-        // 로컬 저장
-        function saveToStorage() {
-            SPCommon.saveJson(STORAGE_KEY, erdData);
+        function getActiveErdSheet(data = erdData) {
+            if (!data || !Array.isArray(data.sheets) || data.sheets.length === 0) return null;
+            return data.sheets.find(s => s.id === data.activeSheetId) || data.sheets[0];
         }
+
+        function ensureWorkbook(data) {
+            if (!data || typeof data !== 'object') return data;
+            if (!Array.isArray(data.sheets) || data.sheets.length === 0) {
+                const first = {
+                    id: 'sh_1',
+                    name: '시트 1',
+                    tables: Array.isArray(data.tables) ? data.tables : [],
+                    customRelations: Array.isArray(data.customRelations) ? data.customRelations : [],
+                    zones: Array.isArray(data.zones) ? data.zones : [],
+                    relationMemos: (data.relationMemos && typeof data.relationMemos === 'object') ? data.relationMemos : {},
+                    view: { panX: 0, panY: 0, scale: 1 }
+                };
+                data.sheets = [first];
+                data.activeSheetId = first.id;
+            }
+            const seenIds = new Set();
+            data.sheets = data.sheets.filter(s => s && typeof s === 'object').map((s, idx) => {
+                let sid = typeof s.id === 'string' && s.id ? s.id : `sh_${Date.now()}_${idx + 1}`;
+                if (seenIds.has(sid)) sid = `sh_${Date.now()}_${idx + 1}`;
+                seenIds.add(sid);
+                const rawView = (s.view && typeof s.view === 'object') ? s.view : {};
+                s.id = sid;
+                s.name = typeof s.name === 'string' && s.name.trim() ? s.name.trim() : `시트 ${idx + 1}`;
+                if (!Array.isArray(s.tables)) s.tables = [];
+                if (!Array.isArray(s.customRelations)) s.customRelations = [];
+                if (!Array.isArray(s.zones)) s.zones = [];
+                if (!s.relationMemos || typeof s.relationMemos !== 'object') s.relationMemos = {};
+                s.view = {
+                    panX: Number(rawView.panX) || 0,
+                    panY: Number(rawView.panY) || 0,
+                    scale: Math.min(2.4, Math.max(0.25, Number(rawView.scale) || 1))
+                };
+                return s;
+            });
+            if (data.sheets.length === 0) data.sheets = [createEmptyErdSheet('sh_1', '시트 1')];
+            const active = getActiveErdSheet(data) || data.sheets[0];
+            data.activeSheetId = active.id;
+            data.tables = active.tables;
+            data.customRelations = active.customRelations;
+            data.zones = active.zones;
+            data.relationMemos = active.relationMemos;
+            return data;
+        }
+
+        function syncActiveSheetToWorkbook() {
+            if (!erdData || typeof erdData !== 'object') return;
+            if (!Array.isArray(erdData.sheets) || erdData.sheets.length === 0) {
+                ensureWorkbook(erdData);
+            }
+            const active = getActiveErdSheet(erdData);
+            if (!active) return;
+            active.tables = Array.isArray(erdData.tables) ? erdData.tables : [];
+            active.customRelations = Array.isArray(erdData.customRelations) ? erdData.customRelations : [];
+            active.zones = Array.isArray(erdData.zones) ? erdData.zones : [];
+            active.relationMemos = (erdData.relationMemos && typeof erdData.relationMemos === 'object') ? erdData.relationMemos : {};
+            active.view = { panX: Number(panX) || 0, panY: Number(panY) || 0, scale: Number(scale) || 1 };
+        }
+
+        function serializeWorkbook() {
+            syncActiveSheetToWorkbook();
+            return {
+                title: erdData.title,
+                description: erdData.description,
+                activeSheetId: erdData.activeSheetId,
+                sheets: erdData.sheets
+            };
+        }
+
+        function restoreActiveSheetView() {
+            const active = getActiveErdSheet(erdData);
+            if (active && active.view) {
+                panX = Number(active.view.panX) || 0;
+                panY = Number(active.view.panY) || 0;
+                scale = Math.min(2.4, Math.max(0.25, Number(active.view.scale) || 1));
+                updateZoomLabel();
+            }
+        }
+
+        function saveToStorage() {
+            SPCommon.saveJson(STORAGE_KEY, serializeWorkbook());
+        }
+
+        function updateHistoryButtons() {
+            if (btnUndo) btnUndo.disabled = undoStack.length === 0;
+            if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+        }
+
+        function pushHistory() {
+            ensureCustomRelations(erdData);
+            undoStack.push(JSON.stringify(serializeWorkbook()));
+            if (undoStack.length > MAX_HISTORY) undoStack.shift();
+            redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function restoreHistorySnapshot(snapshotJson) {
+            const prevTableNames = Array.from(selectedTables).map(t => t.name);
+            const prevPrimaryName = selectedTable ? selectedTable.name : null;
+            const prevZoneId = selectedZone ? selectedZone.id : null;
+            erdData = ensureWorkbook(JSON.parse(snapshotJson));
+            ensureCustomRelations(erdData);
+            restoreActiveSheetView();
+            selectedTables.clear();
+            prevTableNames.forEach(name => {
+                const found = erdData.tables.find(t => t.name === name);
+                if (found) selectedTables.add(found);
+            });
+            selectedTable = prevPrimaryName ? (erdData.tables.find(t => t.name === prevPrimaryName) || null) : null;
+            if (!selectedTable && selectedTables.size > 0) {
+                selectedTable = Array.from(selectedTables)[0];
+            }
+            selectedZone = prevZoneId ? ((erdData.zones || []).find(z => z.id === prevZoneId) || null) : null;
+            hoveredPlusBtn = null;
+            hoveredCustomRelIdx = -1;
+            hoveredZoneId = null;
+            hoveredZoneDelId = null;
+            linkedKeyCache = null;
+            saveToStorage();
+            draw();
+            renderInspector();
+            updateHistoryButtons();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return false;
+            ensureCustomRelations(erdData);
+            redoStack.push(JSON.stringify(serializeWorkbook()));
+            restoreHistorySnapshot(undoStack.pop());
+            showToast('실행 취소되었습니다.');
+            return true;
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return false;
+            ensureCustomRelations(erdData);
+            undoStack.push(JSON.stringify(serializeWorkbook()));
+            restoreHistorySnapshot(redoStack.pop());
+            showToast('다시 실행되었습니다.');
+            return true;
+        }
+
+        function addSheet(customName) {
+            syncActiveSheetToWorkbook();
+            pushHistory();
+            const name = (typeof customName === 'string' && customName.trim()) ? customName.trim() : sheetTabsUI.getNextSheetName();
+            const sh = createEmptyErdSheet(null, name);
+            erdData.sheets.push(sh);
+            erdData.activeSheetId = sh.id;
+            ensureWorkbook(erdData);
+            restoreActiveSheetView();
+            clearSelection();
+            linkedKeyCache = null;
+            saveToStorage();
+            draw();
+            renderInspector();
+            sheetTabsUI.scrollTabIntoView(sh.id);
+            showToast(`'${sh.name}' 시트가 추가되었습니다.`);
+            return sh;
+        }
+
+        function switchSheet(sheetId) {
+            ensureWorkbook(erdData);
+            if (!sheetId || erdData.activeSheetId === sheetId) return false;
+            const target = erdData.sheets.find(s => s.id === sheetId);
+            if (!target) return false;
+            syncActiveSheetToWorkbook();
+            erdData.activeSheetId = target.id;
+            ensureWorkbook(erdData);
+            restoreActiveSheetView();
+            clearSelection();
+            linkedKeyCache = null;
+            saveToStorage();
+            draw();
+            renderInspector();
+            return true;
+        }
+
+        function renameSheet(sheetId, nextName) {
+            ensureWorkbook(erdData);
+            const sh = erdData.sheets.find(s => s.id === sheetId);
+            if (!sh) return false;
+            const trimmed = String(nextName || '').trim();
+            if (!trimmed || trimmed === sh.name) return false;
+            pushHistory();
+            sh.name = trimmed;
+            saveToStorage();
+            renderInspector();
+            showToast(`시트 이름이 '${sh.name}'(으)로 변경되었습니다.`);
+            return true;
+        }
+
+        function deleteSheetById(sheetId) {
+            ensureWorkbook(erdData);
+            if (erdData.sheets.length <= 1) {
+                showToast('시트가 1개 이하인 경우 삭제할 수 없습니다.');
+                return false;
+            }
+            const idx = erdData.sheets.findIndex(s => s.id === sheetId);
+            if (idx < 0) return false;
+            syncActiveSheetToWorkbook();
+            pushHistory();
+            const removed = erdData.sheets[idx];
+            erdData.sheets.splice(idx, 1);
+            if (erdData.activeSheetId === sheetId) {
+                const nextIdx = Math.max(0, Math.min(idx, erdData.sheets.length - 1));
+                erdData.activeSheetId = erdData.sheets[nextIdx].id;
+            }
+            ensureWorkbook(erdData);
+            restoreActiveSheetView();
+            clearSelection();
+            linkedKeyCache = null;
+            saveToStorage();
+            draw();
+            renderInspector();
+            showToast(`'${removed.name || '시트'}' 시트가 삭제되었습니다.`);
+            return true;
+        }
+
+        function moveSelectedToSheet(targetSheetId) {
+            ensureWorkbook(erdData);
+            const target = erdData.sheets.find(s => s.id === targetSheetId);
+            if (!target || target.id === erdData.activeSheetId) {
+                showToast('이동할 대상 시트를 선택하세요.');
+                return false;
+            }
+            const moveZones = [];
+            const moveTables = [];
+            if (selectedZone) {
+                moveZones.push(selectedZone);
+                getZoneContainedTables(selectedZone).forEach(t => moveTables.push(t));
+            } else if (selectedTables.size > 0) {
+                selectedTables.forEach(t => moveTables.push(t));
+            } else if (selectedTable) {
+                moveTables.push(selectedTable);
+            }
+            if (moveTables.length === 0 && moveZones.length === 0) {
+                showToast('이동할 테이블 또는 영역을 먼저 선택하세요.');
+                return false;
+            }
+
+            syncActiveSheetToWorkbook();
+            pushHistory();
+
+            // 대상 시트와 ±12px 이내 완전 겹침 시 묶음 전체 +32px 자동 보정
+            const existingCoords = [
+                ...(target.tables || []),
+                ...(target.zones || [])
+            ].map(it => ({ x: Number(it.x) || 0, y: Number(it.y) || 0 }));
+            const movingAll = [...moveZones, ...moveTables];
+            let offset = 0;
+            for (let step = 0; step < 12; step++) {
+                const hit = movingAll.some(m =>
+                    existingCoords.some(ex => Math.abs(((Number(m.x) || 0) + offset) - ex.x) <= 12 && Math.abs(((Number(m.y) || 0) + offset) - ex.y) <= 12)
+                );
+                if (!hit) break;
+                offset += 32;
+            }
+            if (offset > 0) {
+                movingAll.forEach(m => {
+                    m.x = Math.round((Number(m.x) || 0) + offset);
+                    m.y = Math.round((Number(m.y) || 0) + offset);
+                });
+            }
+
+            const movedTableSet = new Set(moveTables);
+            const movedTableNames = new Set(moveTables.map(t => t.name));
+            const movedZoneSet = new Set(moveZones);
+            erdData.tables = erdData.tables.filter(t => !movedTableSet.has(t));
+            erdData.zones = erdData.zones.filter(z => !movedZoneSet.has(z));
+
+            const keptRels = [];
+            const movedRels = [];
+            (erdData.customRelations || []).forEach(r => {
+                const fIn = movedTableNames.has(r.fromTable);
+                const tIn = movedTableNames.has(r.toTable);
+                if (fIn && tIn) movedRels.push(r);
+                else if (!fIn && !tIn) keptRels.push(r);
+            });
+            erdData.customRelations = keptRels;
+
+            target.tables.push(...moveTables);
+            target.zones.push(...moveZones);
+            target.customRelations.push(...movedRels);
+
+            sheetTabsUI.setLastMoveTarget(target.id);
+            clearSelection();
+            linkedKeyCache = null;
+            syncActiveSheetToWorkbook();
+            saveToStorage();
+            draw();
+            renderInspector();
+
+            const parts = [];
+            if (moveZones.length) parts.push(`영역 ${moveZones.length}개`);
+            if (moveTables.length) parts.push(`테이블 ${moveTables.length}개`);
+            showToast(`'${target.name || '시트'}'(으)로 ${parts.join(' · ')}를 이동했습니다.`);
+            return true;
+        }
+
+        const sheetTabsUI = SPCommon.createSheetTabsUI({
+            getSheets: () => { syncActiveSheetToWorkbook(); return erdData.sheets; },
+            getActiveId: () => erdData.activeSheetId,
+            getItemSummary: (sh) => {
+                const tCnt = Array.isArray(sh.tables) ? sh.tables.length : 0;
+                const zCnt = Array.isArray(sh.zones) ? sh.zones.length : 0;
+                const parts = [];
+                if (tCnt) parts.push(`테이블 ${tCnt}개`);
+                if (zCnt) parts.push(`영역 ${zCnt}개`);
+                return { total: tCnt + zCnt, detail: parts.join(', ') };
+            },
+            onAdd: () => addSheet(),
+            onSwitch: (id) => switchSheet(id),
+            onRename: (id, name) => renameSheet(id, name),
+            onDelete: (id) => deleteSheetById(id),
+            onMove: (targetId) => moveSelectedToSheet(targetId)
+        });
 
         function loadFromStorage() {
             const parsed = SPCommon.loadJson(STORAGE_KEY, null);
-            if (parsed && Array.isArray(parsed.tables)) {
-                erdData = parsed;
+            if (parsed && (Array.isArray(parsed.sheets) || Array.isArray(parsed.tables))) {
+                erdData = ensureWorkbook(parsed);
                 return true;
             }
+            erdData = ensureWorkbook(erdData);
             return false;
         }
 
@@ -459,7 +805,7 @@
             relationMode = mode;
             document.getElementById('rel-btn-fk').classList.toggle('active-toggle', mode === 'fk');
             document.getElementById('rel-btn-id').classList.toggle('active-toggle', mode === 'id');
-            document.getElementById('rel-btn-custom').classList.toggle('active-custom', mode === 'custom');
+            document.getElementById('rel-btn-custom').classList.toggle('active-toggle', mode === 'custom');
             if (mode === 'custom') {
                 const hadCustom = Array.isArray(erdData.customRelations);
                 ensureCustomRelations(erdData);
@@ -1220,12 +1566,39 @@
                     targetCtx.font = '11.5px "Malgun Gothic", sans-serif';
                     targetCtx.fillStyle = isDarkMode ? '#cbd5e1' : '#475569';
                     const descX = z.x + 12 + titleW + 10;
-                    const maxDescW = z.w - (descX - z.x) - 14;
+                    const maxDescW = z.w - (descX - z.x) - 38;
                     if (maxDescW > 50) {
                         targetCtx.fillText(truncateText(targetCtx, desc, maxDescW), descX, z.y + 22);
                     } else {
-                        targetCtx.fillText(truncateText(targetCtx, desc, z.w - 28), z.x + 14, z.y + 44);
+                        targetCtx.fillText(truncateText(targetCtx, desc, z.w - 44), z.x + 14, z.y + 44);
                     }
+                }
+
+                // 호버 또는 선택 시 우측 상단 삭제 버튼 (7_minisheets와 동일 스타일/위치)
+                if (!isExport && (isSel || hoveredZoneId === z.id || hoveredZoneDelId === z.id)) {
+                    const dr = getZoneDeleteButtonRect(z);
+                    const isDelHover = hoveredZoneDelId === z.id;
+                    targetCtx.save();
+                    targetCtx.globalAlpha = isDelHover ? 1 : 0.85;
+                    if (isDelHover) {
+                        targetCtx.fillStyle = isDarkMode ? 'rgba(239, 68, 68, 0.24)' : '#fee2e2';
+                        roundRect(targetCtx, dr.x, dr.y, dr.w, dr.h, 5, true, false);
+                    }
+                    const cx = dr.x + dr.w / 2;
+                    const cy = dr.y + dr.h / 2;
+                    const arm = 4.2;
+                    targetCtx.strokeStyle = isDelHover
+                        ? (isDarkMode ? '#f87171' : '#dc2626')
+                        : (isDarkMode ? '#94a3b8' : '#64748b');
+                    targetCtx.lineWidth = 1.8;
+                    targetCtx.lineCap = 'round';
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(cx - arm, cy - arm);
+                    targetCtx.lineTo(cx + arm, cy + arm);
+                    targetCtx.moveTo(cx + arm, cy - arm);
+                    targetCtx.lineTo(cx - arm, cy + arm);
+                    targetCtx.stroke();
+                    targetCtx.restore();
                 }
 
                 // 선택 시 우하단 리사이즈 핸들
@@ -1249,13 +1622,13 @@
             const w = Math.abs(marqueeBox.curX - marqueeBox.startX);
             const h = Math.abs(marqueeBox.curY - marqueeBox.startY);
             if (w < 3 && h < 3) return;
+            const r = Math.min(4 / scale, w / 2, h / 2);
             targetCtx.save();
-            targetCtx.fillStyle = isDarkMode ? 'rgba(56, 189, 248, 0.14)' : 'rgba(37, 99, 235, 0.10)';
-            targetCtx.strokeStyle = isDarkMode ? '#38bdf8' : '#2563eb';
-            targetCtx.lineWidth = 1.4 / scale;
+            targetCtx.fillStyle = marqueeColors.fill;
+            targetCtx.strokeStyle = marqueeColors.stroke;
+            targetCtx.lineWidth = 1.5 / scale;
             targetCtx.setLineDash([5 / scale, 3 / scale]);
-            targetCtx.fillRect(x, y, w, h);
-            targetCtx.strokeRect(x, y, w, h);
+            roundRect(targetCtx, x, y, w, h, r, true, true);
             targetCtx.restore();
         }
 
@@ -1662,6 +2035,11 @@
 
         // 우측 속성 및 문서 설정 패널 렌더링
         function renderInspector() {
+            const syncSheetChrome = () => {
+                sheetTabsUI.renderTabs();
+                sheetTabsUI.syncMoveControls(selectedTables.size > 0 || Boolean(selectedZone));
+            };
+            syncSheetChrome();
             if (selectedTables.size > 1) {
                 const selList = Array.from(selectedTables);
                 selectionBadge.textContent = `${selList.length}개 테이블 선택됨`;
@@ -1687,7 +2065,7 @@
             ${SPCommon.renderColorPalette({ colors: TABLE_PALETTE_30, dataAttr: 'data-bulk-color', inputId: 'insp-bulk-color', currentColor: safeHex })}
           </div>
 
-          <button type="button" class="zone-btn" id="btn-insp-wrap-zone">${iconSvg('ic-node-zone', 'icon-sm')}선택 테이블로 영역 감싸기</button>
+          <button type="button" class="btn-add dashed" id="btn-insp-wrap-zone">${iconSvg('ic-node-zone', 'icon-sm')}선택 테이블로 영역 감싸기</button>
 
           <div class="field">
             <label>선택된 테이블 (${selList.length}개)</label>
@@ -1698,12 +2076,24 @@
           <button type="button" class="danger" id="btn-insp-del-multi">${iconSvg('ic-delete', 'icon-sm')}선택 테이블 ${selList.length}개 삭제</button>
         `;
 
+                let bulkColorPushed = false;
                 SPCommon.bindColorPalette({
                     container: inspectorContent,
                     dataAttr: 'data-bulk-color',
                     inputId: 'insp-bulk-color',
-                    onInput: (c) => { selList.forEach(t => { t.headerColor = c; }); draw(); },
-                    onChange: (c) => { selList.forEach(t => { t.headerColor = c; }); saveToStorage(); draw(); renderInspector(); }
+                    onInput: (c) => {
+                        if (!bulkColorPushed) { pushHistory(); bulkColorPushed = true; }
+                        selList.forEach(t => { t.headerColor = c; });
+                        draw();
+                    },
+                    onChange: (c) => {
+                        if (!bulkColorPushed) pushHistory();
+                        bulkColorPushed = false;
+                        selList.forEach(t => { t.headerColor = c; });
+                        saveToStorage();
+                        draw();
+                        renderInspector();
+                    }
                 });
                 document.getElementById('btn-insp-wrap-zone').addEventListener('click', addZone);
                 document.getElementById('btn-insp-clear-sel').addEventListener('click', () => { clearSelection(); draw(); renderInspector(); });
@@ -1720,12 +2110,12 @@
 
                 inspectorContent.innerHTML = `
           <div class="field">
-            <label for="insp-zone-title">영역 제목</label>
+            <label for="insp-zone-title">제목</label>
             <input type="text" id="insp-zone-title" value="${escapeHtml(zone.title || '')}" placeholder="예: 회원 도메인, 주문/결제 영역" />
           </div>
 
           <div class="field">
-            <label for="insp-zone-desc">영역 설명 (영역 내 정보 요약)</label>
+            <label for="insp-zone-desc">메모</label>
             <textarea id="insp-zone-desc" rows="3" placeholder="이 영역에 포함된 테이블들의 역할과 업무 설명을 입력하세요...">${escapeHtml(zone.desc || '')}</textarea>
           </div>
 
@@ -1748,22 +2138,43 @@
           <button type="button" class="danger" id="btn-insp-del-zone">${iconSvg('ic-delete', 'icon-sm')}영역 박스 삭제</button>
         `;
 
-                document.getElementById('insp-zone-title').addEventListener('input', (e) => {
+                let zoneTitlePushed = false;
+                const zoneTitleInp = document.getElementById('insp-zone-title');
+                zoneTitleInp.addEventListener('input', (e) => {
+                    if (!zoneTitlePushed) { pushHistory(); zoneTitlePushed = true; }
                     zone.title = e.target.value;
                     saveToStorage();
                     draw();
                 });
-                document.getElementById('insp-zone-desc').addEventListener('input', (e) => {
+                zoneTitleInp.addEventListener('change', () => { zoneTitlePushed = false; });
+
+                let zoneDescPushed = false;
+                const zoneDescInp = document.getElementById('insp-zone-desc');
+                zoneDescInp.addEventListener('input', (e) => {
+                    if (!zoneDescPushed) { pushHistory(); zoneDescPushed = true; }
                     zone.desc = e.target.value;
                     saveToStorage();
                     draw();
                 });
+                zoneDescInp.addEventListener('change', () => { zoneDescPushed = false; });
+
+                let zoneColorPushed = false;
                 SPCommon.bindColorPalette({
                     container: inspectorContent,
                     dataAttr: 'data-zone-color',
                     inputId: 'insp-zone-color',
-                    onInput: (c) => { zone.color = c; draw(); },
-                    onChange: (c) => { zone.color = c; saveToStorage(); draw(); }
+                    onInput: (c) => {
+                        if (!zoneColorPushed) { pushHistory(); zoneColorPushed = true; }
+                        zone.color = c;
+                        draw();
+                    },
+                    onChange: (c) => {
+                        if (!zoneColorPushed) pushHistory();
+                        zoneColorPushed = false;
+                        zone.color = c;
+                        saveToStorage();
+                        draw();
+                    }
                 });
                 document.getElementById('btn-insp-clear-sel').addEventListener('click', () => { clearSelection(); draw(); renderInspector(); });
                 document.getElementById('btn-insp-del-zone').addEventListener('click', () => deleteZone(zone));
@@ -1838,7 +2249,7 @@
           </div>
 
           <div class="field">
-            <label for="insp-table-memo">테이블 메모</label>
+            <label for="insp-table-memo">메모</label>
             <textarea id="insp-table-memo" rows="3" placeholder="테이블 역할, 배치 주기, 주의사항 등을 입력하세요...">${escapeHtml(table.memo || '')}</textarea>
           </div>
 
@@ -1858,23 +2269,30 @@
           <button type="button" class="danger" id="btn-insp-del-table">${iconSvg('ic-delete', 'icon-sm')}테이블 삭제</button>
         `;
 
+                let tableMemoPushed = false;
                 const inspMemo = document.getElementById('insp-table-memo');
                 inspMemo.addEventListener('input', (e) => {
+                    if (!tableMemoPushed) { pushHistory(); tableMemoPushed = true; }
                     selectedTable.memo = e.target.value;
                     saveToStorage();
                 });
+                inspMemo.addEventListener('change', () => { tableMemoPushed = false; });
 
+                let tableColorPushed = false;
                 SPCommon.bindColorPalette({
                     container: inspectorContent,
                     dataAttr: 'data-insp-color',
                     inputId: 'insp-table-color',
                     onInput: (c) => {
+                        if (!tableColorPushed) { pushHistory(); tableColorPushed = true; }
                         const dot = document.getElementById('insp-table-dot');
                         if (dot) dot.style.background = c;
                         selectedTable.headerColor = c;
                         draw();
                     },
                     onChange: (c) => {
+                        if (!tableColorPushed) pushHistory();
+                        tableColorPushed = false;
                         const dot = document.getElementById('insp-table-dot');
                         if (dot) dot.style.background = c;
                         selectedTable.headerColor = c;
@@ -1901,6 +2319,8 @@
 
             } else {
                 selectionBadge.textContent = '문서 정보';
+                const activeSheet = getActiveErdSheet(erdData);
+                const totalSheets = (erdData.sheets || []).length;
                 const totalTables = erdData.tables.length;
                 const totalCols = erdData.tables.reduce((acc, t) => acc + (t.columns ? t.columns.length : 0), 0);
                 const totalZones = (erdData.zones || []).length;
@@ -1919,19 +2339,23 @@
 
                 inspectorContent.innerHTML = `
           <div class="field">
-            <label>ERD 제목 (Title)</label>
+            <label>제목</label>
             <input type="text" id="insp-doc-title" value="${escapeHtml(erdData.title || '')}" placeholder="예: 회원·주문 ERD" />
           </div>
 
           <div class="field">
-            <label>ERD 설명 (Description)</label>
+            <label>메모</label>
             <textarea id="insp-doc-desc" rows="2" placeholder="도메인 범위, 버전, 담당 업무 설명...">${escapeHtml(erdData.description || '')}</textarea>
           </div>
 
+          <div class="field">
+            <label for="insp-sheet-name">현재 시트 이름 (하단 탭 더블클릭 편집 가능)</label>
+            <input type="text" id="insp-sheet-name" value="${escapeHtml((activeSheet && activeSheet.name) || '시트 1')}" placeholder="시트 이름 입력" maxlength="40" />
+          </div>
+
           <div class="stat-box">
-            <div>테이블: <b>${totalTables}개</b></div>
-            <div>컬럼: <b>${totalCols}개</b></div>
-            <div>영역: <b>${totalZones}개</b></div>
+            <div>시트: <b>${totalSheets}개</b> · 테이블: <b>${totalTables}개</b></div>
+            <div>컬럼: <b>${totalCols}개</b> · 영역: <b>${totalZones}개</b></div>
             <div>연결 (${modeLabel}): <b>${relCount}건</b></div>
           </div>
 
@@ -1942,22 +2366,50 @@
 
           <div class="hint">
             <b>빠른 조작 팁</b><br/>
+            • <b>멀티 시트</b>: 하단 <code>+</code> 시트 추가 · 탭 더블클릭 이름 변경 · 상단 콤보로 시트 간 이동<br/>
+            • <b>실행취소</b>: <code>Ctrl+Z</code> / <code>Ctrl+Y</code>로 작업 되돌리기<br/>
             • <b>멀티 선택</b>: 빈 공간 드래그 또는 <code>Shift + 클릭</code>으로 여러 테이블 동시 이동<br/>
-            • <b>화면 이동</b>: 우클릭 드래그 · <code>Space + 드래그</code> · 상단 손바닥 버튼<br/>
             • <b>영역 박스</b>: 상단 <b>영역 추가</b> 후 드래그 시 내부 테이블 일괄 이동<br/>
             • <b>CUSTOM 연결</b>: 필드 우측 <b>+</b> 에서 대상 필드로 드래그 연결 / 선 클릭 삭제
           </div>
         `;
 
-                document.getElementById('insp-doc-title').addEventListener('input', (e) => {
+                let docTitlePushed = false;
+                const docTitleInp = document.getElementById('insp-doc-title');
+                docTitleInp.addEventListener('input', (e) => {
+                    if (!docTitlePushed) { pushHistory(); docTitlePushed = true; }
                     erdData.title = e.target.value;
-                    renderDocHeaderCard();
                     saveToStorage();
                 });
-                document.getElementById('insp-doc-desc').addEventListener('input', (e) => {
+                docTitleInp.addEventListener('change', () => { docTitlePushed = false; });
+
+                let docDescPushed = false;
+                const docDescInp = document.getElementById('insp-doc-desc');
+                docDescInp.addEventListener('input', (e) => {
+                    if (!docDescPushed) { pushHistory(); docDescPushed = true; }
                     erdData.description = e.target.value;
-                    renderDocHeaderCard();
                     saveToStorage();
+                });
+                docDescInp.addEventListener('change', () => { docDescPushed = false; });
+
+                let sheetNamePushed = false;
+                const sheetNameInp = document.getElementById('insp-sheet-name');
+                sheetNameInp.addEventListener('input', (e) => {
+                    if (!activeSheet) return;
+                    if (!sheetNamePushed) { pushHistory(); sheetNamePushed = true; }
+                    activeSheet.name = e.target.value;
+                    sheetTabsUI.renderTabs();
+                    sheetTabsUI.syncMoveControls(false);
+                    saveToStorage();
+                });
+                sheetNameInp.addEventListener('change', (e) => {
+                    sheetNamePushed = false;
+                    if (activeSheet && !activeSheet.name.trim()) {
+                        activeSheet.name = '시트';
+                        e.target.value = activeSheet.name;
+                        sheetTabsUI.renderTabs();
+                        saveToStorage();
+                    }
                 });
 
                 inspectorContent.querySelectorAll('[data-focus-table]').forEach(row => {
@@ -1978,6 +2430,7 @@
                 showToast('이미 연결된 필드입니다.');
                 return false;
             }
+            pushHistory();
             erdData.customRelations.push(candidate);
             saveToStorage();
             draw();
@@ -1989,6 +2442,7 @@
         function removeCustomRelation(index) {
             ensureCustomRelations(erdData);
             if (index < 0 || index >= erdData.customRelations.length) return;
+            pushHistory();
             erdData.customRelations.splice(index, 1);
             hoveredCustomRelIdx = -1;
             saveToStorage();
@@ -2005,7 +2459,7 @@
             const isTouch = Boolean(opts.isTouch);
 
             // 0) 우클릭 / 중클릭 / Pan 모드 / Space 누름 시 캔버스 팬
-            if (button === 2 || button === 1 || isPanMode || isSpacePressed) {
+            if (button === 2 || button === 1 || isSpacePressed) {
                 isPanning = true;
                 panStartX = sx - panX;
                 panStartY = sy - panY;
@@ -2085,7 +2539,13 @@
                 }
             }
 
-            // 4) 영역 박스 리사이즈 핸들 및 영역 본체 히트 판정
+            // 4) 영역 박스 우측 상단 삭제 버튼, 리사이즈 핸들 및 영역 본체 히트 판정
+            const delZoneHit = findZoneDeleteButtonAt(worldPos.x, worldPos.y);
+            if (delZoneHit) {
+                deleteZone(delZoneHit);
+                return;
+            }
+
             if (selectedZone && isOnZoneResizeHandle(selectedZone, worldPos.x, worldPos.y)) {
                 dragGroup = {
                     type: 'zone-resize',
@@ -2162,7 +2622,10 @@
             if (dragGroup) {
                 const dx = Math.round(worldPos.x - dragGroup.startWorldX);
                 const dy = Math.round(worldPos.y - dragGroup.startWorldY);
-                if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragGroup.moved = true;
+                if (!dragGroup.moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+                    pushHistory();
+                    dragGroup.moved = true;
+                }
                 if (dragGroup.moved) {
                     if (dragGroup.type === 'tables') {
                         dragGroup.items.forEach(it => {
@@ -2200,9 +2663,25 @@
                 return;
             }
 
-            if (isPanMode || isSpacePressed) {
+            if (isSpacePressed) {
                 canvas.style.cursor = 'grab';
                 return;
+            }
+
+            const overAnyTable = erdData.tables.some(t => {
+                const w = getTableWidth(t);
+                const h = getTableHeight(t);
+                return worldPos.x >= t.x && worldPos.x <= t.x + w && worldPos.y >= t.y && worldPos.y <= t.y + h;
+            });
+            const nextDelZone = overAnyTable ? null : findZoneDeleteButtonAt(worldPos.x, worldPos.y);
+            const nextHoverZone = overAnyTable ? null : (nextDelZone || findZoneAt(worldPos.x, worldPos.y));
+            const nextZoneId = nextHoverZone ? nextHoverZone.id : null;
+            const nextZoneDelId = nextDelZone ? nextDelZone.id : null;
+            let zoneHoverChanged = false;
+            if (nextZoneId !== hoveredZoneId || nextZoneDelId !== hoveredZoneDelId) {
+                hoveredZoneId = nextZoneId;
+                hoveredZoneDelId = nextZoneDelId;
+                zoneHoverChanged = true;
             }
 
             if (relationMode === 'custom') {
@@ -2210,7 +2689,7 @@
                 const plusHit = findFieldPlusButtonAt(worldPos.x, worldPos.y);
                 const prevPlusKey = hoveredPlusBtn ? `${hoveredPlusBtn.tableName}.${hoveredPlusBtn.colName}` : '';
                 const nextPlusKey = plusHit ? `${plusHit.table.name}.${plusHit.col.name}` : '';
-                let needRedraw = hoverTableChanged;
+                let needRedraw = hoverTableChanged || zoneHoverChanged;
 
                 if (prevPlusKey !== nextPlusKey) {
                     hoveredPlusBtn = plusHit ? { tableName: plusHit.table.name, colName: plusHit.col.name } : null;
@@ -2218,13 +2697,8 @@
                 }
 
                 let nextRelIdx = -1;
-                if (!plusHit) {
-                    const overTable = erdData.tables.some(t => {
-                        const w = getTableWidth(t);
-                        const h = getTableHeight(t);
-                        return worldPos.x >= t.x && worldPos.x <= t.x + w && worldPos.y >= t.y && worldPos.y <= t.y + h;
-                    });
-                    if (!overTable) nextRelIdx = findCustomRelationAt(worldPos.x, worldPos.y);
+                if (!plusHit && !overAnyTable) {
+                    nextRelIdx = findCustomRelationAt(worldPos.x, worldPos.y);
                 }
 
                 if (nextRelIdx !== hoveredCustomRelIdx) {
@@ -2233,11 +2707,12 @@
                 }
 
                 const onResize = selectedZone && isOnZoneResizeHandle(selectedZone, worldPos.x, worldPos.y);
-                canvas.style.cursor = plusHit ? 'crosshair' : (nextRelIdx >= 0 ? 'pointer' : (onResize ? 'nwse-resize' : 'default'));
+                canvas.style.cursor = plusHit ? 'crosshair' : ((nextRelIdx >= 0 || nextZoneDelId) ? 'pointer' : (onResize ? 'nwse-resize' : 'default'));
                 if (needRedraw) draw();
             } else {
                 const onResize = selectedZone && isOnZoneResizeHandle(selectedZone, worldPos.x, worldPos.y);
-                canvas.style.cursor = onResize ? 'nwse-resize' : 'default';
+                canvas.style.cursor = nextZoneDelId ? 'pointer' : (onResize ? 'nwse-resize' : 'default');
+                if (zoneHoverChanged) draw();
             }
         }
 
@@ -2245,7 +2720,7 @@
             if (linkingDrag) {
                 const drag = linkingDrag;
                 linkingDrag = null;
-                canvas.style.cursor = isPanMode || isSpacePressed ? 'grab' : 'default';
+                canvas.style.cursor = isSpacePressed ? 'grab' : 'default';
                 if (drag.hoverTarget) {
                     addCustomRelation(
                         drag.fromTable.name,
@@ -2387,8 +2862,9 @@
             return ordered;
         }
 
-        function autoLayout() {
+        function autoLayout(recordHistory = true) {
             if (!erdData.tables || erdData.tables.length === 0) return;
+            if (recordHistory) pushHistory();
             const orderedTables = getOrderedTablesForLayout();
             const cols = window.innerWidth <= 768 ? 2 : 3;
             const gapX = 68;
@@ -2423,10 +2899,11 @@
         }
 
         function resetToDefaultData() {
-            erdData = JSON.parse(JSON.stringify(defaultData));
+            pushHistory();
+            erdData = ensureWorkbook(JSON.parse(JSON.stringify(defaultData)));
             ensureCustomRelations(erdData);
             clearSelection();
-            renderDocHeaderCard();
+            sheetTabsUI.closeDeleteModal();
             saveToStorage();
             fitToScreen();
             renderInspector();
@@ -2438,7 +2915,7 @@
 
         function exportJSON() {
             ensureCustomRelations(erdData);
-            const jsonStr = JSON.stringify(erdData, null, 2);
+            const jsonStr = JSON.stringify(serializeWorkbook(), null, 2);
             saveToStorage();
             const base = sanitizeFilename(erdData.title);
             SPCommon.downloadText(`${base}_${new Date().toISOString().slice(0, 10)}.json`, jsonStr, 'application/json');
@@ -2448,23 +2925,26 @@
         function importJSONText(rawText) {
             try {
                 const parsed = JSON.parse(rawText);
-                if (!parsed || !Array.isArray(parsed.tables)) {
-                    showToast('올바른 ERD JSON 형식이 아닙니다. ("tables" 배열 필요)');
+                if (!parsed || (!Array.isArray(parsed.sheets) && !Array.isArray(parsed.tables))) {
+                    showToast('올바른 ERD JSON 형식이 아닙니다. ("tables" 또는 "sheets" 배열 필요)');
                     return;
                 }
-                parsed.tables.forEach((t, idx) => {
-                    if (typeof t.x !== 'number') t.x = 60 + (idx % 3) * 280;
-                    if (typeof t.y !== 'number') t.y = 100 + Math.floor(idx / 3) * 220;
-                    if (!t.headerColor) t.headerColor = TABLE_PALETTE_30[(10 + idx) % TABLE_PALETTE_30.length];
+                ensureWorkbook(parsed);
+                parsed.sheets.forEach(sh => {
+                    sh.tables.forEach((t, idx) => {
+                        if (typeof t.x !== 'number') t.x = 60 + (idx % 3) * 280;
+                        if (typeof t.y !== 'number') t.y = 100 + Math.floor(idx / 3) * 220;
+                        if (!t.headerColor) t.headerColor = TABLE_PALETTE_30[(10 + idx) % TABLE_PALETTE_30.length];
+                    });
                 });
                 ensureCustomRelations(parsed);
+                pushHistory();
                 erdData = parsed;
                 clearSelection();
-                renderDocHeaderCard();
                 saveToStorage();
                 fitToScreen();
                 renderInspector();
-                showToast(`ERD를 불러왔습니다. (테이블 ${erdData.tables.length}개)`);
+                showToast(`ERD를 불러왔습니다. (시트 ${erdData.sheets.length}개 · 현재 시트 테이블 ${erdData.tables.length}개)`);
             } catch (err) {
                 showToast('JSON 파일 파싱 오류: ' + err.message);
             }
@@ -2978,13 +3458,12 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
             let skippedCount = 0;
 
             if (replaceAll) {
-                erdData = {
-                    title: erdData.title || DEFAULT_TITLE,
-                    description: erdData.description || DEFAULT_DESC,
-                    customRelations: [],
-                    zones: [],
-                    tables
-                };
+                pushHistory();
+                erdData.tables = tables;
+                erdData.customRelations = [];
+                erdData.zones = [];
+                erdData.relationMemos = {};
+                syncActiveSheetToWorkbook();
             } else {
                 ensureCustomRelations(erdData);
                 const existingNames = new Set(erdData.tables.map(t => String(t.name || '').trim().toUpperCase()));
@@ -3041,15 +3520,15 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
                     });
                 }
 
+                pushHistory();
                 erdData.tables.push(...newTables);
             }
 
             ensureCustomRelations(erdData);
             clearSelection();
-            renderDocHeaderCard();
 
             if (shouldAutoLayout) {
-                autoLayout();
+                autoLayout(false);
             } else {
                 saveToStorage();
                 fitToScreen();
@@ -3066,27 +3545,21 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
         }
 
         // 이벤트 바인딩
-        docHeaderCard.addEventListener('pointerdown', (e) => e.stopPropagation());
         ['pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(ev => {
             relationMemoBar.addEventListener(ev, (e) => e.stopPropagation());
         });
+        let relMemoPushed = false;
         relationMemoInput.addEventListener('input', (e) => {
             if (!selectedTable) return;
+            if (!relMemoPushed) { pushHistory(); relMemoPushed = true; }
             setRelationMemo(selectedTable, e.target.value);
         });
+        relationMemoInput.addEventListener('blur', () => { relMemoPushed = false; });
+        relationMemoInput.addEventListener('change', () => { relMemoPushed = false; });
         relationMemoInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === 'Escape') {
                 e.target.blur();
             }
-        });
-        docHeaderCard.addEventListener('click', () => {
-            clearSelection();
-            inspector.classList.remove('collapsed');
-            draw();
-            renderInspector();
-            const titleInp = document.getElementById('insp-doc-title');
-            if (titleInp) titleInp.focus();
-            setTimeout(resizeCanvas, 20);
         });
 
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -3169,11 +3642,13 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
             const tag = document.activeElement ? document.activeElement.tagName : '';
             const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
             if (e.key === 'Escape') {
-                if (oracleModal.classList.contains('open')) {
+                if (sheetTabsUI.isDeleteModalOpen()) {
+                    sheetTabsUI.closeDeleteModal();
+                } else if (oracleModal.classList.contains('open')) {
                     closeOracleModal();
                 } else if (linkingDrag) {
                     linkingDrag = null;
-                    canvas.style.cursor = isPanMode ? 'grab' : 'default';
+                    canvas.style.cursor = 'default';
                     draw();
                 } else if (!isTyping && (selectedTables.size > 0 || selectedZone)) {
                     clearSelection();
@@ -3183,6 +3658,16 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
                 return;
             }
             if (isTyping) return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redo(); else undo();
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                redo();
+                return;
+            }
             if (e.code === 'Space') {
                 e.preventDefault();
                 isSpacePressed = true;
@@ -3201,7 +3686,7 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
         window.addEventListener('keyup', (e) => {
             if (e.code === 'Space') {
                 isSpacePressed = false;
-                if (!isPanning) canvas.style.cursor = isPanMode ? 'grab' : 'default';
+                if (!isPanning) canvas.style.cursor = 'default';
             }
         });
 
@@ -3217,29 +3702,27 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
         });
         btnFieldVisibility.addEventListener('click', () => setHideUnlinkedFields(!hideUnlinkedFields, true));
         canvas.addEventListener('mouseleave', () => {
-            if (hoveredTableName !== null) {
+            if (hoveredTableName !== null || hoveredZoneId !== null || hoveredZoneDelId !== null) {
                 hoveredTableName = null;
+                hoveredZoneId = null;
+                hoveredZoneDelId = null;
                 draw();
             }
         });
 
         document.getElementById('btn-oracle').addEventListener('click', openOracleModal);
         document.getElementById('btn-add-zone').addEventListener('click', addZone);
-        document.getElementById('btn-auto-layout').addEventListener('click', autoLayout);
         document.getElementById('btn-export-json').addEventListener('click', exportJSON);
         SPCommon.bindFileOpen({ btn: 'btn-import-json', input: 'file-input', onLoad: importJSONText });
         document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
         document.getElementById('btn-export-png').addEventListener('click', exportPNG);
 
+        if (btnUndo) btnUndo.addEventListener('click', undo);
+        if (btnRedo) btnRedo.addEventListener('click', redo);
         document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1 / 1.15));
         zoomLevelLabel.addEventListener('click', resetZoom);
         document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(1.15));
         document.getElementById('btn-fit').addEventListener('click', fitToScreen);
-        btnPanMode.addEventListener('click', () => {
-            isPanMode = !isPanMode;
-            btnPanMode.classList.toggle('active-toggle', isPanMode);
-            canvas.style.cursor = isPanMode ? 'grab' : 'default';
-        });
         SPCommon.bindInspectorToggle({
             collapseBreakpoint: 768,
             onToggle: () => setTimeout(resizeCanvas, 20)
@@ -3263,10 +3746,10 @@ ORDER BY C.OWNER, C.TABLE_NAME, C.COLUMN_ID;`;
             loadRoutingPref();
             loadFromStorage();
             ensureCustomRelations(erdData);
-            renderDocHeaderCard();
             resizeCanvas();
             fitToScreen();
             renderInspector();
+            updateHistoryButtons();
             window.addEventListener('resize', resizeCanvas);
         }
 
