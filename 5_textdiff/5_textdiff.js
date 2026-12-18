@@ -687,13 +687,18 @@ $('btn-download-patch').addEventListener('click', () => {
     showToast('.diff 파일로 저장했습니다.');
 });
 
-$('btn-toggle-editors').addEventListener('click', () => $('editors').classList.toggle('collapsed'));
+$('btn-toggle-editors').addEventListener('click', () => {
+    const hidden = $('editors').classList.toggle('collapsed');
+    $('btn-toggle-editors').classList.toggle('active-toggle', hidden);
+});
 initTheme({ storageKey: THEME_KEY });
 bindInspectorToggle();
 bindConfirmReset({
     onConfirm: () => {
         state.ignoreWs = state.ignoreCase = state.ignoreBlank = state.changesOnly = false;
         state.view = 'split';
+        $('editors').classList.remove('collapsed');
+        $('btn-toggle-editors').classList.remove('active-toggle');
         syncOptionButtons();
         setTexts('', '');
         showToast('옵션과 입력을 초기화했습니다.');

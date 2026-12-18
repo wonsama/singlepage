@@ -52,47 +52,6 @@ body.dark-mode {
     display: none;
 }
 
-.card {
-    background: var(--panel-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.card:focus-within {
-    border-color: var(--primary);
-}
-
-.card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 10px;
-    background: var(--surface-sub);
-    border-bottom: 1px solid var(--grid-color);
-    flex-shrink: 0;
-}
-
-.card-title-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.card-title {
-    font-size: 12.5px;
-    font-weight: 800;
-    color: var(--card-title);
-    white-space: nowrap;
-}
-
 .side-dot {
     width: 9px;
     height: 9px;
@@ -108,99 +67,23 @@ body.dark-mode {
     background: #22c55e;
 }
 
-.count-pill {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 1px 8px;
-    border-radius: 99px;
-    background: var(--primary-light);
-    color: var(--primary);
-    white-space: nowrap;
-}
-
-.card-tools {
-    display: inline-flex;
-    gap: 4px;
-}
-
 .card-tools button {
-    height: 24px;
     padding: 0 6px;
-    font-size: 11px;
-}
-
-.code-editor {
-    flex: 1;
-    display: flex;
-    min-height: 0;
-    background: var(--editor-bg);
-    overflow: hidden;
 }
 
 .line-gutter {
-    flex-shrink: 0;
-    min-width: 44px;
-    padding: 10px 8px 28px 6px;
-    background: var(--surface-sub);
-    border-right: 1px solid var(--grid-color);
-    color: var(--text-sub);
-    font-family: Consolas, "D2Coding", "Monaco", "Malgun Gothic", monospace;
     font-size: 12.5px;
     line-height: 20px;
-    text-align: right;
-    user-select: none;
-    overflow: hidden;
-    font-variant-numeric: tabular-nums;
 }
 
 .line-gutter .line-num {
-    display: block;
     height: 20px;
     line-height: 20px;
-    opacity: 0.6;
-}
-
-.line-gutter .line-num.active {
-    color: var(--primary);
-    font-weight: 800;
-    opacity: 1;
 }
 
 .code-editor textarea {
-    flex: 1;
-    width: 100%;
-    min-height: 0;
-    padding: 10px 12px;
-    font-family: Consolas, "D2Coding", "Monaco", "Malgun Gothic", monospace;
     font-size: 12.5px;
     line-height: 20px;
-    color: var(--text-main);
-    background: var(--editor-bg);
-    border: none;
-    resize: none;
-    outline: none;
-    white-space: pre;
-    overflow: auto;
-    tab-size: 4;
-}
-
-.code-editor textarea::placeholder {
-    color: var(--text-sub);
-    opacity: 0.7;
-}
-
-.card-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 3px 10px;
-    background: var(--surface-sub);
-    border-top: 1px solid var(--grid-color);
-    font-size: 11px;
-    color: var(--text-sub);
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
 }
 
 /* 비교 결과 영역 */

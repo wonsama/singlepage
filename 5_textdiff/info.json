@@ -1,7 +1,7 @@
 {
   "name": "5_textdiff",
-  "version": "0.1.1",
-  "updatedAt": "2026-12-16",
+  "version": "0.2.0",
+  "updatedAt": "2026-12-19",
   "title": "텍스트 Diff 비교",
   "icon": "ic-compare",
   "color": "#dc2626"
