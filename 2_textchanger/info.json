@@ -1,7 +1,7 @@
 {
   "name": "2_textchanger",
-  "version": "0.2.1",
-  "updatedAt": "2026-12-16",
+  "version": "0.3.0",
+  "updatedAt": "2026-12-19",
   "title": "텍스트 변환 유틸",
   "icon": "ic-text-fields",
   "color": "#7c3aed"

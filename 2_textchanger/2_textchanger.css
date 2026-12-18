@@ -33,37 +33,25 @@ body.dark-mode {
     height: 18px;
 }
 
-/* 상단 그룹형 컴팩트 툴바 (브랜드 헤더 확장) */
+/* 상단 그룹형 컴팩트 툴바 (타 앱과 동일 높이 유지) */
 header {
     align-items: center;
     justify-content: space-between;
-    padding: 6px 12px;
+    padding: 5px 10px;
     gap: 8px;
-}
-
-header button {
-    height: 30px;
-    padding: 0 9px;
-    border-radius: 6px;
-    font-size: 12px;
-}
-
-header button.icon-only {
-    width: 30px;
-    padding: 0;
 }
 
 .brand-box {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
 }
 
 .brand-badge {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
     background: var(--primary-light);
     color: var(--primary);
     border: 1px solid var(--border-color);
@@ -75,12 +63,14 @@ header button.icon-only {
 
 .brand-text {
     display: flex;
-    flex-direction: column;
-    gap: 1px;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    flex-wrap: wrap;
 }
 
 .brand-title {
-    font-size: 14.5px;
+    font-size: 13.5px;
     font-weight: 800;
     color: var(--card-title);
     line-height: 1.2;
@@ -97,16 +87,6 @@ header button.icon-only {
     flex-wrap: wrap;
     align-items: stretch;
     gap: 6px;
-}
-
-.toolbar-section {
-    padding: 4px 8px 5px;
-    border-radius: 8px;
-}
-
-button.icon-only {
-    width: 30px;
-    padding: 0;
 }
 
 /* 좌/우 사이드 메뉴 패널 */
@@ -399,7 +379,7 @@ main#editor-workspace {
     flex: 1;
     min-width: 0;
     min-height: 0;
-    padding: 14px;
+    padding: 14px 20px;
     background-color: var(--bg-canvas);
     background-image:
         linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
@@ -474,24 +454,12 @@ main#editor-workspace {
 }
 
 .code-editor textarea {
-    flex: 1;
-    width: 100%;
-    min-height: 0;
     padding: 12px 14px;
-    font-family: Consolas, "D2Coding", "Monaco", "Malgun Gothic", monospace;
     font-size: 13.5px;
     line-height: 22px;
-    color: var(--text-main);
-    background: var(--editor-bg);
-    border: none;
-    resize: none;
-    outline: none;
-    white-space: pre;
-    overflow: auto;
     tab-size: 2;
 }
 
-.code-editor textarea::placeholder,
 input[type="text"]::placeholder {
     color: var(--text-sub);
     opacity: 0.72;
@@ -516,7 +484,7 @@ input[type="text"]::placeholder {
 }
 
 .cursor-status {
-    font-family: Consolas, "D2Coding", monospace;
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     color: var(--text-sub);
@@ -555,6 +523,10 @@ input[type="text"]::placeholder {
 }
 
 @media (max-width: 900px) {
+    .workspace {
+        --panel-overlay-w: 244px;
+    }
+
     aside#left-menu {
         position: absolute;
         left: 0;
@@ -575,7 +547,7 @@ input[type="text"]::placeholder {
     main#editor-workspace {
         grid-template-columns: 1fr;
         grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
-        padding: 10px;
+        padding: 10px 20px;
         gap: 8px;
     }
 

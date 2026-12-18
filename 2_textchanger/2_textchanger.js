@@ -3,10 +3,8 @@
 
     const leftMenu = document.getElementById("left-menu");
     const rightMenu = document.getElementById("right-menu");
-    const btnToggleLeft = document.getElementById("btnToggleLeft");
-    const btnToggleRight = document.getElementById("btnToggleRight");
-    const btnThemeToggle = document.getElementById("btnThemeToggle");
-    const themeIconUse = document.getElementById("themeIconUse");
+    const btnThemeToggle = document.getElementById("btn-theme-toggle");
+    const themeIconUse = document.getElementById("theme-icon-use");
 
     const leftArea = document.getElementById("leftArea");
     const rightArea = document.getElementById("rightArea");
@@ -21,27 +19,28 @@
     const chkEncodePerLine = document.getElementById("chkEncodePerLine");
 
     const showToast = (message) => SPCommon.showToast(message, 1800);
-    const themeCtrl = SPCommon.initTheme({
+    SPCommon.initTheme({
         storageKey: THEME_KEY,
         btn: btnThemeToggle,
         iconUse: themeIconUse
     });
-    function loadTheme() { /* handled by SPCommon.initTheme */ }
 
-    // 좌/우 메뉴 패널 토글
-    function syncMenuButtons() {
-        btnToggleLeft.classList.toggle("active-toggle", !leftMenu.classList.contains("collapsed"));
-        btnToggleRight.classList.toggle("active-toggle", !rightMenu.classList.contains("collapsed"));
-    }
-
-    btnToggleLeft.addEventListener("click", function () {
-        leftMenu.classList.toggle("collapsed");
-        syncMenuButtons();
+    // 좌/우 메뉴 패널 경계 중앙 접기/펼치기 핸들 (공용 SPCommon)
+    SPCommon.bindInspectorToggle({
+        aside: leftMenu,
+        btn: false,
+        side: "left",
+        collapseBreakpoint: 900,
+        collapseLabel: "기본·정렬 메뉴 접기",
+        expandLabel: "기본·정렬 메뉴 펼치기"
     });
-
-    btnToggleRight.addEventListener("click", function () {
-        rightMenu.classList.toggle("collapsed");
-        syncMenuButtons();
+    SPCommon.bindInspectorToggle({
+        aside: rightMenu,
+        btn: false,
+        side: "right",
+        collapseBreakpoint: 900,
+        collapseLabel: "AFFIX·인코딩 메뉴 접기",
+        expandLabel: "AFFIX·인코딩 메뉴 펼치기"
     });
 
     // VS Code 스타일 라인번호 거터 + 활성 줄 강조 + Ln/Col 상태 동기화 (공통 유틸)
@@ -414,26 +413,22 @@
         SPCommon.copyText(text, "적용 결과가 클립보드에 복사되었습니다.", "복사에 실패했습니다. 직접 선택해 복사해 주세요.");
     });
 
-    // 전체 초기화
-    document.getElementById("btnClear").addEventListener("click", function () {
-        leftArea.value = "";
-        rightArea.value = "";
-        prefixInput.value = "";
-        suffixInput.value = "";
-        updateCounts();
-        leftArea.focus();
-        showToast("입력 내용이 초기화되었습니다.");
+    // 초기화 (2단계 확인 공용 유틸)
+    SPCommon.bindConfirmReset({
+        onConfirm: function () {
+            leftArea.value = "";
+            rightArea.value = "";
+            prefixInput.value = "";
+            suffixInput.value = "";
+            updateCounts();
+            leftArea.focus();
+            showToast("입력 내용이 초기화되었습니다.");
+        }
     });
 
     leftArea.addEventListener("input", updateCounts);
     rightArea.addEventListener("input", updateCounts);
 
     // 초기화
-    loadTheme();
-    if (window.innerWidth <= 900) {
-        leftMenu.classList.add("collapsed");
-        rightMenu.classList.add("collapsed");
-    }
-    syncMenuButtons();
     updateCounts();
 })();

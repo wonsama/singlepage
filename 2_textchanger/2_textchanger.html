@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>2_textchanger</title>
     <meta name="application-name" content="2_textchanger" />
-    <meta name="sp-updated" content="2026-12-16" />
-    <meta name="sp-version" content="0.2.1" />
+    <meta name="sp-updated" content="2026-12-19" />
+    <meta name="sp-version" content="0.3.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./2_textchanger.css" />
 </head>
@@ -27,27 +27,17 @@
         </div>
 
         <div class="header-tools">
-            <section class="toolbar-section" aria-label="메뉴 패널">
-                <div class="toolbar-section-title">메뉴 패널</div>
-                <div class="toolbar-group">
-                    <button type="button" id="btnToggleLeft" class="active-toggle" title="좌측 변환 메뉴 접기/펼치기" aria-label="좌측 변환 메뉴 접기/펼치기">
-                        <svg class="icon" aria-hidden="true"><use href="#ic-panel-left"/></svg>기본·정렬
-                    </button>
-                    <button type="button" id="btnToggleRight" class="active-toggle" title="우측 변환 메뉴 접기/펼치기" aria-label="우측 변환 메뉴 접기/펼치기">
-                        <svg class="icon" aria-hidden="true"><use href="#ic-panel-right"/></svg>AFFIX·인코딩
-                    </button>
-                </div>
-            </section>
-
             <section class="toolbar-section" aria-label="기타">
                 <div class="toolbar-section-title">기타</div>
                 <div class="toolbar-group">
-                    <button type="button" class="icon-only" id="btnThemeToggle" title="다크 모드로 전환" aria-label="다크/라이트 테마 전환">
-                        <svg class="icon" aria-hidden="true"><use id="themeIconUse" href="#ic-dark-mode"/></svg>
+                    <button type="button" id="btn-maximize" title="메인 화면 최대화 (Alt+M)" aria-label="최대화">
+                        <svg class="icon" aria-hidden="true"><use href="#ic-maximize"/></svg>최대화
                     </button>
-                    <div class="sub-divider"></div>
-                    <button type="button" class="danger" id="btnClear" title="원본·적용·접두/접미사 입력을 모두 초기화합니다">
-                        <svg class="icon" aria-hidden="true"><use href="#ic-restart"/></svg>전체 초기화
+                    <button type="button" id="btn-theme-toggle" title="테마 전환 (다크/라이트)" aria-label="테마 전환 (다크/라이트)">
+                        <svg class="icon" aria-hidden="true"><use id="theme-icon-use" href="#ic-dark-mode"/></svg>테마
+                    </button>
+                    <button type="button" class="danger" id="btn-reset" title="원본·적용·접두/접미사 입력을 모두 초기화합니다">
+                        <svg class="icon" aria-hidden="true"><use href="#ic-restart"/></svg><span id="reset-label">초기화</span>
                     </button>
                 </div>
             </section>
@@ -172,9 +162,9 @@
                         <span class="editor-title">적용</span>
                         <span class="count-pill out" id="rightCount">유효 항목: 0개</span>
                     </div>
-                    <button type="button" class="primary" id="btnCopy" title="적용 결과를 클립보드에 복사">
-                        <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy"/></svg>결과 복사
-                    </button>
+                    <div class="card-tools">
+                        <button type="button" id="btnCopy" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy"/></svg>복사</button>
+                    </div>
                 </div>
                 <div class="code-editor">
                     <div class="line-gutter" id="rightGutter" aria-hidden="true"></div>
