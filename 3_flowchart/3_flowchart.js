@@ -1,11 +1,9 @@
         /**
          * Flowchart Studio Pro (Windows Desktop Optimized)
-         * - 외부 라이브러리 의존성 없는 단일 HTML/CSS/JS 애플리케이션
-         * - 상대 경로 JSON 연결 관리 (N건 추가/삭제 및 확인 버튼으로 즉시 로드·재렌더링)
-         * - 마우스 우클릭 화면 이동, 러버밴드 다중 선택, 8종 정렬/균등 분배, 더블클릭 인라인 편집
+         * - 외부 라이브러리 의존성 없는 오프라인 HTML/CSS/JS 애플리케이션
+         * - 마우스 우클릭 화면 이동, 러버밴드 다중 선택, 8종 정렬/균등 분배, 더블클릭 인라인 편집, 멀티 시트
          */
         const STORAGE_KEY = 'flowchart_studio_pro_win_v2';
-        const LINKED_FILES_KEY = 'flowchart_studio_linked_files_v2';
         const SNAP_SIZE = 10;
 
         const DEFAULT_TITLE = '업무 승인 및 처리 프로세스';
@@ -56,10 +54,114 @@
             ]
         };
 
-        let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-        let linkedFiles = [
-            { id: 'lf_sample_1', alias: '세부 승인 프로세스', path: './sub_approval_flow.json' }
-        ];
+        let state = null;
+
+        function createEmptyFlowSheet(id, name) {
+            return {
+                id: id || ('sh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                name: name || '시트 1',
+                routingMode: 'orthogonal',
+                zones: [],
+                nodes: [],
+                edges: [],
+                view: { panX: 0, panY: 0, scale: 1 }
+            };
+        }
+
+        function normalizeFlowSheet(raw, fallbackIdx) {
+            const sh = raw && typeof raw === 'object' ? raw : {};
+            const v = sh.view && typeof sh.view === 'object' ? sh.view : {};
+            const scale = Number.isFinite(Number(v.scale)) ? Math.min(2.5, Math.max(0.25, Number(v.scale))) : 1;
+            const panX = Number.isFinite(Number(v.panX)) ? Number(v.panX) : 0;
+            const panY = Number.isFinite(Number(v.panY)) ? Number(v.panY) : 0;
+            return {
+                id: typeof sh.id === 'string' && sh.id.trim() ? sh.id.trim() : ('sh_' + (fallbackIdx + 1)),
+                name: typeof sh.name === 'string' && sh.name.trim() ? sh.name.trim() : ('시트 ' + (fallbackIdx + 1)),
+                routingMode: sh.routingMode === 'bezier' ? 'bezier' : 'orthogonal',
+                zones: Array.isArray(sh.zones) ? sh.zones : [],
+                nodes: Array.isArray(sh.nodes) ? sh.nodes.map(n => ({ ...n, type: n.type === 'terminator' ? 'start_end' : n.type })) : [],
+                edges: Array.isArray(sh.edges) ? sh.edges : [],
+                view: { panX, panY, scale }
+            };
+        }
+
+        function getActiveFlowSheet() {
+            if (!state || !Array.isArray(state.sheets) || state.sheets.length === 0) return null;
+            return state.sheets.find(s => s.id === state.activeSheetId) || state.sheets[0];
+        }
+
+        function bindActiveSheetShortcuts() {
+            const sh = getActiveFlowSheet();
+            if (!sh) return;
+            state.activeSheetId = sh.id;
+            state.routingMode = sh.routingMode;
+            state.zones = sh.zones;
+            state.nodes = sh.nodes;
+            state.edges = sh.edges;
+        }
+
+        function syncActiveSheetToWorkbook() {
+            const sh = getActiveFlowSheet();
+            if (!sh) return;
+            sh.routingMode = state.routingMode === 'bezier' ? 'bezier' : 'orthogonal';
+            sh.zones = state.zones;
+            sh.nodes = state.nodes;
+            sh.edges = state.edges;
+            sh.view = { panX: view.panX, panY: view.panY, scale: view.scale };
+        }
+
+        function ensureWorkbook(raw, fallbackTitle) {
+            const src = raw && typeof raw === 'object' ? raw : JSON.parse(JSON.stringify(DEFAULT_STATE));
+            let sheets;
+            if (Array.isArray(src.sheets) && src.sheets.length > 0) {
+                sheets = src.sheets.map((sh, i) => normalizeFlowSheet(sh, i));
+            } else {
+                sheets = [normalizeFlowSheet({
+                    id: 'sh_1',
+                    name: '시트 1',
+                    routingMode: src.routingMode || 'orthogonal',
+                    zones: Array.isArray(src.zones) ? src.zones : [],
+                    nodes: Array.isArray(src.nodes) ? src.nodes : [],
+                    edges: Array.isArray(src.edges) ? src.edges : [],
+                    view: src.view || { panX: 0, panY: 0, scale: 1 }
+                }, 0)];
+            }
+            const activeSheetId = sheets.some(s => s.id === src.activeSheetId) ? src.activeSheetId : sheets[0].id;
+            const wb = {
+                title: typeof src.title === 'string' ? src.title : (fallbackTitle !== undefined ? fallbackTitle : DEFAULT_TITLE),
+                description: typeof src.description === 'string' ? src.description : (fallbackTitle !== undefined ? '' : DEFAULT_DESC),
+                activeSheetId,
+                sheets,
+                routingMode: 'orthogonal',
+                zones: [],
+                nodes: [],
+                edges: []
+            };
+            state = wb;
+            bindActiveSheetShortcuts();
+            return wb;
+        }
+
+        function serializeWorkbook() {
+            syncActiveSheetToWorkbook();
+            return {
+                title: state.title || '',
+                description: state.description || '',
+                activeSheetId: state.activeSheetId,
+                sheets: state.sheets
+            };
+        }
+
+        function restoreActiveSheetView() {
+            const sh = getActiveFlowSheet();
+            const v = (sh && sh.view) ? sh.view : { panX: 0, panY: 0, scale: 1 };
+            view.scale = Number.isFinite(Number(v.scale)) ? Math.min(2.5, Math.max(0.25, Number(v.scale))) : 1;
+            view.panX = Number.isFinite(Number(v.panX)) ? Number(v.panX) : 0;
+            view.panY = Number.isFinite(Number(v.panY)) ? Number(v.panY) : 0;
+            applyViewTransform();
+        }
+
+        ensureWorkbook(JSON.parse(JSON.stringify(DEFAULT_STATE)));
 
         // 선택 상태 관리 (노드 다중 선택 지원)
         let selectedNodeIds = new Set();
@@ -73,12 +175,12 @@
 
         // 뷰 변환(Zoom & Pan) 상태
         let view = { scale: 1, panX: 0, panY: 0 };
-        let isPanMode = false;
         let isSpacePressed = false;
         let addOffset = 0;
 
         // 포인터 인터랙션 상태
         let dragNodesInfo = null;
+        let lastNodePointerDown = { id: null, time: 0 };
         let dragZoneInfo = null;
         let resizeZoneInfo = null;
         let wireInfo = null;
@@ -86,15 +188,9 @@
         let marqueeInfo = null;
         let activeInlineEditor = null;
 
-        let resetConfirmTimer = null;
-        let toastTimer = null;
-
         // DOM 요소 캐싱
         const viewport = document.getElementById('viewport');
         const world = document.getElementById('world');
-        const docHeaderCard = document.getElementById('doc-header-card');
-        const docCardTitle = document.getElementById('doc-card-title');
-        const docCardDesc = document.getElementById('doc-card-desc');
         const zonesContainer = document.getElementById('zones-container');
         const nodesContainer = document.getElementById('nodes-container');
         const edgesContainer = document.getElementById('edges-container');
@@ -108,14 +204,10 @@
         const btnRoutingToggle = document.getElementById('btn-routing-toggle');
         const routingIconUse = document.getElementById('routing-icon-use');
         const routingLabel = document.getElementById('routing-label');
-        const btnPanMode = document.getElementById('btn-pan-mode');
         const btnUndo = document.getElementById('btn-undo');
         const btnRedo = document.getElementById('btn-redo');
-        const btnThemeToggle = document.getElementById('btn-theme-toggle');
-        const themeIconUse = document.getElementById('theme-icon-use');
         const btnReset = document.getElementById('btn-reset');
         const resetLabel = document.getElementById('reset-label');
-        const toastEl = document.getElementById('toast');
 
         const THEME_KEY = 'flowchart_theme_v1';
         let isDarkMode = false;
@@ -126,32 +218,20 @@
 
         // 로컬 스토리지 저장 및 로드
         function saveLocal() {
-            SPCommon.saveJson(STORAGE_KEY, state);
-            SPCommon.saveJson(LINKED_FILES_KEY, linkedFiles);
+            SPCommon.saveJson(STORAGE_KEY, serializeWorkbook());
         }
 
         function loadLocal() {
-            const parsedLinks = SPCommon.loadJson(LINKED_FILES_KEY, null);
-            if (Array.isArray(parsedLinks)) linkedFiles = parsedLinks;
             const parsed = SPCommon.loadJson(STORAGE_KEY, null);
-            if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-                        state = {
-                            title: typeof parsed.title === 'string' ? parsed.title : DEFAULT_TITLE,
-                            description: typeof parsed.description === 'string' ? parsed.description : DEFAULT_DESC,
-                            routingMode: parsed.routingMode || 'orthogonal',
-                            zones: Array.isArray(parsed.zones) ? parsed.zones : [],
-                            nodes: parsed.nodes.map(n => ({ ...n, type: n.type === 'terminator' ? 'start_end' : n.type })),
-                            edges: parsed.edges
-                        };
-                        if (Array.isArray(parsed.linkedFiles)) {
-                            linkedFiles = mergeLinkedFiles(linkedFiles, parsed.linkedFiles);
-                        }
+            if (parsed && ((Array.isArray(parsed.sheets) && parsed.sheets.length > 0) || (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)))) {
+                ensureWorkbook(parsed);
             }
+            restoreActiveSheetView();
         }
 
         // 실행 취소 / 다시 실행 히스토리 관리
         function pushHistory() {
-            undoStack.push(JSON.stringify(state));
+            undoStack.push(JSON.stringify(serializeWorkbook()));
             if (undoStack.length > MAX_HISTORY) undoStack.shift();
             redoStack = [];
             updateHistoryButtons();
@@ -159,8 +239,9 @@
 
         function undo() {
             if (undoStack.length === 0) return;
-            redoStack.push(JSON.stringify(state));
-            state = JSON.parse(undoStack.pop());
+            redoStack.push(JSON.stringify(serializeWorkbook()));
+            ensureWorkbook(JSON.parse(undoStack.pop()));
+            restoreActiveSheetView();
             clearSelection();
             render();
             updateHistoryButtons();
@@ -169,8 +250,9 @@
 
         function redo() {
             if (redoStack.length === 0) return;
-            undoStack.push(JSON.stringify(state));
-            state = JSON.parse(redoStack.pop());
+            undoStack.push(JSON.stringify(serializeWorkbook()));
+            ensureWorkbook(JSON.parse(redoStack.pop()));
+            restoreActiveSheetView();
             clearSelection();
             render();
             updateHistoryButtons();
@@ -200,6 +282,8 @@
         function applyViewTransform() {
             world.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`;
             zoomDisplay.textContent = Math.round(view.scale * 100) + '%';
+            const sh = getActiveFlowSheet();
+            if (sh) sh.view = { panX: view.panX, panY: view.panY, scale: view.scale };
         }
 
         function setZoom(newScale, centerX, centerY) {
@@ -275,14 +359,13 @@
         }
 
         let themeReady = false;
-        const themeCtrl = SPCommon.initTheme({
+        SPCommon.initTheme({
             storageKey: THEME_KEY,
             onChange: (dark) => {
                 isDarkMode = dark;
                 if (themeReady) render();
             }
         });
-        function applyTheme(dark, persist = true) { themeCtrl.apply(dark, persist); }
         function loadTheme() { themeReady = true; }
 
         // 노드 타입별 크기 반환
@@ -434,18 +517,6 @@
             return { d, mid, p1, p2 };
         }
 
-        // 캔버스 상단 문서 카드 갱신
-        function renderDocumentHeader() {
-            docCardTitle.textContent = state.title && state.title.trim() ? state.title : '제목 없는 플로우차트';
-            if (state.description && state.description.trim()) {
-                docCardDesc.textContent = state.description;
-                docCardDesc.style.display = 'block';
-            } else {
-                docCardDesc.textContent = '설명을 입력하려면 클릭하세요.';
-                docCardDesc.style.display = 'block';
-            }
-        }
-
         // 다중 선택 정렬 버튼 상태 동기화
         function updateAlignToolbarState() {
             const count = selectedNodeIds.size;
@@ -461,7 +532,6 @@
 
         // 전체 렌더링
         function render() {
-            renderDocumentHeader();
             renderZones();
             renderNodes();
             renderEdges();
@@ -469,12 +539,17 @@
             updateAlignToolbarState();
             routingIconUse.setAttribute('href', state.routingMode === 'orthogonal' ? '#ic-route-ortho' : '#ic-route-curve');
             routingLabel.textContent = state.routingMode === 'orthogonal' ? '직교선' : '곡선';
+            if (sheetTabsUI) {
+                sheetTabsUI.renderTabs();
+                sheetTabsUI.syncMoveControls(selectedNodeIds.size > 0 || Boolean(selectedZoneId));
+            }
             saveLocal();
         }
 
         // 1) 하위 레이어: 영역 구분 박스 렌더링
         function renderZones() {
             zonesContainer.innerHTML = '';
+            const frag = document.createDocumentFragment();
             state.zones.forEach(zone => {
                 const isDragChild = Boolean(dragZoneInfo && dragZoneInfo.childZoneIdSet.has(zone.id));
                 const el = document.createElement('div');
@@ -492,6 +567,20 @@
                 titleBadge.style.color = getContrastText(zone.borderColor);
                 titleBadge.textContent = zone.title || '영역 구분';
                 el.appendChild(titleBadge);
+
+                // 우측 상단 삭제 버튼 (7_minisheets와 동일 스타일/동작)
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'zone-del-btn';
+                delBtn.title = '영역 박스 삭제';
+                delBtn.setAttribute('aria-label', '영역 박스 삭제');
+                delBtn.innerHTML = SPCommon.iconSvg('ic-close', 'icon-sm');
+                delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteZone(zone.id);
+                });
+                el.appendChild(delBtn);
 
                 // 우측 하단 크기 조절 핸들
                 const resizeHandle = document.createElement('div');
@@ -519,6 +608,7 @@
 
                 // 영역 박스 선택 및 이동 (완전히 포함된 하위 노드·하위 영역 박스 동시 이동)
                 el.addEventListener('pointerdown', (e) => {
+                    if (e.target.closest('.zone-del-btn')) return;
                     if (e.button !== 0) return;
                     e.stopPropagation();
                     closeInlineEditor();
@@ -544,6 +634,7 @@
 
                 // 영역 타이틀 더블클릭 즉시 편집
                 el.addEventListener('dblclick', (e) => {
+                    if (e.target.closest('.zone-del-btn')) return;
                     e.stopPropagation();
                     openInlineEditor({
                         type: 'zone',
@@ -556,13 +647,15 @@
                     });
                 });
 
-                zonesContainer.appendChild(el);
+                frag.appendChild(el);
             });
+            zonesContainer.appendChild(frag);
         }
 
         // 2) 최상단 레이어: 플로우차트 노드 렌더링
         function renderNodes() {
             nodesContainer.innerHTML = '';
+            const frag = document.createDocumentFragment();
             state.nodes.forEach(node => {
                 const size = getNodeSize(node);
                 const isSelected = selectedNodeIds.has(node.id);
@@ -629,6 +722,32 @@
                 el.addEventListener('pointerdown', (e) => {
                     if (e.button !== 0) return;
                     e.stopPropagation();
+
+                    const now = Date.now();
+                    const isDoubleTap = !e.shiftKey && !e.ctrlKey && !e.metaKey
+                        && lastNodePointerDown.id === node.id
+                        && (now - lastNodePointerDown.time) <= 400;
+                    if (isDoubleTap) {
+                        e.preventDefault();
+                        lastNodePointerDown = { id: null, time: 0 };
+                        dragNodesInfo = null;
+                        selectedNodeIds.clear();
+                        selectedNodeIds.add(node.id);
+                        selectedEdgeId = null;
+                        selectedZoneId = null;
+                        openInlineEditor({
+                            type: 'node',
+                            id: node.id,
+                            x: node.x,
+                            y: node.y,
+                            w: size.w,
+                            h: size.h,
+                            value: node.text
+                        });
+                        return;
+                    }
+                    lastNodePointerDown = { id: node.id, time: now };
+
                     closeInlineEditor();
                     const wp = clientToWorld(e.clientX, e.clientY);
 
@@ -689,8 +808,9 @@
                     }
                 });
 
-                nodesContainer.appendChild(el);
+                frag.appendChild(el);
             });
+            nodesContainer.appendChild(frag);
         }
 
         // 3) 중간 레이어: SVG 연결선 렌더링
@@ -886,8 +1006,13 @@
         </div>
 
         <div class="field">
-          <label>노드 텍스트 (캔버스 더블클릭 편집 가능)</label>
+          <label>제목</label>
           <textarea id="insp-node-text">${escapeHtml(node.text)}</textarea>
+        </div>
+
+        <div class="field">
+          <label for="insp-node-memo">메모</label>
+          <textarea id="insp-node-memo" rows="3" placeholder="노드에 대한 상세 메모를 입력하세요...">${escapeHtml(node.memo || '')}</textarea>
         </div>
 
         <div class="field">
@@ -948,6 +1073,15 @@
 
                 document.getElementById('insp-node-type').addEventListener('change', (e) => updateNode(node.id, 'type', e.target.value, true));
                 document.getElementById('insp-node-text').addEventListener('input', (e) => updateNode(node.id, 'text', e.target.value, false));
+                let memoPushed = false;
+                document.getElementById('insp-node-memo').addEventListener('input', (e) => {
+                    updateNode(node.id, 'memo', e.target.value, !memoPushed);
+                    memoPushed = true;
+                });
+                document.getElementById('insp-node-memo').addEventListener('change', () => {
+                    memoPushed = false;
+                    saveLocal();
+                });
                 bindColorPalette({
                     dataAttr: 'data-nborder',
                     inputId: 'insp-node-border',
@@ -1032,7 +1166,7 @@
 
                 inspectorContent.innerHTML = `
         <div class="field">
-          <label>영역 타이틀</label>
+          <label>제목</label>
           <input type="text" id="insp-zone-title" value="${escapeHtml(zone.title || '')}" placeholder="예: 1단계 접수 영역" />
         </div>
 
@@ -1083,49 +1217,22 @@
 
             } else {
                 selectionBadge.textContent = '문서 정보';
-                const isFileProtocol = window.location.protocol === 'file:';
+                const activeSheet = getActiveFlowSheet();
 
                 inspectorContent.innerHTML = `
         <div class="field">
-          <label>플로우차트 제목 (Title)</label>
+          <label>제목</label>
           <input type="text" id="insp-doc-title" value="${escapeHtml(state.title || '')}" placeholder="예: 신규 업무 승인 프로세스" />
         </div>
 
         <div class="field">
-          <label>플로우차트 설명 (Description)</label>
+          <label>메모</label>
           <textarea id="insp-doc-desc" rows="3" placeholder="업무 흐름의 목적, 버전, 담당 부서 등 상세 설명을 입력하세요...">${escapeHtml(state.description || '')}</textarea>
         </div>
 
         <div class="field">
-          <label>상대 경로 JSON 연결 관리 (${linkedFiles.length}건)</label>
-          <div class="conn-box">
-            ${linkedFiles.length === 0
-                        ? '<span style="font-size:12px;color:#94a3b8;">등록된 상대 경로 JSON 파일이 없습니다.</span>'
-                        : linkedFiles.map(item => `
-                <div class="conn-item">
-                  <div class="conn-item-info" title="${escapeHtml(item.path)}">
-                    <span class="conn-item-title">${escapeHtml(item.alias || item.path)}</span>
-                    ${item.alias ? `<span class="conn-item-path">${escapeHtml(item.path)}</span>` : ''}
-                  </div>
-                  <div style="display:flex; gap:4px; flex-shrink:0;">
-                    <button class="primary" data-load-linked="${item.id}" title="이 경로의 JSON 파일을 로드하여 현재 화면을 다시 렌더링합니다">${iconSvg('ic-open-in-new', 'icon-sm')}확인</button>
-                    <button class="danger" data-del-linked="${item.id}" title="목록에서 삭제">${iconSvg('ic-delete', 'icon-sm')}삭제</button>
-                  </div>
-                </div>
-              `).join('')}
-
-            <div class="linked-add-form">
-              <input type="text" id="inp-linked-alias" placeholder="별칭/메모 (선택, 예: 하위 결제 흐름)" />
-              <div class="add-conn-row" style="margin-top:0;">
-                <input type="text" id="inp-linked-path" placeholder="상대 경로 (예: ./sub_flow.json)" />
-                <button id="btn-add-linked">${iconSvg('ic-add', 'icon-sm')}추가</button>
-              </div>
-            </div>
-
-            ${isFileProtocol
-                        ? '<div style="font-size:11px;color:#64748b;line-height:1.4;margin-top:2px;">※ 로컬 직접 실행(file://) 시 브라우저 보안으로 차단되면 파일 선택창으로 자동 연결됩니다.</div>'
-                        : ''}
-          </div>
+          <label>현재 시트 이름 (총 ${state.sheets.length}개)</label>
+          <input type="text" id="insp-sheet-name" maxlength="40" value="${escapeHtml(activeSheet ? activeSheet.name : '시트 1')}" placeholder="시트 이름 입력" />
         </div>
 
         <div class="hint">
@@ -1143,132 +1250,52 @@
                 document.getElementById('insp-doc-desc').addEventListener('input', (e) => {
                     updateDocumentMeta('description', e.target.value);
                 });
-
-                const aliasInput = document.getElementById('inp-linked-alias');
-                const pathInput = document.getElementById('inp-linked-path');
-                const handleAddLinked = () => {
-                    addLinkedJsonPath(pathInput.value, aliasInput.value);
-                };
-
-                document.getElementById('btn-add-linked').addEventListener('click', handleAddLinked);
-                pathInput.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddLinked();
-                    }
-                });
-                aliasInput.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        pathInput.focus();
-                    }
-                });
-
-                inspectorContent.querySelectorAll('button[data-load-linked]').forEach(btn => {
-                    btn.addEventListener('click', () => loadLinkedJsonById(btn.dataset.loadLinked));
-                });
-                inspectorContent.querySelectorAll('button[data-del-linked]').forEach(btn => {
-                    btn.addEventListener('click', () => removeLinkedJsonById(btn.dataset.delLinked));
-                });
+                const sheetNameInput = document.getElementById('insp-sheet-name');
+                if (sheetNameInput && activeSheet) {
+                    let sheetNamePushed = false;
+                    sheetNameInput.addEventListener('input', (e) => {
+                        const val = e.target.value.trim();
+                        if (!val) return;
+                        if (!sheetNamePushed) {
+                            pushHistory();
+                            sheetNamePushed = true;
+                        }
+                        activeSheet.name = val;
+                        if (sheetTabsUI) {
+                            sheetTabsUI.renderTabs();
+                            sheetTabsUI.syncMoveControls(false);
+                        }
+                        saveLocal();
+                    });
+                    sheetNameInput.addEventListener('change', (e) => {
+                        sheetNamePushed = false;
+                        if (!e.target.value.trim()) {
+                            e.target.value = activeSheet.name;
+                        }
+                    });
+                }
             }
-        }
-
-        // 상대 경로 JSON 연결 관리 CRUD 및 로더
-        function mergeLinkedFiles(baseList, incomingList) {
-            const result = [];
-            const seen = new Set();
-            [...(Array.isArray(baseList) ? baseList : []), ...(Array.isArray(incomingList) ? incomingList : [])].forEach((item, idx) => {
-                if (!item || !item.path) return;
-                const cleanPath = String(item.path).trim();
-                if (!cleanPath || seen.has(cleanPath)) return;
-                seen.add(cleanPath);
-                result.push({
-                    id: item.id || ('lf_' + Date.now() + '_' + idx),
-                    alias: String(item.alias || '').trim(),
-                    path: cleanPath
-                });
-            });
-            return result;
-        }
-
-        function addLinkedJsonPath(rawPath, rawAlias) {
-            const cleanPath = String(rawPath || '').trim();
-            const cleanAlias = String(rawAlias || '').trim();
-            if (!cleanPath) {
-                showToast('상대 경로를 입력해주세요. (예: ./sub_flow.json)');
-                return;
-            }
-            if (linkedFiles.some(item => item.path === cleanPath)) {
-                showToast('이미 목록에 등록된 상대 경로입니다.');
-                return;
-            }
-            linkedFiles.push({
-                id: 'lf_' + Date.now(),
-                alias: cleanAlias,
-                path: cleanPath
-            });
-            saveLocal();
-            renderInspector();
-            showToast('상대 경로 JSON이 목록에 추가되었습니다.');
-        }
-
-        function removeLinkedJsonById(id) {
-            linkedFiles = linkedFiles.filter(item => item.id !== id);
-            saveLocal();
-            renderInspector();
-            showToast('연결 목록에서 삭제되었습니다.');
         }
 
         function applyLoadedFlowchartData(parsed, fallbackTitle) {
-            if (!parsed || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+            const hasSheets = parsed && Array.isArray(parsed.sheets) && parsed.sheets.length > 0;
+            const hasLegacy = parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges);
+            if (!hasSheets && !hasLegacy) {
                 showToast('올바른 플로우차트 JSON 형식이 아닙니다.');
                 return;
             }
             pushHistory();
-            state = {
-                title: typeof parsed.title === 'string' ? parsed.title : (fallbackTitle || DEFAULT_TITLE),
-                description: typeof parsed.description === 'string' ? parsed.description : '',
-                routingMode: parsed.routingMode || 'orthogonal',
-                zones: Array.isArray(parsed.zones) ? parsed.zones : [],
-                nodes: parsed.nodes.map(n => ({ ...n, type: n.type === 'terminator' ? 'start_end' : n.type })),
-                edges: parsed.edges
-            };
-            if (Array.isArray(parsed.linkedFiles)) {
-                linkedFiles = mergeLinkedFiles(linkedFiles, parsed.linkedFiles);
-            }
+            ensureWorkbook(parsed, fallbackTitle || DEFAULT_TITLE);
             clearSelection();
+            if (hasSheets) restoreActiveSheetView();
             render();
-            fitToScreen();
+            if (!hasSheets) fitToScreen();
             showToast(`'${state.title || fallbackTitle}' 로드 및 화면 렌더링 완료`);
-        }
-
-        async function loadLinkedJsonById(id) {
-            const item = linkedFiles.find(entry => entry.id === id);
-            if (!item || !item.path) return;
-
-            try {
-                const response = await fetch(item.path, { cache: 'no-store' });
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-                const parsed = await response.json();
-                applyLoadedFlowchartData(parsed, item.alias || item.path);
-            } catch (err) {
-                if (window.location.protocol === 'file:') {
-                    showToast(`로컬(file://) 보안 정책으로 '${item.path}' 파일을 직접 선택해주세요.`);
-                    const fallbackInput = document.getElementById('linked-file-fallback-input');
-                    fallbackInput.dataset.expectedAlias = item.alias || item.path;
-                    fallbackInput.click();
-                } else {
-                    showToast(`JSON 파일을 불러올 수 없습니다. 경로를 확인하세요: ${item.path}`);
-                }
-            }
         }
 
         // 문서 메타데이터 업데이트
         function updateDocumentMeta(key, val) {
             state[key] = val;
-            renderDocumentHeader();
             saveLocal();
         }
 
@@ -1349,8 +1376,8 @@
         viewport.addEventListener('pointerdown', (e) => {
             closeInlineEditor();
 
-            // 마우스 우클릭(2) 또는 휠 클릭(1) 또는 화면 이동 모드 / Space+좌클릭(0) -> 화면 이동
-            if (e.button === 2 || e.button === 1 || (e.button === 0 && (isPanMode || isSpacePressed))) {
+            // 마우스 우클릭(2) 또는 휠 클릭(1) 또는 Space+좌클릭(0) -> 화면 이동
+            if (e.button === 2 || e.button === 1 || (e.button === 0 && isSpacePressed)) {
                 e.preventDefault();
                 panInfo = {
                     startX: e.clientX - view.panX,
@@ -1484,7 +1511,7 @@
             if (panInfo) {
                 panInfo = null;
                 viewport.classList.remove('panning');
-                if (!isPanMode && !isSpacePressed) viewport.classList.remove('pan-mode');
+                if (!isSpacePressed) viewport.classList.remove('pan-mode');
             }
             if (marqueeInfo) {
                 marqueeInfo = null;
@@ -1553,6 +1580,10 @@
                 e.preventDefault();
                 deleteSelectedItems();
             } else if (e.key === 'Escape') {
+                if (sheetTabsUI && sheetTabsUI.isDeleteModalOpen()) {
+                    sheetTabsUI.closeDeleteModal();
+                    return;
+                }
                 clearSelection();
                 render();
             }
@@ -1561,7 +1592,7 @@
         window.addEventListener('keyup', (e) => {
             if (e.code === 'Space') {
                 isSpacePressed = false;
-                if (!isPanMode && !panInfo) viewport.classList.remove('pan-mode');
+                if (!panInfo) viewport.classList.remove('pan-mode');
             }
         });
 
@@ -1628,6 +1659,10 @@
             if (!node) return;
             if (recordHist) pushHistory();
             node[key] = val;
+            if (key === 'memo') {
+                saveLocal();
+                return;
+            }
             if (key === 'borderColor') {
                 node.bgColor = deriveNodeBgColor(val);
             }
@@ -1703,6 +1738,16 @@
             if (selectedEdgeId === id) selectedEdgeId = null;
             render();
             showToast('연결선이 삭제되었습니다.');
+        }
+
+        function deleteZone(zoneId) {
+            const target = state.zones.find(z => z.id === zoneId);
+            if (!target) return;
+            pushHistory();
+            state.zones = state.zones.filter(z => z.id !== zoneId);
+            if (selectedZoneId === zoneId) selectedZoneId = null;
+            render();
+            showToast(`'${target.title || '영역'}' 영역 박스가 삭제되었습니다.`);
         }
 
         function deleteSelectedItems() {
@@ -1964,19 +2009,9 @@
             };
         }
 
-        const triggerDownload = SPCommon.downloadBlob;
-
         function exportJSON() {
             const baseName = sanitizeFilename(state.title);
-            const payload = {
-                title: state.title || '',
-                description: state.description || '',
-                routingMode: state.routingMode || 'orthogonal',
-                linkedFiles: linkedFiles,
-                zones: state.zones,
-                nodes: state.nodes,
-                edges: state.edges
-            };
+            const payload = serializeWorkbook();
             SPCommon.downloadText(`${baseName}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
             showToast('JSON 파일로 저장되었습니다.');
         }
@@ -2009,31 +2044,184 @@
 
         function resetCanvas() {
             pushHistory();
-            state = {
+            ensureWorkbook({
                 title: '새 플로우차트',
                 description: '',
-                routingMode: 'orthogonal',
-                zones: [],
-                nodes: [],
-                edges: []
-            };
+                sheets: [createEmptyFlowSheet('sh_' + Date.now(), '시트 1')]
+            });
+            restoreActiveSheetView();
             clearSelection();
             render();
             showToast('캔버스가 초기화되었습니다.');
         }
 
-        // 상단 툴바 및 문서 카드 이벤트 연결
-        function openDocumentPanel() {
+        // ===== 멀티 시트 관리 및 시트 간 이동 =====
+        function addSheet() {
+            closeInlineEditor();
+            pushHistory();
+            syncActiveSheetToWorkbook();
+            const name = sheetTabsUI ? sheetTabsUI.getNextSheetName() : ('시트 ' + (state.sheets.length + 1));
+            const newSh = createEmptyFlowSheet('sh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name);
+            state.sheets.push(newSh);
+            state.activeSheetId = newSh.id;
+            bindActiveSheetShortcuts();
+            restoreActiveSheetView();
             clearSelection();
-            inspector.classList.remove('collapsed');
             render();
-            const titleInp = document.getElementById('insp-doc-title');
-            if (titleInp) titleInp.focus();
+            if (sheetTabsUI) sheetTabsUI.scrollTabIntoView(newSh.id);
+            showToast(`'${newSh.name}' 시트가 추가되었습니다.`);
         }
 
-        docHeaderCard.addEventListener('pointerdown', (e) => e.stopPropagation());
-        docHeaderCard.addEventListener('click', openDocumentPanel);
+        function switchSheet(sheetId) {
+            if (!sheetId || sheetId === state.activeSheetId) return;
+            if (!state.sheets.some(s => s.id === sheetId)) return;
+            closeInlineEditor();
+            syncActiveSheetToWorkbook();
+            state.activeSheetId = sheetId;
+            bindActiveSheetShortcuts();
+            restoreActiveSheetView();
+            clearSelection();
+            render();
+        }
 
+        function renameSheet(sheetId, newName) {
+            const sh = state.sheets.find(s => s.id === sheetId);
+            const clean = String(newName || '').trim();
+            if (!sh || !clean || sh.name === clean) return;
+            pushHistory();
+            sh.name = clean;
+            render();
+            showToast(`시트 이름이 '${clean}'(으)로 변경되었습니다.`);
+        }
+
+        function deleteSheetById(sheetId) {
+            if (state.sheets.length <= 1) {
+                showToast('시트가 1개 이하인 경우 삭제할 수 없습니다.');
+                return;
+            }
+            const idx = state.sheets.findIndex(s => s.id === sheetId);
+            if (idx < 0) return;
+            closeInlineEditor();
+            pushHistory();
+            syncActiveSheetToWorkbook();
+            const removed = state.sheets.splice(idx, 1)[0];
+            if (state.activeSheetId === sheetId) {
+                const nextIdx = Math.max(0, idx - 1);
+                state.activeSheetId = state.sheets[nextIdx].id;
+                bindActiveSheetShortcuts();
+                restoreActiveSheetView();
+            }
+            clearSelection();
+            render();
+            showToast(`'${removed.name}' 시트가 삭제되었습니다.`);
+        }
+
+        function computeMoveCollisionOffset(movedItems, targetSheet) {
+            const occupied = [
+                ...(targetSheet.zones || []).map(z => ({ x: z.x, y: z.y })),
+                ...(targetSheet.nodes || []).map(n => ({ x: n.x, y: n.y }))
+            ];
+            let dx = 0, dy = 0;
+            for (let step = 0; step < 40; step++) {
+                const collides = movedItems.some(m =>
+                    occupied.some(o => Math.abs((m.x + dx) - o.x) <= 12 && Math.abs((m.y + dy) - o.y) <= 12)
+                );
+                if (!collides) break;
+                dx += 32;
+                dy += 32;
+            }
+            return { dx, dy };
+        }
+
+        function moveSelectedToSheet(targetSheetId) {
+            const target = state.sheets.find(s => s.id === targetSheetId);
+            if (!target || target.id === state.activeSheetId) return;
+
+            let moveZoneIds = new Set();
+            let moveNodeIds = new Set();
+            let movingZoneMode = false;
+
+            if (selectedZoneId) {
+                const zone = state.zones.find(z => z.id === selectedZoneId);
+                if (!zone) return;
+                movingZoneMode = true;
+                const contained = getContainedItemsForZone(zone);
+                moveZoneIds = new Set([zone.id, ...contained.childZoneIdSet]);
+                moveNodeIds = new Set(contained.childNodeIdSet);
+            } else if (selectedNodeIds.size > 0) {
+                moveNodeIds = new Set(selectedNodeIds);
+            } else {
+                showToast('이동할 노드 또는 영역 박스를 먼저 선택하세요.');
+                return;
+            }
+
+            closeInlineEditor();
+            pushHistory();
+            syncActiveSheetToWorkbook();
+
+            const movedZones = state.zones.filter(z => moveZoneIds.has(z.id));
+            const movedNodes = state.nodes.filter(n => moveNodeIds.has(n.id));
+            const { dx, dy } = computeMoveCollisionOffset([...movedZones, ...movedNodes], target);
+
+            movedZones.forEach(z => { z.x += dx; z.y += dy; });
+            movedNodes.forEach(n => { n.x += dx; n.y += dy; });
+
+            const remainZones = state.zones.filter(z => !moveZoneIds.has(z.id));
+            const remainNodes = state.nodes.filter(n => !moveNodeIds.has(n.id));
+            const remainEdges = [];
+            let prunedEdges = 0;
+
+            state.edges.forEach(e => {
+                const fromIn = moveNodeIds.has(e.from);
+                const toIn = moveNodeIds.has(e.to);
+                if (fromIn && toIn) {
+                    target.edges.push(e);
+                } else if (!fromIn && !toIn) {
+                    remainEdges.push(e);
+                } else {
+                    prunedEdges++;
+                }
+            });
+
+            const activeSheet = getActiveFlowSheet();
+            activeSheet.zones = remainZones;
+            activeSheet.nodes = remainNodes;
+            activeSheet.edges = remainEdges;
+            target.zones.push(...movedZones);
+            target.nodes.push(...movedNodes);
+            bindActiveSheetShortcuts();
+
+            clearSelection();
+            if (sheetTabsUI) sheetTabsUI.setLastMoveTarget(targetSheetId);
+            render();
+
+            const summary = movingZoneMode
+                ? (movedNodes.length > 0 ? `영역 박스 ${movedZones.length}개(포함 노드 ${movedNodes.length}개)` : `영역 박스 ${movedZones.length}개`)
+                : `노드 ${movedNodes.length}개`;
+            const pruneNote = prunedEdges > 0 ? ` (외부 연결선 ${prunedEdges}개 정리)` : '';
+            showToast(`${summary}을(를) '${target.name}'(으)로 이동했습니다.${pruneNote}`);
+        }
+
+        const sheetTabsUI = SPCommon.createSheetTabsUI({
+            getSheets: () => state.sheets,
+            getActiveId: () => state.activeSheetId,
+            getItemSummary: (sh) => {
+                const nc = (sh.nodes || []).length;
+                const zc = (sh.zones || []).length;
+                const total = nc + zc;
+                const parts = [];
+                if (nc) parts.push(`노드 ${nc}개`);
+                if (zc) parts.push(`영역 ${zc}개`);
+                return { total, detail: parts.join(', ') };
+            },
+            onAdd: addSheet,
+            onSwitch: switchSheet,
+            onRename: renameSheet,
+            onDelete: deleteSheetById,
+            onMove: moveSelectedToSheet
+        });
+
+        // 상단 툴바 이벤트 연결
         document.getElementById('btn-add-start-end').addEventListener('click', () => addNode('start_end'));
         document.getElementById('btn-add-process').addEventListener('click', () => addNode('process'));
         document.getElementById('btn-add-decision').addEventListener('click', () => addNode('decision'));
@@ -2055,34 +2243,13 @@
         btnRedo.addEventListener('click', redo);
         document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(view.scale + 0.15));
         document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(view.scale - 0.15));
+        zoomDisplay.addEventListener('click', () => setZoom(1));
         document.getElementById('btn-fit').addEventListener('click', fitToScreen);
-
-        btnPanMode.addEventListener('click', () => {
-            isPanMode = !isPanMode;
-            btnPanMode.classList.toggle('active-toggle', isPanMode);
-            viewport.classList.toggle('pan-mode', isPanMode);
-        });
 
         SPCommon.bindInspectorToggle({ collapseBreakpoint: 0 });
 
         document.getElementById('btn-export-json').addEventListener('click', exportJSON);
         SPCommon.bindFileOpen({ btn: 'btn-import-json', input: 'file-input', onLoad: importJSONText });
-        document.getElementById('linked-file-fallback-input').addEventListener('change', (event) => {
-            const file = event.target.files[0];
-            if (!file) return;
-            const expectedAlias = event.target.dataset.expectedAlias || file.name.replace(/\.json$/i, '');
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    applyLoadedFlowchartData(parsed, expectedAlias);
-                } catch (err) {
-                    showToast('선택한 JSON 파일을 읽는 중 오류가 발생했습니다.');
-                }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
-        });
 
         document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
         document.getElementById('btn-export-png').addEventListener('click', exportPNG);

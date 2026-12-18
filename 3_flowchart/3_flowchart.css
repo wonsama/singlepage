@@ -1,9 +1,5 @@
 :root {
     --zone-accent: #10b981;
-    --zone-btn-bg: #f0fdf4;
-    --zone-btn-text: #15803d;
-    --zone-btn-border: #86efac;
-    --zone-btn-hover: #dcfce7;
     --align-btn-bg: #eff6ff;
     --align-btn-text: #1d4ed8;
     --align-btn-border: #93c5fd;
@@ -15,10 +11,6 @@
 
 body.dark-mode {
     --zone-accent: #34d399;
-    --zone-btn-bg: rgba(16, 185, 129, 0.16);
-    --zone-btn-text: #6ee7b7;
-    --zone-btn-border: rgba(52, 211, 153, 0.45);
-    --zone-btn-hover: rgba(16, 185, 129, 0.28);
     --align-btn-bg: rgba(59, 130, 246, 0.18);
     --align-btn-text: #93c5fd;
     --align-btn-border: rgba(96, 165, 250, 0.45);
@@ -30,16 +22,6 @@ body.dark-mode {
 
 body {
     user-select: none;
-}
-
-button.zone-btn {
-    background: var(--zone-btn-bg);
-    color: var(--zone-btn-text);
-    border-color: var(--zone-btn-border);
-}
-
-button.zone-btn:hover:not(:disabled) {
-    background: var(--zone-btn-hover);
 }
 
 button.align-btn {
@@ -58,55 +40,10 @@ button.align-btn:hover:not(:disabled) {
     background: var(--align-btn-hover);
 }
 
-/* 뷰포트 */
-#viewport {
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-    background-color: var(--bg-canvas);
-    cursor: default;
-}
-
-#viewport.pan-mode {
-    cursor: grab;
-}
-
-#viewport.pan-mode.panning {
-    cursor: grabbing;
-}
-
-/* 20px 격자 월드 스테이지 */
+/* 월드 스테이지 크기 (기본 뷰포트·격자는 common.css 사용) */
 #world {
-    position: absolute;
-    top: 0;
-    left: 0;
     width: 3800px;
     height: 2800px;
-    transform-origin: 0 0;
-    background-color: var(--bg-canvas);
-    background-image:
-        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
-    background-size: 20px 20px;
-}
-
-/* 캔버스 좌측 상단 문서 정보 카드 (월드 좌표 배치 보정) */
-#doc-header-card {
-    left: 30px;
-    top: 30px;
-    min-width: 280px;
-    max-width: 520px;
-    padding: 12px 16px;
-    z-index: 15;
-}
-
-#doc-card-title {
-    font-size: 15.5px;
-}
-
-#doc-card-desc {
-    font-size: 12.5px;
-    line-height: 1.48;
 }
 
 /* 1단계 하위 레이어: 영역 구분 박스 (z-index: 1) */
@@ -148,7 +85,7 @@ button.align-btn:hover:not(:disabled) {
     font-size: 12.5px;
     font-weight: 700;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
-    max-width: calc(100% - 28px);
+    max-width: calc(100% - 46px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -431,13 +368,8 @@ button.align-btn:hover:not(:disabled) {
     background: var(--primary-hover);
 }
 
-/* 러버밴드 다중 선택 영역 사각형 */
+/* 러버밴드 다중 선택 영역 사각형 (공용 .sp-marquee 사용) */
 #selection-marquee {
-    position: absolute;
-    border: 1.5px dashed var(--primary);
-    background: rgba(37, 99, 235, 0.12);
-    pointer-events: none;
-    z-index: 30;
     display: none;
 }
 
@@ -493,31 +425,6 @@ input.inline-floating-editor {
     font-weight: 500;
 }
 
-.conn-item-info {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-    gap: 2px;
-}
-
-.conn-item-title {
-    font-weight: 700;
-    color: var(--text-main);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.conn-item-path {
-    font-size: 11px;
-    color: var(--text-sub);
-    font-family: Consolas, "Courier New", monospace;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .conn-item button {
     height: 24px;
     padding: 0 7px;
@@ -543,12 +450,4 @@ input.inline-floating-editor {
     height: 29px;
     padding: 0 9px;
     font-size: 12px;
-}
-
-.linked-add-form {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding-top: 4px;
-    border-top: 1px dashed var(--border-color);
 }
