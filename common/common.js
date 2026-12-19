@@ -209,6 +209,223 @@
         return '#' + toHex(mix(30, rgb.r)) + toHex(mix(41, rgb.g)) + toHex(mix(59, rgb.b));
     }
 
+    function hexToRgba(hex, alpha, fallback) {
+        const rgb = parseHexRgb(hex);
+        const a = alpha != null ? alpha : 1;
+        if (!rgb) return fallback || ('rgba(239, 246, 255, ' + a + ')');
+        return 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', ' + a + ')';
+    }
+
+    function getReadableStrokeColor(hex, isDark, opts) {
+        const cfg = opts || {};
+        const def = cfg.defaultColor || '#334155';
+        const val = hex || def;
+        if (!isDark || typeof val !== 'string' || !val.startsWith('#')) return val;
+        const rgb = parseHexRgb(val);
+        if (!rgb) return val;
+        const yiq = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+        return yiq < (cfg.threshold != null ? cfg.threshold : 95) ? (cfg.darkFallback || '#94a3b8') : val;
+    }
+
+    function measureTextUnits(str, opts) {
+        const cfg = opts || {};
+        const cjk = cfg.cjk != null ? cfg.cjk : 1.72;
+        const upper = cfg.upper != null ? cfg.upper : 1.15;
+        const other = cfg.other != null ? cfg.other : 0.95;
+        let units = 0;
+        for (const ch of String(str || '')) {
+            const code = ch.codePointAt(0);
+            if (code > 0x2E80) units += cjk;
+            else if (upper !== other && code >= 0x41 && code <= 0x5A) units += upper;
+            else units += other;
+        }
+        return units;
+    }
+
+    function wrapTextByUnits(rawText, maxUnits, maxLines, opts) {
+        const cfg = opts || {};
+        const paragraphs = String(rawText || '').split('\n');
+        const lines = [];
+        for (const para of paragraphs) {
+            if (para === '') {
+                lines.push('');
+                continue;
+            }
+            let curLine = '';
+            let curUnits = 0;
+            for (const ch of para) {
+                const u = measureTextUnits(ch, cfg);
+                if (curUnits + u > maxUnits && curLine.length > 0) {
+                    lines.push(curLine);
+                    curLine = ch;
+                    curUnits = u;
+                } else {
+                    curLine += ch;
+                    curUnits += u;
+                }
+            }
+            if (curLine) lines.push(curLine);
+        }
+        if (maxLines && lines.length > maxLines) {
+            const trimmed = lines.slice(0, maxLines);
+            trimmed[maxLines - 1] = trimmed[maxLines - 1].slice(0, -1) + '…';
+            return trimmed;
+        }
+        return lines.length ? lines : (cfg.emptyLine ? [''] : []);
+    }
+
+    function computeCollisionOffset(movingItems, existingItems, opts) {
+        const cfg = opts || {};
+        const threshold = cfg.threshold != null ? cfg.threshold : 12;
+        const stepSize = cfg.step != null ? cfg.step : 32;
+        const maxSteps = cfg.maxSteps != null ? cfg.maxSteps : 40;
+        const moving = Array.isArray(movingItems) ? movingItems : [];
+        const existing = Array.isArray(existingItems) ? existingItems : [];
+        if (!moving.length || !existing.length) return 0;
+        let offset = 0;
+        for (let i = 0; i < maxSteps; i++) {
+            const collides = moving.some((m) => {
+                const mx = (Number(m.x) || 0) + offset;
+                const my = (Number(m.y) || 0) + offset;
+                return existing.some((ex) =>
+                    Math.abs(mx - (Number(ex.x) || 0)) <= threshold &&
+                    Math.abs(my - (Number(ex.y) || 0)) <= threshold
+                );
+            });
+            if (!collides) break;
+            offset += stepSize;
+        }
+        return offset;
+    }
+
+    function createHistoryManager(opts) {
+        const cfg = opts || {};
+        const max = cfg.max != null ? cfg.max : 40;
+        const btnUndo = typeof cfg.btnUndo === 'string' ? $(cfg.btnUndo) : (cfg.btnUndo || $('btn-undo'));
+        const btnRedo = typeof cfg.btnRedo === 'string' ? $(cfg.btnRedo) : (cfg.btnRedo || $('btn-redo'));
+        let undoStack = [];
+        let redoStack = [];
+
+        function updateButtons() {
+            if (btnUndo) btnUndo.disabled = undoStack.length === 0;
+            if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+            if (typeof cfg.onUpdate === 'function') cfg.onUpdate({ undoCount: undoStack.length, redoCount: redoStack.length });
+        }
+
+        function push() {
+            if (typeof cfg.serialize !== 'function') return;
+            const snap = cfg.serialize();
+            undoStack.push(typeof snap === 'string' ? snap : JSON.stringify(snap));
+            if (undoStack.length > max) undoStack.shift();
+            redoStack = [];
+            updateButtons();
+        }
+
+        function undo() {
+            if (undoStack.length === 0 || typeof cfg.serialize !== 'function' || typeof cfg.restore !== 'function') return false;
+            const cur = cfg.serialize();
+            redoStack.push(typeof cur === 'string' ? cur : JSON.stringify(cur));
+            cfg.restore(undoStack.pop(), 'undo');
+            updateButtons();
+            if (cfg.undoMsg) showToast(cfg.undoMsg);
+            return true;
+        }
+
+        function redo() {
+            if (redoStack.length === 0 || typeof cfg.serialize !== 'function' || typeof cfg.restore !== 'function') return false;
+            const cur = cfg.serialize();
+            undoStack.push(typeof cur === 'string' ? cur : JSON.stringify(cur));
+            cfg.restore(redoStack.pop(), 'redo');
+            updateButtons();
+            if (cfg.redoMsg) showToast(cfg.redoMsg);
+            return true;
+        }
+
+        function clear() {
+            undoStack = [];
+            redoStack = [];
+            updateButtons();
+        }
+
+        return {
+            push,
+            undo,
+            redo,
+            clear,
+            updateButtons,
+            canUndo: () => undoStack.length > 0,
+            canRedo: () => redoStack.length > 0
+        };
+    }
+
+    function createViewportController(opts) {
+        const cfg = opts || {};
+        const viewport = typeof cfg.viewport === 'string' ? $(cfg.viewport) : (cfg.viewport || $('viewport'));
+        const world = typeof cfg.world === 'string' ? $(cfg.world) : (cfg.world || $('world'));
+        const zoomDisplay = typeof cfg.zoomDisplay === 'string' ? $(cfg.zoomDisplay) : (cfg.zoomDisplay || $('zoom-display'));
+        const minScale = cfg.minScale != null ? cfg.minScale : 0.25;
+        const maxScale = cfg.maxScale != null ? cfg.maxScale : 2.5;
+        const wheelIn = cfg.wheelFactorIn != null ? cfg.wheelFactorIn : 1.1;
+        const wheelOut = cfg.wheelFactorOut != null ? cfg.wheelFactorOut : 0.9;
+        const state = { scale: 1, panX: 0, panY: 0 };
+
+        function clampScale(s) {
+            return Math.min(maxScale, Math.max(minScale, Number(s) || 1));
+        }
+
+        function apply() {
+            if (world) world.style.transform = 'translate(' + state.panX + 'px, ' + state.panY + 'px) scale(' + state.scale + ')';
+            if (zoomDisplay) zoomDisplay.textContent = Math.round(state.scale * 100) + '%';
+            if (typeof cfg.onChange === 'function') cfg.onChange({ panX: state.panX, panY: state.panY, scale: state.scale });
+        }
+
+        function clientToWorld(clientX, clientY) {
+            const rect = viewport ? viewport.getBoundingClientRect() : { left: 0, top: 0 };
+            return {
+                x: (clientX - rect.left - state.panX) / state.scale,
+                y: (clientY - rect.top - state.panY) / state.scale
+            };
+        }
+
+        function setZoom(nextScale, centerX, centerY) {
+            const clamped = clampScale(nextScale);
+            const rect = viewport ? viewport.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+            const cx = centerX !== undefined ? centerX - rect.left : rect.width / 2;
+            const cy = centerY !== undefined ? centerY - rect.top : rect.height / 2;
+            const wx = (cx - state.panX) / state.scale;
+            const wy = (cy - state.panY) / state.scale;
+            state.scale = clamped;
+            state.panX = cx - wx * state.scale;
+            state.panY = cy - wy * state.scale;
+            apply();
+        }
+
+        function set(next, applyNow) {
+            if (next && typeof next === 'object') {
+                if (next.scale != null && Number.isFinite(Number(next.scale))) state.scale = clampScale(next.scale);
+                if (next.panX != null && Number.isFinite(Number(next.panX))) state.panX = Number(next.panX);
+                if (next.panY != null && Number.isFinite(Number(next.panY))) state.panY = Number(next.panY);
+            }
+            if (applyNow !== false) apply();
+        }
+
+        if (viewport && cfg.bindWheel !== false) {
+            viewport.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                setZoom(state.scale * (e.deltaY < 0 ? wheelIn : wheelOut), e.clientX, e.clientY);
+            }, { passive: false });
+        }
+
+        return {
+            state,
+            apply,
+            clientToWorld,
+            setZoom,
+            set,
+            get: () => ({ panX: state.panX, panY: state.panY, scale: state.scale })
+        };
+    }
+
     function renderColorPalette(opts) {
         const cfg = opts || {};
         const colors = cfg.colors || PRESET_COLORS;
@@ -992,8 +1209,64 @@
         };
     }
 
+    function ensureSheetTabsMarkup(cfg) {
+        if (typeof document === 'undefined' || !document.body) return;
+        const barId = cfg.barId || 'sheet-tabs-bar';
+        const addBtnId = cfg.addBtnId || 'btn-add-sheet';
+        const listId = cfg.listId || 'sheet-tabs-list';
+        const modalId = cfg.modalId || 'sheet-delete-modal';
+        const msgId = cfg.msgId || 'sheet-delete-msg';
+        const closeXId = cfg.closeXId || 'btn-sheet-del-x';
+        const cancelId = cfg.cancelId || 'btn-sheet-del-cancel';
+        const confirmId = cfg.confirmId || 'btn-sheet-del-confirm';
+
+        if (!$(barId) && !$(listId)) {
+            const mount = (typeof cfg.mountTarget === 'string' ? $(cfg.mountTarget) : cfg.mountTarget)
+                || document.querySelector('.main-stage-col');
+            if (mount) {
+                const bar = document.createElement('div');
+                bar.id = barId;
+                bar.setAttribute('role', 'tablist');
+                bar.setAttribute('aria-label', '시트 탭');
+                bar.innerHTML =
+                    '<button type="button" class="sheet-add-btn" id="' + addBtnId + '" title="새 시트 추가" aria-label="새 시트 추가">'
+                    + iconSvg('ic-add')
+                    + '</button>'
+                    + '<div id="' + listId + '"></div>';
+                mount.appendChild(bar);
+            }
+        }
+
+        if (!$(modalId)) {
+            const modal = document.createElement('div');
+            modal.id = modalId;
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', modalId + '-title');
+            modal.innerHTML =
+                '<div class="confirm-dialog">'
+                + '<div class="confirm-header">'
+                + '<span id="' + modalId + '-title">시트 삭제 확인</span>'
+                + '<button type="button" class="sheet-del-x" id="' + closeXId + '" title="닫기" aria-label="닫기">'
+                + iconSvg('ic-close', 'icon-sm')
+                + '</button>'
+                + '</div>'
+                + '<div class="confirm-body">'
+                + '<p id="' + msgId + '"></p>'
+                + '<p class="confirm-sub">삭제 후 Ctrl+Z(실행취소)로 복원할 수 있습니다.</p>'
+                + '</div>'
+                + '<div class="confirm-actions">'
+                + '<button type="button" id="' + cancelId + '">취소</button>'
+                + '<button type="button" class="danger" id="' + confirmId + '">삭제</button>'
+                + '</div>'
+                + '</div>';
+            document.body.appendChild(modal);
+        }
+    }
+
     function createSheetTabsUI(opts) {
         const cfg = opts || {};
+        ensureSheetTabsMarkup(cfg);
         const tabsList = $(cfg.listId || 'sheet-tabs-list');
         const addBtn = $(cfg.addBtnId || 'btn-add-sheet');
         const modal = $(cfg.modalId || 'sheet-delete-modal');
@@ -1003,6 +1276,7 @@
         const btnConfirm = $(cfg.confirmId || 'btn-sheet-del-confirm');
         const selMove = $(cfg.moveSelectId || 'sel-move-sheet');
         const btnMove = $(cfg.moveBtnId || 'btn-move-sheet');
+        const btnCopy = $(cfg.copyBtnId || 'btn-copy-sheet');
 
         let pendingDeleteId = null;
         let lastMoveTargetId = '';
@@ -1149,14 +1423,15 @@
         }
 
         function syncMoveControls(hasMovable) {
-            if (!selMove || !btnMove) return;
+            if (!selMove || (!btnMove && !btnCopy)) return;
             const activeId = getActiveId();
             const others = getSheets().filter(s => s && s.id !== activeId);
             if (!others.length) {
-                selMove.innerHTML = '<option value="">이동할 시트 없음</option>';
+                selMove.innerHTML = '<option value="">대상 시트 없음</option>';
                 selMove.value = '';
                 selMove.disabled = true;
-                btnMove.disabled = true;
+                if (btnMove) btnMove.disabled = true;
+                if (btnCopy) btnCopy.disabled = true;
                 return;
             }
             const prevVal = lastMoveTargetId || selMove.value;
@@ -1167,7 +1442,8 @@
             ).join('');
             selMove.value = validTarget;
             selMove.disabled = false;
-            btnMove.disabled = !hasMovable;
+            if (btnMove) btnMove.disabled = !hasMovable;
+            if (btnCopy) btnCopy.disabled = !hasMovable;
         }
 
         if (addBtn && typeof cfg.onAdd === 'function') {
@@ -1205,6 +1481,11 @@
         if (btnMove && typeof cfg.onMove === 'function') {
             btnMove.addEventListener('click', () => {
                 if (selMove && selMove.value) cfg.onMove(selMove.value);
+            });
+        }
+        if (btnCopy && typeof cfg.onCopy === 'function') {
+            btnCopy.addEventListener('click', () => {
+                if (selMove && selMove.value) cfg.onCopy(selMove.value);
             });
         }
 
@@ -1336,9 +1617,98 @@
         return ctrl;
     }
 
+    function initHeaderToggle(opts) {
+        if (typeof document === 'undefined' || !document.body) return null;
+        const cfg = opts || {};
+        const header = typeof cfg.header === 'string'
+            ? $(cfg.header)
+            : (cfg.header || document.querySelector('body > header'));
+        if (!header || !header.parentNode) return null;
+
+        let wrap = document.querySelector('.sp-header-handle-wrap');
+        let handleBtn = $('sp-header-handle');
+        if (handleBtn && handleBtn.dataset && handleBtn.dataset.spHeaderBound === '1') {
+            return handleBtn._spHeaderCtrl || null;
+        }
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.className = 'sp-header-handle-wrap';
+            handleBtn = document.createElement('button');
+            handleBtn.type = 'button';
+            handleBtn.id = 'sp-header-handle';
+            handleBtn.className = 'sp-header-handle';
+            handleBtn.innerHTML = '<span class="sp-header-handle-chevron" aria-hidden="true">&#8249;</span>';
+            wrap.appendChild(handleBtn);
+            header.parentNode.insertBefore(wrap, header.nextSibling || null);
+        } else if (!handleBtn) {
+            handleBtn = wrap.querySelector('button');
+        }
+        if (!handleBtn) return null;
+
+        let collapsed = document.body.classList.contains('sp-header-collapsed');
+
+        function fireResize() {
+            if (typeof window === 'undefined') return;
+            try {
+                if (typeof Event === 'function') window.dispatchEvent(new Event('resize'));
+            } catch (e) { }
+        }
+
+        function syncUI() {
+            const label = collapsed ? '상단 메뉴 펼치기 (Alt+H)' : '상단 메뉴 접기 (Alt+H)';
+            document.body.classList.toggle('sp-header-collapsed', collapsed);
+            wrap.classList.toggle('is-collapsed', collapsed);
+            handleBtn.title = label;
+            handleBtn.setAttribute('aria-label', collapsed ? '상단 메뉴 펼치기' : '상단 메뉴 접기');
+            handleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        }
+
+        function setCollapsed(next, setOpts) {
+            const o = setOpts || {};
+            const target = Boolean(next);
+            if (target === collapsed && !o.force) return collapsed;
+            collapsed = target;
+            syncUI();
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fireResize);
+            else fireResize();
+            setTimeout(fireResize, 30);
+            if (typeof cfg.onChange === 'function') cfg.onChange(collapsed);
+            return collapsed;
+        }
+
+        function toggle() {
+            return setCollapsed(!collapsed);
+        }
+
+        handleBtn.addEventListener('click', toggle);
+        if (typeof window !== 'undefined') {
+            window.addEventListener('keydown', (e) => {
+                if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                if (String(e.key || '').toLowerCase() !== 'h') return;
+                if (document.body.classList.contains('sp-maximized')) return;
+                const active = document.activeElement;
+                const tag = active ? active.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (active && active.isContentEditable)) return;
+                e.preventDefault();
+                toggle();
+            });
+        }
+
+        syncUI();
+        const ctrl = {
+            setCollapsed,
+            toggle,
+            isCollapsed: () => collapsed
+        };
+        if (handleBtn.dataset) handleBtn.dataset.spHeaderBound = '1';
+        handleBtn._spHeaderCtrl = ctrl;
+        return ctrl;
+    }
+
     function autoInit() {
         injectIcons();
         injectAppMeta();
+        initHeaderToggle();
         initMaximize();
     }
 
@@ -1364,15 +1734,23 @@
         saveJson,
         createKvStore,
         initTheme,
+        initHeaderToggle,
         initMaximize,
         bindInspectorToggle,
         bindConfirmReset,
         bindFileOpen,
         bindFileDrop,
         createLineGutter,
+        createHistoryManager,
+        createViewportController,
         createSheetTabsUI,
+        computeCollisionOffset,
         PRESET_COLORS,
         parseHexRgb,
+        hexToRgba,
+        getReadableStrokeColor,
+        measureTextUnits,
+        wrapTextByUnits,
         getContrastText,
         derivePastelBg,
         deriveDarkTintBg,

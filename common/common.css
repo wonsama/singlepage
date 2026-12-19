@@ -45,6 +45,12 @@
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     --font-sans: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "D2Coding", Consolas, "Liberation Mono", Menlo, Monaco, monospace;
+    --editor-font-size: 13px;
+    --editor-line-height: 21px;
+    --editor-pad-y: 10px;
+    --editor-pad-x: 12px;
+    --gutter-min-width: 44px;
+    --gutter-pad: 10px 8px 28px 6px;
 }
 
 body.dark-mode {
@@ -490,14 +496,14 @@ button.danger.confirming {
 
 .line-gutter {
     flex-shrink: 0;
-    min-width: 44px;
-    padding: 10px 8px 28px 6px;
+    min-width: var(--gutter-min-width);
+    padding: var(--gutter-pad);
     background: var(--surface-sub);
     border-right: 1px solid var(--grid-color);
     color: var(--text-sub);
     font-family: var(--font-mono);
-    font-size: 13px;
-    line-height: 21px;
+    font-size: var(--editor-font-size);
+    line-height: var(--editor-line-height);
     text-align: right;
     user-select: none;
     overflow: hidden;
@@ -506,8 +512,8 @@ button.danger.confirming {
 
 .line-gutter .line-num {
     display: block;
-    height: 21px;
-    line-height: 21px;
+    height: var(--editor-line-height);
+    line-height: var(--editor-line-height);
     opacity: 0.6;
 }
 
@@ -521,10 +527,10 @@ button.danger.confirming {
     flex: 1;
     width: 100%;
     min-height: 0;
-    padding: 10px 12px;
+    padding: var(--editor-pad-y) var(--editor-pad-x);
     font-family: var(--font-mono);
-    font-size: 13px;
-    line-height: 21px;
+    font-size: var(--editor-font-size);
+    line-height: var(--editor-line-height);
     color: var(--text-main);
     background: var(--editor-bg);
     border: none;
@@ -1044,7 +1050,23 @@ body.dark-mode .sp-hl-theme-pastel {
     z-index: 100;
 }
 
-/* 영역 박스 우측 상단 삭제 버튼 (캔버스형 도구 공통) */
+/* 영역 박스 공통 베이스 및 우측 상단 삭제 버튼 (캔버스형 도구 공통) */
+.zone-box {
+    position: absolute;
+    pointer-events: auto;
+    border-radius: 12px;
+    cursor: grab;
+    transition: box-shadow 0.12s ease;
+}
+
+.zone-box:active {
+    cursor: grabbing;
+}
+
+.zone-box.selected {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
+}
+
 .zone-del-btn {
     position: absolute;
     top: 8px;
@@ -1371,13 +1393,79 @@ body.dark-mode .sp-hl-theme-pastel {
     transform: translateX(-50%) translateY(0);
 }
 
+/* ===== 상단 툴바(<header>) 접기/펼치기 핸들 (공용) ===== */
+body.sp-header-collapsed > header {
+    display: none !important;
+}
+
+.sp-header-handle-wrap {
+    position: relative;
+    height: 0;
+    width: 100%;
+    flex-shrink: 0;
+    z-index: 42;
+    pointer-events: none;
+}
+
+button.sp-header-handle {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 54px;
+    height: 14px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    background: var(--panel-bg);
+    color: var(--text-sub);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    opacity: 0.85;
+    transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body.dark-mode button.sp-header-handle {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+button.sp-header-handle:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--primary-light);
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+button.sp-header-handle:active:not(:disabled) {
+    transform: translateX(-50%);
+}
+
+.sp-header-handle-chevron {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-block;
+    transform: rotate(90deg);
+    transition: transform 0.14s ease;
+}
+
+.sp-header-handle-wrap.is-collapsed .sp-header-handle-chevron {
+    transform: rotate(-90deg);
+}
+
 /* ===== 메인 화면 최대화 / 이전 화면 복귀 (공용) ===== */
 body.sp-maximized > header {
     display: none !important;
 }
 
 body.sp-maximized .workspace > aside,
-body.sp-maximized .workspace > .sp-inspector-handle-wrap {
+body.sp-maximized .workspace > .sp-inspector-handle-wrap,
+body.sp-maximized > .sp-header-handle-wrap {
     display: none !important;
 }
 
