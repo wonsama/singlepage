@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>2_textchanger</title>
     <meta name="application-name" content="2_textchanger" />
-    <meta name="sp-updated" content="2026-12-19" />
-    <meta name="sp-version" content="0.3.1" />
+    <meta name="sp-updated" content="2026-12-20" />
+    <meta name="sp-version" content="0.4.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./2_textchanger.css" />
 </head>
@@ -124,7 +124,7 @@
         </aside>
 
         <!-- 중앙 텍스트 에디터 영역 -->
-        <main id="editor-workspace">
+        <main id="editor-workspace" class="sp-split-grid" data-split-resizer data-split-key="textchanger_split_ratio_v1">
             <!-- 원본 입력 카드 -->
             <section class="editor-card" aria-label="원본 텍스트">
                 <div class="editor-card-header">
@@ -144,8 +144,8 @@
                 </div>
             </section>
 
-            <!-- 중앙 좌/우 반영 버튼 -->
-            <div class="transfer-controls">
+            <!-- 중앙 좌/우 반영 버튼 + 리사이즈 핸들 -->
+            <div class="transfer-controls sp-split-handle with-controls" id="workspace-split-handle" role="separator" aria-orientation="vertical" aria-label="입력·적용 창 좌우 너비 조절" title="빈 영역 드래그하여 너비 조절 (더블클릭: 50:50 초기화)">
                 <button type="button" class="btn-transfer icon-only" id="btnToRight" title="원본 내용을 우측(적용)으로 복사" aria-label="원본 내용을 우측 적용 영역으로 복사">
                     <svg class="icon icon-lg" aria-hidden="true"><use href="#ic-arrow-forward"/></svg>
                 </button>

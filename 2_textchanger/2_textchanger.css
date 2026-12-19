@@ -380,7 +380,7 @@ input[type="text"]:focus {
     cursor: pointer;
 }
 
-/* 중앙 에디터 작업 공간 (1_erd 그리드 캔버스 톤앤매너) */
+/* 중앙 에디터 작업 공간 (1_erd 그리드 캔버스 톤앤매너, 좌우 분할 그리드는 common.css .sp-split-grid 사용) */
 main#editor-workspace {
     flex: 1;
     min-width: 0;
@@ -391,9 +391,8 @@ main#editor-workspace {
         linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
         linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
     background-size: 20px 20px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 12px;
+    --split-handle-w: 52px;
+    --split-min: 140px;
     align-items: stretch;
     overflow: hidden;
 }
@@ -544,5 +543,11 @@ input[type="text"]::placeholder {
 
     .transfer-controls {
         flex-direction: row;
+        cursor: default;
+    }
+
+    .transfer-controls.sp-split-handle.with-controls::before,
+    .transfer-controls.sp-split-handle.with-controls::after {
+        display: none;
     }
 }
