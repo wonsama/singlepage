@@ -8,6 +8,8 @@
     --empty-bg: #f6f8fa;
     --fold-bg: #eff6ff;
     --hunk-ring: rgba(37, 99, 235, 0.55);
+    --editor-font-size: 12.5px;
+    --editor-line-height: 20px;
 }
 
 body.dark-mode {
@@ -69,21 +71,6 @@ body.dark-mode {
 
 .card-tools button {
     padding: 0 6px;
-}
-
-.line-gutter {
-    font-size: 12.5px;
-    line-height: 20px;
-}
-
-.line-gutter .line-num {
-    height: 20px;
-    line-height: 20px;
-}
-
-.code-editor textarea {
-    font-size: 12.5px;
-    line-height: 20px;
 }
 
 /* 비교 결과 영역 */
