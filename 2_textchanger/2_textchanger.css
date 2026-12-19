@@ -12,6 +12,12 @@
     --purple-light: #f5f3ff;
     --danger: #dc2626;
     --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
+    --editor-font-size: 13.5px;
+    --editor-line-height: 22px;
+    --editor-pad-y: 12px;
+    --editor-pad-x: 14px;
+    --gutter-min-width: 46px;
+    --gutter-pad: 12px 10px 28px 8px;
 }
 
 body.dark-mode {
@@ -441,22 +447,7 @@ main#editor-workspace {
     position: relative;
 }
 
-.line-gutter {
-    min-width: 46px;
-    padding: 12px 10px 28px 8px;
-    font-size: 13.5px;
-    line-height: 22px;
-}
-
-.line-gutter .line-num {
-    height: 22px;
-    line-height: 22px;
-}
-
 .code-editor textarea {
-    padding: 12px 14px;
-    font-size: 13.5px;
-    line-height: 22px;
     tab-size: 2;
 }
 
