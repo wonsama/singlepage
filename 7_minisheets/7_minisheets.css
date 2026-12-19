@@ -948,13 +948,10 @@ body.dark-mode .image-card {
 
 /* 영역 박스 (배경 그룹핑 + 드래그 시 내부 카드 동시 이동 + 우측 하단 리사이즈) */
 .zone-box {
-    position: absolute;
     z-index: 1;
     border-width: 2px;
-    border-radius: 12px;
     cursor: move;
     user-select: none;
-    transition: box-shadow 0.12s ease;
 }
 
 .zone-box.selected {

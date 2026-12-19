@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>7_minisheets</title>
     <meta name="application-name" content="7_minisheets" />
-    <meta name="sp-version" content="0.2.0" />
+    <meta name="sp-version" content="0.3.0" />
     <meta name="sp-updated" content="2026-12-19" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./7_minisheets.css" />
@@ -73,9 +73,10 @@
                 <button id="btn-dup-grid" title="선택된 카드 또는 영역 복제"><svg class="icon" aria-hidden="true"><use href="#ic-copy" /></svg>복제</button>
                 <button class="danger" id="btn-del-grid" title="선택된 카드 또는 영역 삭제"><svg class="icon" aria-hidden="true"><use href="#ic-delete" /></svg>삭제</button>
                 <div class="sub-divider"></div>
-                <div class="move-sheet-group" role="group" aria-label="다른 시트로 이동">
-                    <select id="sel-move-sheet" title="이동할 대상 시트 선택" aria-label="이동할 대상 시트"></select>
+                <div class="move-sheet-group" role="group" aria-label="다른 시트로 이동 및 복사">
+                    <select id="sel-move-sheet" title="대상 시트 선택" aria-label="대상 시트"></select>
                     <button id="btn-move-sheet" title="선택된 카드 또는 영역(내부 카드 포함)을 대상 시트로 이동"><svg class="icon" aria-hidden="true"><use href="#ic-arrow-forward" /></svg>이동</button>
+                    <button id="btn-copy-sheet" title="선택된 카드 또는 영역(내부 카드 포함)을 대상 시트로 복사"><svg class="icon" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
                 </div>
                 <div class="sub-divider"></div>
                 <button id="btn-expand-all" title="모든 카드 펼치기" aria-label="전체 펼침"><svg class="icon" aria-hidden="true"><use href="#ic-expand-all" /></svg>전체 펼침</button>
@@ -153,14 +154,6 @@
                     <div id="sheets-container"></div>
                 </div>
             </div>
-
-            <!-- 하단 엑셀형 시트 탭 바 -->
-            <nav id="sheet-tabs-bar" aria-label="시트 탭 목록">
-                <button type="button" id="btn-add-sheet" class="sheet-add-btn" title="새 시트 추가" aria-label="새 시트 추가">
-                    <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-add" /></svg>
-                </button>
-                <div id="sheet-tabs-list" role="tablist" aria-label="워크북 시트"></div>
-            </nav>
         </div>
 
         <!-- 우측 속성 및 셀 서식 패널 -->
@@ -189,24 +182,6 @@
             </div>
             <div class="lightbox-body">
                 <img id="lightbox-img" alt="확대 이미지" />
-            </div>
-        </div>
-    </div>
-
-    <!-- 시트 삭제 확인 모달 -->
-    <div id="sheet-delete-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-delete-title">
-        <div class="confirm-dialog">
-            <div class="confirm-header">
-                <span id="sheet-delete-title">시트 삭제 확인</span>
-                <button type="button" id="btn-sheet-del-x" class="sheet-del-x" title="닫기 (Esc)" aria-label="닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-close" /></svg></button>
-            </div>
-            <div class="confirm-body">
-                <p id="sheet-delete-msg"></p>
-                <p class="confirm-sub">삭제한 시트는 <code>Ctrl+Z</code>로 되돌릴 수 있습니다.</p>
-            </div>
-            <div class="confirm-actions">
-                <button type="button" id="btn-sheet-del-cancel">취소</button>
-                <button type="button" id="btn-sheet-del-confirm" class="danger"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>시트 삭제</button>
             </div>
         </div>
     </div>

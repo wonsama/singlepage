@@ -134,9 +134,8 @@ function createDefaultState() {
 }
 
 let state = createDefaultState();
-let undoStack = [];
-let redoStack = [];
 let view = { panX: 0, panY: 0, scale: 1 };
+let viewportCtrl = null;
 let isSpacePressed = false;
 let panDrag = null;
 let gridDrag = null;
@@ -166,25 +165,48 @@ let searchActiveIdx = -1;
 let searchQuery = '';
 let searchHighlight = null; // { sheetId, kind, id, r?, c? }
 let sortSkipHeader = true;
-let pendingDeleteSheetId = null;
-let lastMoveTargetSheetId = '';
 
 const viewport = $('viewport');
 const world = $('world');
 const linksLayer = $('links-layer');
 const sheetsContainer = $('sheets-container');
-const sheetTabsList = $('sheet-tabs-list');
-const btnAddSheet = $('btn-add-sheet');
-const selMoveSheet = $('sel-move-sheet');
-const btnMoveSheet = $('btn-move-sheet');
-const sheetDeleteModal = $('sheet-delete-modal');
-const sheetDeleteMsg = $('sheet-delete-msg');
 const inspector = $('inspector');
 const inspectorContent = $('inspector-content');
 const selectionBadge = $('selection-badge');
 const zoomDisplay = $('zoom-display');
 const btnUndo = $('btn-undo');
 const btnRedo = $('btn-redo');
+
+viewportCtrl = SPCommon.createViewportController({
+    viewport,
+    world,
+    zoomDisplay,
+    minScale: 0.35,
+    maxScale: 2.2,
+    wheelFactorIn: 1.09,
+    wheelFactorOut: 0.91,
+    onChange: (v) => {
+        const active = getActiveSheet(state);
+        if (active) active.view = { panX: v.panX, panY: v.panY, scale: v.scale };
+    }
+});
+view = viewportCtrl.state;
+
+const historyMgr = SPCommon.createHistoryManager({
+    max: MAX_HISTORY,
+    btnUndo,
+    btnRedo,
+    serialize: () => serializeStateForStorage(false),
+    restore: (snap) => {
+        const restored = normalizeState(JSON.parse(snap), { requireDataUrl: false });
+        if (restored) applyWorkbookState(restored, true);
+        validateSelection();
+        saveLocal();
+        render();
+    },
+    undoMsg: '실행 취소되었습니다.',
+    redoMsg: '다시 실행되었습니다.'
+});
 const btnAddImage = $('btn-add-image');
 const btnLinkMode = $('btn-link-mode');
 const btnSearch = $('btn-search');
@@ -960,41 +982,10 @@ async function initStorage() {
     return true;
 }
 
-function pushHistory() {
-    undoStack.push(JSON.stringify(serializeStateForStorage(false)));
-    if (undoStack.length > MAX_HISTORY) undoStack.shift();
-    redoStack = [];
-    updateHistoryButtons();
-}
-
-function undo() {
-    if (!undoStack.length) return;
-    redoStack.push(JSON.stringify(serializeStateForStorage(false)));
-    const restored = normalizeState(JSON.parse(undoStack.pop()), { requireDataUrl: false });
-    if (restored) applyWorkbookState(restored, true);
-    validateSelection();
-    saveLocal();
-    render();
-    updateHistoryButtons();
-    showToast('실행 취소되었습니다.');
-}
-
-function redo() {
-    if (!redoStack.length) return;
-    undoStack.push(JSON.stringify(serializeStateForStorage(false)));
-    const restored = normalizeState(JSON.parse(redoStack.pop()), { requireDataUrl: false });
-    if (restored) applyWorkbookState(restored, true);
-    validateSelection();
-    saveLocal();
-    render();
-    updateHistoryButtons();
-    showToast('다시 실행되었습니다.');
-}
-
-function updateHistoryButtons() {
-    btnUndo.disabled = undoStack.length === 0;
-    btnRedo.disabled = redoStack.length === 0;
-}
+function pushHistory() { historyMgr.push(); }
+function undo() { historyMgr.undo(); }
+function redo() { historyMgr.redo(); }
+function updateHistoryButtons() { historyMgr.updateButtons(); }
 
 function validateSelection() {
     if (!Array.isArray(state.texts)) state.texts = [];
@@ -1043,34 +1034,10 @@ function validateSelection() {
     }
 }
 
-// 뷰포트 좌표 변환 / 팬·줌
-function clientToWorld(clientX, clientY) {
-    const rect = viewport.getBoundingClientRect();
-    return {
-        x: (clientX - rect.left - view.panX) / view.scale,
-        y: (clientY - rect.top - view.panY) / view.scale
-    };
-}
-
-function applyViewTransform() {
-    world.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`;
-    zoomDisplay.textContent = Math.round(view.scale * 100) + '%';
-    const active = getActiveSheet(state);
-    if (active) {
-        active.view = { panX: view.panX, panY: view.panY, scale: view.scale };
-    }
-}
-
-function setZoom(nextScale, centerX, centerY) {
-    const clamped = Math.min(2.2, Math.max(0.35, nextScale));
-    const rect = viewport.getBoundingClientRect();
-    const cx = centerX !== undefined ? centerX - rect.left : rect.width / 2;
-    const cy = centerY !== undefined ? centerY - rect.top : rect.height / 2;
-    view.panX = cx - (cx - view.panX) * (clamped / view.scale);
-    view.panY = cy - (cy - view.panY) * (clamped / view.scale);
-    view.scale = clamped;
-    applyViewTransform();
-}
+// 뷰포트 좌표 변환 / 팬·줌 (공통 SPCommon 위임)
+function clientToWorld(clientX, clientY) { return viewportCtrl.clientToWorld(clientX, clientY); }
+function applyViewTransform() { if (viewportCtrl) viewportCtrl.apply(); }
+function setZoom(nextScale, centerX, centerY) { viewportCtrl.setZoom(nextScale, centerX, centerY); }
 
 function getGridApproxSize(grid) {
     const w = grid.collapsed
@@ -1133,8 +1100,7 @@ function fitToScreen() {
     const images = state.images || [];
     const zones = state.zones || [];
     if (!state.grids.length && !texts.length && !images.length && !zones.length) {
-        view = { panX: 0, panY: 0, scale: 1 };
-        applyViewTransform();
+        viewportCtrl.set({ panX: 0, panY: 0, scale: 1 });
         return;
     }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -2553,18 +2519,11 @@ function getSheetItemCounts(sheet) {
     return { grids, texts, images, zones, total: grids + texts + images + zones };
 }
 
-function getNextSheetName() {
-    const names = new Set((state.sheets || []).map(s => (s.name || '').trim()));
-    let n = (state.sheets || []).length + 1;
-    while (names.has(`시트 ${n}`)) n++;
-    return `시트 ${n}`;
-}
-
 function addSheet(customName) {
     commitCellEdit(true);
     syncActiveSheetToWorkbook();
     pushHistory();
-    const name = (typeof customName === 'string' && customName.trim()) ? customName.trim() : getNextSheetName();
+    const name = (typeof customName === 'string' && customName.trim()) ? customName.trim() : sheetTabsUI.getNextSheetName();
     const sh = createEmptySheet(null, name);
     state.sheets.push(sh);
     state.activeSheetId = sh.id;
@@ -2573,12 +2532,7 @@ function addSheet(customName) {
     if (linkMode) setLinkMode(false);
     saveLocal();
     render();
-    if (sheetTabsList) {
-        const lastTab = sheetTabsList.querySelector(`.sheet-tab[data-sheet-id="${sh.id}"]`);
-        if (lastTab && typeof lastTab.scrollIntoView === 'function') {
-            lastTab.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-        }
-    }
+    sheetTabsUI.scrollTabIntoView(sh.id);
     showToast(`'${sh.name}' 시트가 추가되었습니다.`);
     return sh;
 }
@@ -2611,62 +2565,6 @@ function renameSheet(sheetId, nextName) {
     return true;
 }
 
-function startSheetInlineRename(sheetId, tabEl) {
-    const sh = (state.sheets || []).find(s => s.id === sheetId);
-    if (!sh || !tabEl) return;
-    const nameSpan = tabEl.querySelector('.sheet-tab-name');
-    if (!nameSpan) return;
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.className = 'sheet-tab-input';
-    inp.value = sh.name || '';
-    inp.maxLength = 40;
-    nameSpan.replaceWith(inp);
-    inp.focus();
-    inp.select();
-    let doneFlag = false;
-    const finish = (apply) => {
-        if (doneFlag) return;
-        doneFlag = true;
-        if (apply) {
-            const val = inp.value.trim();
-            if (val && val !== sh.name) {
-                renameSheet(sheetId, val);
-                return;
-            }
-        }
-        renderSheetTabs();
-    };
-    inp.addEventListener('pointerdown', (e) => e.stopPropagation());
-    inp.addEventListener('click', (e) => e.stopPropagation());
-    inp.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-        else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
-    });
-    inp.addEventListener('blur', () => finish(true));
-}
-
-function openSheetDeleteModal(sheet) {
-    if (!sheet || !sheetDeleteModal) return;
-    pendingDeleteSheetId = sheet.id;
-    const c = getSheetItemCounts(sheet);
-    const parts = [];
-    if (c.grids) parts.push(`그리드 ${c.grids}개`);
-    if (c.texts) parts.push(`텍스트 ${c.texts}개`);
-    if (c.images) parts.push(`이미지 ${c.images}개`);
-    if (c.zones) parts.push(`영역 ${c.zones}개`);
-    if (sheetDeleteMsg) {
-        sheetDeleteMsg.innerHTML = `<b>'${escapeHtml(sheet.name || '시트')}'</b> 시트에 <b>${parts.join(', ')}</b>가 포함되어 있습니다.<br/>시트와 내부 아이템을 모두 삭제할까요?`;
-    }
-    sheetDeleteModal.classList.add('open');
-}
-
-function closeSheetDeleteModal() {
-    pendingDeleteSheetId = null;
-    if (sheetDeleteModal) sheetDeleteModal.classList.remove('open');
-}
-
 function deleteSheetImmediate(sheetId) {
     if (!Array.isArray(state.sheets) || state.sheets.length <= 1) {
         showToast('시트가 1개 이하인 경우 삭제할 수 없습니다.');
@@ -2686,106 +2584,37 @@ function deleteSheetImmediate(sheetId) {
     applyWorkbookState(state, true);
     clearSelectionState();
     if (linkMode) setLinkMode(false);
-    closeSheetDeleteModal();
+    sheetTabsUI.closeDeleteModal();
     saveLocal();
     render();
     showToast(`'${removed.name || '시트'}' 시트가 삭제되었습니다.`);
     return true;
 }
 
-function requestDeleteSheet(sheetId) {
-    syncActiveSheetToWorkbook();
-    if (!Array.isArray(state.sheets) || state.sheets.length <= 1) {
-        showToast('시트가 1개 이하인 경우 삭제할 수 없습니다.');
-        return 'blocked';
-    }
-    const target = state.sheets.find(s => s.id === sheetId);
-    if (!target) return 'missing';
-    const counts = getSheetItemCounts(target);
-    if (counts.total > 0) {
-        openSheetDeleteModal(target);
-        return 'confirm';
-    }
-    deleteSheetImmediate(sheetId);
-    return 'deleted';
-}
+const sheetTabsUI = SPCommon.createSheetTabsUI({
+    getSheets: () => { syncActiveSheetToWorkbook(); return state.sheets || []; },
+    getActiveId: () => state.activeSheetId,
+    getItemSummary: (sheet) => {
+        const c = getSheetItemCounts(sheet);
+        const parts = [];
+        if (c.grids) parts.push(`그리드 ${c.grids}개`);
+        if (c.texts) parts.push(`텍스트 ${c.texts}개`);
+        if (c.images) parts.push(`이미지 ${c.images}개`);
+        if (c.zones) parts.push(`영역 ${c.zones}개`);
+        return { total: c.total, detail: parts.join(', ') };
+    },
+    onAdd: () => addSheet(),
+    onSwitch: (id) => switchSheet(id),
+    onRename: (id, name) => renameSheet(id, name),
+    onDelete: (id) => deleteSheetImmediate(id),
+    onMove: (targetId) => moveSelectedToSheet(targetId),
+    onCopy: (targetId) => copySelectedToSheet(targetId)
+});
 
-function renderSheetTabs() {
-    if (!sheetTabsList) return;
-    syncActiveSheetToWorkbook();
-    sheetTabsList.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    const sheets = state.sheets || [];
-    const canDelete = sheets.length > 1;
-    sheets.forEach(sh => {
-        const isActive = sh.id === state.activeSheetId;
-        const counts = getSheetItemCounts(sh);
-        const tab = document.createElement('div');
-        tab.className = 'sheet-tab' + (isActive ? ' active' : '');
-        tab.dataset.sheetId = sh.id;
-        tab.setAttribute('role', 'tab');
-        tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        tab.title = `${sh.name || '시트'} (더블클릭하여 이름 변경)`;
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'sheet-tab-name';
-        nameSpan.textContent = sh.name || '시트';
-        tab.appendChild(nameSpan);
-
-        if (counts.total > 0) {
-            const badge = document.createElement('span');
-            badge.className = 'sheet-tab-count';
-            badge.textContent = String(counts.total);
-            tab.appendChild(badge);
-        }
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'sheet-tab-del';
-        delBtn.disabled = !canDelete;
-        delBtn.title = canDelete ? `'${sh.name || '시트'}' 시트 삭제` : '시트가 1개 이하인 경우 삭제할 수 없습니다';
-        delBtn.setAttribute('aria-label', `'${sh.name || '시트'}' 시트 삭제`);
-        delBtn.innerHTML = iconSvg('ic-close', 'icon-sm');
-        delBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            requestDeleteSheet(sh.id);
-        });
-        tab.appendChild(delBtn);
-
-        tab.addEventListener('click', () => {
-            if (!isActive) switchSheet(sh.id);
-        });
-        tab.addEventListener('dblclick', (e) => {
-            if (e.target.closest('.sheet-tab-del') || e.target.closest('.sheet-tab-input')) return;
-            e.stopPropagation();
-            startSheetInlineRename(sh.id, tab);
-        });
-
-        frag.appendChild(tab);
-    });
-    sheetTabsList.appendChild(frag);
-}
-
-function syncMoveSheetControls(hasMovableSelection) {
-    if (!selMoveSheet || !btnMoveSheet) return;
-    const otherSheets = (state.sheets || []).filter(s => s.id !== state.activeSheetId);
-    if (!otherSheets.length) {
-        selMoveSheet.innerHTML = '<option value="">이동할 시트 없음</option>';
-        selMoveSheet.value = '';
-        selMoveSheet.disabled = true;
-        btnMoveSheet.disabled = true;
-        return;
-    }
-    const prevVal = lastMoveTargetSheetId || selMoveSheet.value;
-    const validTarget = otherSheets.some(s => s.id === prevVal) ? prevVal : otherSheets[0].id;
-    lastMoveTargetSheetId = validTarget;
-    selMoveSheet.innerHTML = otherSheets.map(s =>
-        `<option value="${escapeHtml(s.id)}"${s.id === validTarget ? ' selected' : ''}>${escapeHtml(s.name || '시트')}</option>`
-    ).join('');
-    selMoveSheet.value = validTarget;
-    selMoveSheet.disabled = false;
-    btnMoveSheet.disabled = !hasMovableSelection;
-}
+function closeSheetDeleteModal() { sheetTabsUI.closeDeleteModal(); }
+function requestDeleteSheet(sheetId) { return sheetTabsUI.requestDelete(sheetId); }
+function renderSheetTabs() { sheetTabsUI.renderTabs(); }
+function syncMoveSheetControls(hasMovableSelection) { sheetTabsUI.syncMoveControls(hasMovableSelection); }
 
 function moveSelectedToSheet(targetSheetId) {
     const target = (state.sheets || []).find(s => s.id === targetSheetId);
@@ -2843,16 +2672,9 @@ function moveSelectedToSheet(targetSheetId) {
         ...(target.texts || []),
         ...(target.images || []),
         ...(target.zones || [])
-    ].map(it => ({ x: Number(it.x) || 0, y: Number(it.y) || 0 }));
+    ];
     const movingAll = [...moveZones, ...moveGrids, ...moveTexts, ...moveImages];
-    let offset = 0;
-    for (let step = 0; step < 12; step++) {
-        const hasCollision = movingAll.some(m =>
-            existingCoords.some(ex => Math.abs((m.x + offset) - ex.x) <= 12 && Math.abs((m.y + offset) - ex.y) <= 12)
-        );
-        if (!hasCollision) break;
-        offset += 32;
-    }
+    const offset = SPCommon.computeCollisionOffset(movingAll, existingCoords, { maxSteps: 12 });
     if (offset > 0) {
         movingAll.forEach(m => {
             m.x = Math.round(m.x + offset);
@@ -2897,7 +2719,7 @@ function moveSelectedToSheet(targetSheetId) {
     target.zones.push(...moveZones);
     target.links.push(...movedLinks);
 
-    lastMoveTargetSheetId = target.id;
+    sheetTabsUI.setLastMoveTarget(target.id);
     clearSelectionState();
     syncActiveSheetToWorkbook();
     saveLocal();
@@ -2907,6 +2729,144 @@ function moveSelectedToSheet(targetSheetId) {
     if (zoneCount) parts.push(`영역 ${zoneCount}개`);
     if (cardCount) parts.push(`카드 ${cardCount}개`);
     showToast(`'${target.name || '시트'}'(으)로 ${parts.join(' · ')}를 이동했습니다.`);
+    return true;
+}
+
+function copySelectedToSheet(targetSheetId) {
+    const target = (state.sheets || []).find(s => s.id === targetSheetId);
+    if (!target || target.id === state.activeSheetId) {
+        showToast('복사할 대상 시트를 선택하세요.');
+        return false;
+    }
+
+    const srcGrids = [];
+    const srcTexts = [];
+    const srcImages = [];
+    const srcZones = [];
+
+    if (selection.multiCards.size > 0) {
+        getSelectedMultiCardItems().forEach(({ kind, item }) => {
+            if (kind === 'grid') srcGrids.push(item);
+            else if (kind === 'text') srcTexts.push(item);
+            else if (kind === 'image') srcImages.push(item);
+        });
+    } else if (selection.zoneId) {
+        const z = findZone(selection.zoneId);
+        if (z) {
+            srcZones.push(z);
+            getZoneContainedCards(z).forEach(({ kind, item }) => {
+                if (kind === 'grid') srcGrids.push(item);
+                else if (kind === 'text') srcTexts.push(item);
+                else if (kind === 'image') srcImages.push(item);
+            });
+        }
+    } else if (selection.gridId) {
+        const g = findGrid(selection.gridId);
+        if (g) srcGrids.push(g);
+    } else if (selection.textId) {
+        const t = findText(selection.textId);
+        if (t) srcTexts.push(t);
+    } else if (selection.imageId) {
+        const img = findImage(selection.imageId);
+        if (img) srcImages.push(img);
+    }
+
+    const cardCount = srcGrids.length + srcTexts.length + srcImages.length;
+    const zoneCount = srcZones.length;
+    if (cardCount === 0 && zoneCount === 0) {
+        showToast('복사할 카드 또는 영역을 먼저 선택하세요.');
+        return false;
+    }
+
+    commitCellEdit(true);
+    syncActiveSheetToWorkbook();
+    pushHistory();
+
+    const idMap = {
+        grid: new Map(),
+        text: new Map(),
+        image: new Map()
+    };
+    const makeId = (prefix) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const clonedGrids = srcGrids.map(g => {
+        const copy = JSON.parse(JSON.stringify(g));
+        const nextId = makeId('g');
+        idMap.grid.set(g.id, nextId);
+        copy.id = nextId;
+        return copy;
+    });
+    const clonedTexts = srcTexts.map(t => {
+        const copy = JSON.parse(JSON.stringify(t));
+        const nextId = makeId('t');
+        idMap.text.set(t.id, nextId);
+        copy.id = nextId;
+        return copy;
+    });
+    const clonedImages = srcImages.map(img => {
+        const copy = JSON.parse(JSON.stringify(img));
+        const nextId = makeId('img');
+        idMap.image.set(img.id, nextId);
+        copy.id = nextId;
+        const dataUrl = getImageDataUrl(img);
+        if (dataUrl) storeImageData(nextId, dataUrl);
+        delete copy.dataUrl;
+        return copy;
+    });
+    const clonedZones = srcZones.map(z => {
+        const copy = JSON.parse(JSON.stringify(z));
+        copy.id = makeId('z');
+        return copy;
+    });
+
+    const existingCoords = [
+        ...(target.grids || []),
+        ...(target.texts || []),
+        ...(target.images || []),
+        ...(target.zones || [])
+    ];
+    const copiedAll = [...clonedZones, ...clonedGrids, ...clonedTexts, ...clonedImages];
+    const offset = SPCommon.computeCollisionOffset(copiedAll, existingCoords, { maxSteps: 12 });
+    if (offset > 0) {
+        copiedAll.forEach(m => {
+            m.x = Math.round(m.x + offset);
+            m.y = Math.round(m.y + offset);
+        });
+    }
+
+    const clonedLinks = [];
+    (state.links || []).forEach(lnk => {
+        const newFrom = idMap[lnk.fromKind] ? idMap[lnk.fromKind].get(lnk.fromId) : null;
+        const newTo = idMap[lnk.toKind] ? idMap[lnk.toKind].get(lnk.toId) : null;
+        if (newFrom && newTo) {
+            const copy = JSON.parse(JSON.stringify(lnk));
+            copy.id = makeId('lnk');
+            copy.fromId = newFrom;
+            copy.toId = newTo;
+            clonedLinks.push(copy);
+        }
+    });
+
+    if (!Array.isArray(target.grids)) target.grids = [];
+    if (!Array.isArray(target.texts)) target.texts = [];
+    if (!Array.isArray(target.images)) target.images = [];
+    if (!Array.isArray(target.zones)) target.zones = [];
+    if (!Array.isArray(target.links)) target.links = [];
+    target.grids.push(...clonedGrids);
+    target.texts.push(...clonedTexts);
+    target.images.push(...clonedImages);
+    target.zones.push(...clonedZones);
+    target.links.push(...clonedLinks);
+
+    sheetTabsUI.setLastMoveTarget(target.id);
+    syncActiveSheetToWorkbook();
+    saveLocal();
+    render();
+
+    const parts = [];
+    if (zoneCount) parts.push(`영역 ${zoneCount}개`);
+    if (cardCount) parts.push(`카드 ${cardCount}개`);
+    showToast(`'${target.name || '시트'}'(으)로 ${parts.join(' · ')}를 복사했습니다.`);
     return true;
 }
 
@@ -5344,11 +5304,6 @@ window.addEventListener('pointerup', () => {
     }
 });
 
-viewport.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    setZoom(view.scale * (e.deltaY < 0 ? 1.09 : 0.91), e.clientX, e.clientY);
-}, { passive: false });
-
 document.addEventListener('click', (e) => {
     if (!e.target.closest('.popover-anchor')) {
         popover.classList.remove('open');
@@ -5402,7 +5357,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
     // 시트 삭제 모달 / 라이트박스 열려 있을 때 Esc로 닫기
-    if (e.key === 'Escape' && pendingDeleteSheetId) {
+    if (e.key === 'Escape' && sheetTabsUI.isDeleteModalOpen()) {
         e.preventDefault();
         closeSheetDeleteModal();
         return;
@@ -5611,34 +5566,6 @@ if (btnLightboxCopy) {
     });
 }
 
-// 하단 시트 탭 바 및 삭제 확인 모달 이벤트
-if (btnAddSheet) {
-    btnAddSheet.addEventListener('click', () => addSheet());
-}
-if (sheetTabsList) {
-    sheetTabsList.addEventListener('wheel', (e) => {
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-            e.preventDefault();
-            sheetTabsList.scrollLeft += e.deltaY;
-        }
-    }, { passive: false });
-}
-if (sheetDeleteModal) {
-    sheetDeleteModal.addEventListener('click', (e) => {
-        if (e.target === sheetDeleteModal) closeSheetDeleteModal();
-    });
-}
-const btnSheetDelX = $('btn-sheet-del-x');
-const btnSheetDelCancel = $('btn-sheet-del-cancel');
-const btnSheetDelConfirm = $('btn-sheet-del-confirm');
-if (btnSheetDelX) btnSheetDelX.addEventListener('click', closeSheetDeleteModal);
-if (btnSheetDelCancel) btnSheetDelCancel.addEventListener('click', closeSheetDeleteModal);
-if (btnSheetDelConfirm) {
-    btnSheetDelConfirm.addEventListener('click', () => {
-        if (pendingDeleteSheetId) deleteSheetImmediate(pendingDeleteSheetId);
-    });
-}
-
 $('btn-add-grid').addEventListener('click', (e) => {
     e.stopPropagation();
     imagePastePopover.classList.remove('open');
@@ -5708,16 +5635,6 @@ pickerTitleInput.addEventListener('keydown', (e) => {
 
 $('btn-dup-grid').addEventListener('click', duplicateSelectedCard);
 $('btn-del-grid').addEventListener('click', deleteSelectedCard);
-if (selMoveSheet) {
-    selMoveSheet.addEventListener('change', (e) => {
-        lastMoveTargetSheetId = e.target.value;
-    });
-}
-if (btnMoveSheet) {
-    btnMoveSheet.addEventListener('click', () => {
-        if (selMoveSheet && selMoveSheet.value) moveSelectedToSheet(selMoveSheet.value);
-    });
-}
 $('btn-expand-all').addEventListener('click', () => setAllCollapsed(false));
 $('btn-collapse-all').addEventListener('click', () => setAllCollapsed(true));
 $('btn-add-row').addEventListener('click', () => {
