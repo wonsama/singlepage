@@ -40,11 +40,8 @@ body.dark-mode {
     gap: 10px;
 }
 
-/* 입력 에디터 영역 */
+/* 입력 에디터 영역 (좌우 분할 그리드는 common.css .sp-split-grid 사용) */
 #editors {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
     height: 34%;
     min-height: 150px;
     flex-shrink: 0;

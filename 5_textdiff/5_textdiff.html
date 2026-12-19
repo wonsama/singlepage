@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>5_textdiff</title>
     <meta name="application-name" content="5_textdiff" />
-    <meta name="sp-updated" content="2026-12-19" />
-    <meta name="sp-version" content="0.2.1" />
+    <meta name="sp-updated" content="2026-12-20" />
+    <meta name="sp-version" content="0.3.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./5_textdiff.css" />
 </head>
@@ -82,7 +82,7 @@
     <!-- 메인 작업 공간 -->
     <div class="workspace">
         <div id="stage">
-            <div id="editors">
+            <div id="editors" class="sp-split-grid" data-split-resizer data-split-key="textdiff_split_ratio_v1">
                 <section class="card" aria-label="원본 텍스트">
                     <div class="card-header">
                         <div class="card-title-wrap">
@@ -101,6 +101,8 @@
                     </div>
                     <div class="card-footer"><span>원본 입력</span><span id="left-cursor">Ln 1, Col 1</span></div>
                 </section>
+
+                <div class="sp-split-handle" id="editors-split-handle" role="separator" aria-orientation="vertical" aria-label="입력창 좌우 너비 조절" title="드래그하여 너비 조절 (더블클릭: 50:50 초기화)"></div>
 
                 <section class="card" aria-label="비교 텍스트">
                     <div class="card-header">
