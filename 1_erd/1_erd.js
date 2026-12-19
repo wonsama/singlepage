@@ -105,8 +105,18 @@
         const FIELD_HIDE_KEY = 'erd_viewer_field_hide_v1';
         const ROUTING_KEY = 'erd_viewer_routing_v1';
         const MAX_HISTORY = 40;
-        let undoStack = [];
-        let redoStack = [];
+        const historyMgr = SPCommon.createHistoryManager({
+            max: MAX_HISTORY,
+            btnUndo: 'btn-undo',
+            btnRedo: 'btn-redo',
+            serialize: () => {
+                ensureCustomRelations(erdData);
+                return serializeWorkbook();
+            },
+            restore: (snap) => restoreHistorySnapshot(snap),
+            undoMsg: '실행 취소되었습니다.',
+            redoMsg: '다시 실행되었습니다.'
+        });
         const MIN_TABLE_WIDTH = 216;
         const MAX_TABLE_WIDTH = 440;
         const HEADER_HEIGHT = 34;
@@ -546,18 +556,10 @@
             SPCommon.saveJson(STORAGE_KEY, serializeWorkbook());
         }
 
-        function updateHistoryButtons() {
-            if (btnUndo) btnUndo.disabled = undoStack.length === 0;
-            if (btnRedo) btnRedo.disabled = redoStack.length === 0;
-        }
-
-        function pushHistory() {
-            ensureCustomRelations(erdData);
-            undoStack.push(JSON.stringify(serializeWorkbook()));
-            if (undoStack.length > MAX_HISTORY) undoStack.shift();
-            redoStack = [];
-            updateHistoryButtons();
-        }
+        function updateHistoryButtons() { historyMgr.updateButtons(); }
+        function pushHistory() { historyMgr.push(); }
+        function undo() { return historyMgr.undo(); }
+        function redo() { return historyMgr.redo(); }
 
         function restoreHistorySnapshot(snapshotJson) {
             const prevTableNames = Array.from(selectedTables).map(t => t.name);
@@ -584,25 +586,6 @@
             saveToStorage();
             draw();
             renderInspector();
-            updateHistoryButtons();
-        }
-
-        function undo() {
-            if (undoStack.length === 0) return false;
-            ensureCustomRelations(erdData);
-            redoStack.push(JSON.stringify(serializeWorkbook()));
-            restoreHistorySnapshot(undoStack.pop());
-            showToast('실행 취소되었습니다.');
-            return true;
-        }
-
-        function redo() {
-            if (redoStack.length === 0) return false;
-            ensureCustomRelations(erdData);
-            undoStack.push(JSON.stringify(serializeWorkbook()));
-            restoreHistorySnapshot(redoStack.pop());
-            showToast('다시 실행되었습니다.');
-            return true;
         }
 
         function addSheet(customName) {
@@ -708,19 +691,9 @@
             pushHistory();
 
             // 대상 시트와 ±12px 이내 완전 겹침 시 묶음 전체 +32px 자동 보정
-            const existingCoords = [
-                ...(target.tables || []),
-                ...(target.zones || [])
-            ].map(it => ({ x: Number(it.x) || 0, y: Number(it.y) || 0 }));
+            const existingCoords = [...(target.tables || []), ...(target.zones || [])];
             const movingAll = [...moveZones, ...moveTables];
-            let offset = 0;
-            for (let step = 0; step < 12; step++) {
-                const hit = movingAll.some(m =>
-                    existingCoords.some(ex => Math.abs(((Number(m.x) || 0) + offset) - ex.x) <= 12 && Math.abs(((Number(m.y) || 0) + offset) - ex.y) <= 12)
-                );
-                if (!hit) break;
-                offset += 32;
-            }
+            const offset = SPCommon.computeCollisionOffset(movingAll, existingCoords, { maxSteps: 12 });
             if (offset > 0) {
                 movingAll.forEach(m => {
                     m.x = Math.round((Number(m.x) || 0) + offset);
@@ -763,6 +736,95 @@
             return true;
         }
 
+        function copySelectedToSheet(targetSheetId) {
+            ensureWorkbook(erdData);
+            const target = erdData.sheets.find(s => s.id === targetSheetId);
+            if (!target || target.id === erdData.activeSheetId) {
+                showToast('복사할 대상 시트를 선택하세요.');
+                return false;
+            }
+            const srcZones = [];
+            const srcTables = [];
+            if (selectedZone) {
+                srcZones.push(selectedZone);
+                getZoneContainedTables(selectedZone).forEach(t => srcTables.push(t));
+            } else if (selectedTables.size > 0) {
+                selectedTables.forEach(t => srcTables.push(t));
+            } else if (selectedTable) {
+                srcTables.push(selectedTable);
+            }
+            if (srcTables.length === 0 && srcZones.length === 0) {
+                showToast('복사할 테이블 또는 영역을 먼저 선택하세요.');
+                return false;
+            }
+
+            syncActiveSheetToWorkbook();
+            pushHistory();
+
+            const usedNames = new Set((target.tables || []).map(t => t.name));
+            const tableNameMap = new Map();
+            const clonedTables = srcTables.map(t => {
+                const copy = JSON.parse(JSON.stringify(t));
+                let nextName = copy.name;
+                if (usedNames.has(nextName)) {
+                    let seq = 1;
+                    do {
+                        nextName = seq === 1 ? `${copy.name}_COPY` : `${copy.name}_COPY_${seq}`;
+                        seq++;
+                    } while (usedNames.has(nextName));
+                }
+                usedNames.add(nextName);
+                tableNameMap.set(t.name, nextName);
+                copy.name = nextName;
+                return copy;
+            });
+
+            const clonedZones = srcZones.map((z, idx) => {
+                const copy = JSON.parse(JSON.stringify(z));
+                copy.id = `z_${Date.now()}_${idx}_${Math.floor(Math.random() * 1000)}`;
+                return copy;
+            });
+
+            const existingCoords = [...(target.tables || []), ...(target.zones || [])];
+            const copiedAll = [...clonedZones, ...clonedTables];
+            const offset = SPCommon.computeCollisionOffset(copiedAll, existingCoords, { maxSteps: 12 });
+            if (offset > 0) {
+                copiedAll.forEach(m => {
+                    m.x = Math.round((Number(m.x) || 0) + offset);
+                    m.y = Math.round((Number(m.y) || 0) + offset);
+                });
+            }
+
+            const clonedRels = [];
+            (erdData.customRelations || []).forEach(r => {
+                if (tableNameMap.has(r.fromTable) && tableNameMap.has(r.toTable)) {
+                    clonedRels.push({
+                        ...JSON.parse(JSON.stringify(r)),
+                        fromTable: tableNameMap.get(r.fromTable),
+                        toTable: tableNameMap.get(r.toTable)
+                    });
+                }
+            });
+
+            target.tables.push(...clonedTables);
+            target.zones.push(...clonedZones);
+            target.customRelations.push(...clonedRels);
+
+            sheetTabsUI.setLastMoveTarget(target.id);
+            syncActiveSheetToWorkbook();
+            saveToStorage();
+            draw();
+            renderInspector();
+
+            const renamedCount = [...tableNameMap.entries()].filter(([orig, next]) => orig !== next).length;
+            const parts = [];
+            if (clonedZones.length) parts.push(`영역 ${clonedZones.length}개`);
+            if (clonedTables.length) parts.push(`테이블 ${clonedTables.length}개`);
+            const renameNote = renamedCount > 0 ? ` (중복 이름 ${renamedCount}개 자동 변경)` : '';
+            showToast(`'${target.name || '시트'}'(으)로 ${parts.join(' · ')}를 복사했습니다.${renameNote}`);
+            return true;
+        }
+
         const sheetTabsUI = SPCommon.createSheetTabsUI({
             getSheets: () => { syncActiveSheetToWorkbook(); return erdData.sheets; },
             getActiveId: () => erdData.activeSheetId,
@@ -778,7 +840,8 @@
             onSwitch: (id) => switchSheet(id),
             onRename: (id, name) => renameSheet(id, name),
             onDelete: (id) => deleteSheetById(id),
-            onMove: (targetId) => moveSelectedToSheet(targetId)
+            onMove: (targetId) => moveSelectedToSheet(targetId),
+            onCopy: (targetId) => copySelectedToSheet(targetId)
         });
 
         function loadFromStorage() {
