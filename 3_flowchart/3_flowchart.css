@@ -54,22 +54,6 @@ button.align-btn:hover:not(:disabled) {
     pointer-events: none;
 }
 
-.zone-box {
-    position: absolute;
-    pointer-events: auto;
-    border-radius: 12px;
-    cursor: grab;
-    transition: box-shadow 0.12s ease;
-}
-
-.zone-box:active {
-    cursor: grabbing;
-}
-
-.zone-box.selected {
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
-}
-
 .zone-box.zone-drag-child {
     outline: 2px dashed rgba(37, 99, 235, 0.72);
     outline-offset: 2px;

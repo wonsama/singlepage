@@ -169,12 +169,11 @@
         let selectedZoneId = null;
 
         // 실행 취소 / 다시 실행 스택
-        let undoStack = [];
-        let redoStack = [];
         const MAX_HISTORY = 40;
 
         // 뷰 변환(Zoom & Pan) 상태
         let view = { scale: 1, panX: 0, panY: 0 };
+        let viewportCtrl = null;
         let isSpacePressed = false;
         let addOffset = 0;
 
@@ -212,9 +211,39 @@
         const THEME_KEY = 'flowchart_theme_v1';
         let isDarkMode = false;
 
-        const { iconSvg, escapeHtml, escapeXml } = SPCommon;
+        const { iconSvg, escapeHtml, escapeXml, hexToRgba, measureTextUnits, wrapTextByUnits } = SPCommon;
         const showToast = (msg) => SPCommon.showToast(msg, 2600);
         const sanitizeFilename = (title) => SPCommon.sanitizeFilename(title, 'flowchart');
+
+        const historyMgr = SPCommon.createHistoryManager({
+            max: MAX_HISTORY,
+            btnUndo,
+            btnRedo,
+            serialize: () => serializeWorkbook(),
+            restore: (snap) => {
+                ensureWorkbook(JSON.parse(snap));
+                restoreActiveSheetView();
+                clearSelection();
+                render();
+            },
+            undoMsg: '실행 취소되었습니다.',
+            redoMsg: '다시 실행되었습니다.'
+        });
+
+        viewportCtrl = SPCommon.createViewportController({
+            viewport,
+            world,
+            zoomDisplay,
+            minScale: 0.25,
+            maxScale: 2.5,
+            wheelFactorIn: 1.1,
+            wheelFactorOut: 0.9,
+            onChange: (v) => {
+                const sh = getActiveFlowSheet();
+                if (sh) sh.view = { panX: v.panX, panY: v.panY, scale: v.scale };
+            }
+        });
+        view = viewportCtrl.state;
 
         // 로컬 스토리지 저장 및 로드
         function saveLocal() {
@@ -229,40 +258,11 @@
             restoreActiveSheetView();
         }
 
-        // 실행 취소 / 다시 실행 히스토리 관리
-        function pushHistory() {
-            undoStack.push(JSON.stringify(serializeWorkbook()));
-            if (undoStack.length > MAX_HISTORY) undoStack.shift();
-            redoStack = [];
-            updateHistoryButtons();
-        }
-
-        function undo() {
-            if (undoStack.length === 0) return;
-            redoStack.push(JSON.stringify(serializeWorkbook()));
-            ensureWorkbook(JSON.parse(undoStack.pop()));
-            restoreActiveSheetView();
-            clearSelection();
-            render();
-            updateHistoryButtons();
-            showToast('실행 취소되었습니다.');
-        }
-
-        function redo() {
-            if (redoStack.length === 0) return;
-            undoStack.push(JSON.stringify(serializeWorkbook()));
-            ensureWorkbook(JSON.parse(redoStack.pop()));
-            restoreActiveSheetView();
-            clearSelection();
-            render();
-            updateHistoryButtons();
-            showToast('다시 실행되었습니다.');
-        }
-
-        function updateHistoryButtons() {
-            btnUndo.disabled = undoStack.length === 0;
-            btnRedo.disabled = redoStack.length === 0;
-        }
+        // 실행 취소 / 다시 실행 히스토리 관리 (공통 SPCommon 위임)
+        function pushHistory() { historyMgr.push(); }
+        function undo() { historyMgr.undo(); }
+        function redo() { historyMgr.redo(); }
+        function updateHistoryButtons() { historyMgr.updateButtons(); }
 
         function clearSelection() {
             selectedNodeIds.clear();
@@ -270,36 +270,10 @@
             selectedZoneId = null;
         }
 
-        // 화면 좌표(clientX, clientY) -> 월드(캔버스) 좌표 변환
-        function clientToWorld(clientX, clientY) {
-            const rect = viewport.getBoundingClientRect();
-            return {
-                x: (clientX - rect.left - view.panX) / view.scale,
-                y: (clientY - rect.top - view.panY) / view.scale
-            };
-        }
-
-        function applyViewTransform() {
-            world.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`;
-            zoomDisplay.textContent = Math.round(view.scale * 100) + '%';
-            const sh = getActiveFlowSheet();
-            if (sh) sh.view = { panX: view.panX, panY: view.panY, scale: view.scale };
-        }
-
-        function setZoom(newScale, centerX, centerY) {
-            const clamped = Math.min(2.5, Math.max(0.25, newScale));
-            const rect = viewport.getBoundingClientRect();
-            const cx = centerX !== undefined ? centerX - rect.left : rect.width / 2;
-            const cy = centerY !== undefined ? centerY - rect.top : rect.height / 2;
-
-            const wx = (cx - view.panX) / view.scale;
-            const wy = (cy - view.panY) / view.scale;
-
-            view.scale = clamped;
-            view.panX = cx - wx * view.scale;
-            view.panY = cy - wy * view.scale;
-            applyViewTransform();
-        }
+        // 화면 좌표(clientX, clientY) -> 월드(캔버스) 좌표 변환 및 줌/팬 (공통 SPCommon 위임)
+        function clientToWorld(clientX, clientY) { return viewportCtrl.clientToWorld(clientX, clientY); }
+        function applyViewTransform() { if (viewportCtrl) viewportCtrl.apply(); }
+        function setZoom(newScale, centerX, centerY) { viewportCtrl.setZoom(newScale, centerX, centerY); }
 
         // 전체 다이어그램이 뷰포트 중앙에 들어오도록 자동 맞춤
         function fitToScreen() {
@@ -323,24 +297,7 @@
         const getContrastText = (hex) => SPCommon.getContrastText(hex, 145, '#1e293b');
         const derivePastelBg = (hex, whiteMix = 0.84) => SPCommon.derivePastelBg(hex, whiteMix, '#eff6ff');
         const deriveDarkTintBg = (hex, mixRatio = 0.24) => SPCommon.deriveDarkTintBg(hex, mixRatio, '#1e293b');
-
-        function hexToRgba(hex, alpha) {
-            const rgb = SPCommon.parseHexRgb(hex);
-            if (!rgb) return `rgba(239, 246, 255, ${alpha})`;
-            return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
-        }
-
-        function getEffectiveEdgeColor(hex) {
-            if (!isDarkMode || !hex || !hex.startsWith('#')) return hex || '#334155';
-            let c = hex.replace('#', '').trim();
-            if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
-            if (!/^[0-9a-f]{6}$/i.test(c)) return hex;
-            const r = parseInt(c.substr(0, 2), 16);
-            const g = parseInt(c.substr(2, 2), 16);
-            const b = parseInt(c.substr(4, 2), 16);
-            const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-            return yiq < 95 ? '#94a3b8' : hex;
-        }
+        const getEffectiveEdgeColor = (hex) => SPCommon.getReadableStrokeColor(hex, isDarkMode, { defaultColor: '#334155', threshold: 95, darkFallback: '#94a3b8' });
 
         function deriveZoneBgColor(borderHex) {
             return isDarkMode ? deriveDarkTintBg(borderHex, 0.28) : derivePastelBg(borderHex, 0.78);
@@ -1543,14 +1500,7 @@
             }
         });
 
-        // 마우스 휠 확대/축소
-        viewport.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            const factor = e.deltaY < 0 ? 1.1 : 0.9;
-            setZoom(view.scale * factor, e.clientX, e.clientY);
-        }, { passive: false });
-
-        // Windows 키보드 단축키
+        // Windows 키보드 단축키 (마우스 휠 줌은 viewportCtrl 위임)
         window.addEventListener('keydown', (e) => {
             const tag = document.activeElement ? document.activeElement.tagName : '';
             const isTyping = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
@@ -1804,50 +1754,7 @@
             }
         }
 
-        // 한글/영문 너비 계산 기반 자동 줄바꿈 유틸리티 (SVG / PNG 내보내기용)
-        function measureTextUnits(str) {
-            let units = 0;
-            for (const ch of str) {
-                const code = ch.codePointAt(0);
-                if (code > 0x2E80) units += 1.72;
-                else if (code >= 0x41 && code <= 0x5A) units += 1.15;
-                else units += 0.95;
-            }
-            return units;
-        }
-
-        function wrapTextByUnits(rawText, maxUnits, maxLines = 6) {
-            const paragraphs = String(rawText || '').split('\n');
-            const lines = [];
-            for (const para of paragraphs) {
-                if (para === '') {
-                    lines.push('');
-                    continue;
-                }
-                let curLine = '';
-                let curUnits = 0;
-                for (const ch of para) {
-                    const u = measureTextUnits(ch);
-                    if (curUnits + u > maxUnits && curLine.length > 0) {
-                        lines.push(curLine);
-                        curLine = ch;
-                        curUnits = u;
-                    } else {
-                        curLine += ch;
-                        curUnits += u;
-                    }
-                }
-                if (curLine) lines.push(curLine);
-            }
-            if (lines.length > maxLines) {
-                const trimmed = lines.slice(0, maxLines);
-                trimmed[maxLines - 1] = trimmed[maxLines - 1].slice(0, -1) + '…';
-                return trimmed;
-            }
-            return lines;
-        }
-
-        // 다이어그램 전체 바운딩 박스 계산
+        // 다이어그램 전체 바운딩 박스 계산 (텍스트 측정/줄바꿈은 공통 SPCommon 위임)
         function getDiagramBounds() {
             let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
             state.zones.forEach(z => {
@@ -2116,23 +2023,6 @@
             showToast(`'${removed.name}' 시트가 삭제되었습니다.`);
         }
 
-        function computeMoveCollisionOffset(movedItems, targetSheet) {
-            const occupied = [
-                ...(targetSheet.zones || []).map(z => ({ x: z.x, y: z.y })),
-                ...(targetSheet.nodes || []).map(n => ({ x: n.x, y: n.y }))
-            ];
-            let dx = 0, dy = 0;
-            for (let step = 0; step < 40; step++) {
-                const collides = movedItems.some(m =>
-                    occupied.some(o => Math.abs((m.x + dx) - o.x) <= 12 && Math.abs((m.y + dy) - o.y) <= 12)
-                );
-                if (!collides) break;
-                dx += 32;
-                dy += 32;
-            }
-            return { dx, dy };
-        }
-
         function moveSelectedToSheet(targetSheetId) {
             const target = state.sheets.find(s => s.id === targetSheetId);
             if (!target || target.id === state.activeSheetId) return;
@@ -2161,7 +2051,11 @@
 
             const movedZones = state.zones.filter(z => moveZoneIds.has(z.id));
             const movedNodes = state.nodes.filter(n => moveNodeIds.has(n.id));
-            const { dx, dy } = computeMoveCollisionOffset([...movedZones, ...movedNodes], target);
+            const offset = SPCommon.computeCollisionOffset(
+                [...movedZones, ...movedNodes],
+                [...(target.zones || []), ...(target.nodes || [])]
+            );
+            const dx = offset, dy = offset;
 
             movedZones.forEach(z => { z.x += dx; z.y += dy; });
             movedNodes.forEach(n => { n.x += dx; n.y += dy; });
@@ -2202,6 +2096,81 @@
             showToast(`${summary}을(를) '${target.name}'(으)로 이동했습니다.${pruneNote}`);
         }
 
+        function copySelectedToSheet(targetSheetId) {
+            const target = state.sheets.find(s => s.id === targetSheetId);
+            if (!target || target.id === state.activeSheetId) return false;
+
+            let srcZoneIds = new Set();
+            let srcNodeIds = new Set();
+            let copyingZoneMode = false;
+
+            if (selectedZoneId) {
+                const zone = state.zones.find(z => z.id === selectedZoneId);
+                if (!zone) return false;
+                copyingZoneMode = true;
+                const contained = getContainedItemsForZone(zone);
+                srcZoneIds = new Set([zone.id, ...contained.childZoneIdSet]);
+                srcNodeIds = new Set(contained.childNodeIdSet);
+            } else if (selectedNodeIds.size > 0) {
+                srcNodeIds = new Set(selectedNodeIds);
+            } else {
+                showToast('복사할 노드 또는 영역 박스를 먼저 선택하세요.');
+                return false;
+            }
+
+            closeInlineEditor();
+            pushHistory();
+            syncActiveSheetToWorkbook();
+
+            const uidBase = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const nodeIdMap = new Map();
+            const clonedZones = state.zones.filter(z => srcZoneIds.has(z.id)).map((z, idx) => {
+                const copy = JSON.parse(JSON.stringify(z));
+                copy.id = `z_${uidBase}_${idx}`;
+                return copy;
+            });
+            const clonedNodes = state.nodes.filter(n => srcNodeIds.has(n.id)).map((n, idx) => {
+                const copy = JSON.parse(JSON.stringify(n));
+                const nextId = `n_${uidBase}_${idx}`;
+                nodeIdMap.set(n.id, nextId);
+                copy.id = nextId;
+                return copy;
+            });
+
+            const offset = SPCommon.computeCollisionOffset(
+                [...clonedZones, ...clonedNodes],
+                [...(target.zones || []), ...(target.nodes || [])]
+            );
+            if (offset > 0) {
+                clonedZones.forEach(z => { z.x += offset; z.y += offset; });
+                clonedNodes.forEach(n => { n.x += offset; n.y += offset; });
+            }
+
+            const clonedEdges = [];
+            state.edges.forEach((e, idx) => {
+                if (nodeIdMap.has(e.from) && nodeIdMap.has(e.to)) {
+                    const copy = JSON.parse(JSON.stringify(e));
+                    copy.id = `e_${uidBase}_${idx}`;
+                    copy.from = nodeIdMap.get(e.from);
+                    copy.to = nodeIdMap.get(e.to);
+                    clonedEdges.push(copy);
+                }
+            });
+
+            target.zones.push(...clonedZones);
+            target.nodes.push(...clonedNodes);
+            target.edges.push(...clonedEdges);
+
+            if (sheetTabsUI) sheetTabsUI.setLastMoveTarget(targetSheetId);
+            render();
+
+            const summary = copyingZoneMode
+                ? (clonedNodes.length > 0 ? `영역 박스 ${clonedZones.length}개(포함 노드 ${clonedNodes.length}개)` : `영역 박스 ${clonedZones.length}개`)
+                : `노드 ${clonedNodes.length}개`;
+            showToast(`${summary}을(를) '${target.name}'(으)로 복사했습니다.`);
+            return true;
+        }
+
         const sheetTabsUI = SPCommon.createSheetTabsUI({
             getSheets: () => state.sheets,
             getActiveId: () => state.activeSheetId,
@@ -2218,7 +2187,8 @@
             onSwitch: switchSheet,
             onRename: renameSheet,
             onDelete: deleteSheetById,
-            onMove: moveSelectedToSheet
+            onMove: moveSelectedToSheet,
+            onCopy: copySelectedToSheet
         });
 
         // 상단 툴바 이벤트 연결
