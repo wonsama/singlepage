@@ -7,7 +7,7 @@
     <title>4_mindmap</title>
     <meta name="application-name" content="4_mindmap" />
     <meta name="sp-updated" content="2026-12-19" />
-    <meta name="sp-version" content="0.4.0" />
+    <meta name="sp-version" content="0.4.1" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./4_mindmap.css" />
 </head>
@@ -149,14 +149,6 @@
                     <div id="nodes-container"></div>
                 </div>
             </div>
-
-            <!-- 하단 엑셀 스타일 시트 탭 바 -->
-            <div id="sheet-tabs-bar" role="tablist" aria-label="시트 탭">
-                <button type="button" class="sheet-add-btn" id="btn-add-sheet" title="새 시트 추가" aria-label="새 시트 추가"><svg class="icon" aria-hidden="true">
-                        <use href="#ic-add" />
-                    </svg></button>
-                <div id="sheet-tabs-list"></div>
-            </div>
         </div>
 
         <!-- 우측 속성 및 문서 설정 패널 -->
@@ -167,23 +159,6 @@
             </div>
             <div id="inspector-content"></div>
         </aside>
-    </div>
-
-    <!-- 시트 삭제 확인 모달 -->
-    <div class="modal-overlay" id="sheet-delete-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-delete-title">
-        <div class="confirm-card">
-            <div class="confirm-header">
-                <span class="confirm-title" id="sheet-delete-title">시트 삭제 확인</span>
-                <button type="button" class="confirm-close" id="btn-sheet-del-x" title="닫기" aria-label="닫기"><svg class="icon icon-sm" aria-hidden="true">
-                        <use href="#ic-close" />
-                    </svg></button>
-            </div>
-            <div class="confirm-body" id="sheet-delete-msg"></div>
-            <div class="confirm-actions">
-                <button type="button" id="btn-sheet-del-cancel">취소</button>
-                <button type="button" class="danger" id="btn-sheet-del-confirm">삭제</button>
-            </div>
-        </div>
     </div>
 
     <div id="drag-ghost"></div>

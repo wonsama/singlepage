@@ -78,12 +78,8 @@ function createDefaultState() {
 
 let state = createDefaultState();
 let selectedNodeId = 'm_root';
-let view = { scale: 1, panX: 0, panY: 0 };
 let layoutMap = new Map(); // id -> { x, y, w, h, depth, side }
 let viewRestoredFromSheet = false;
-
-let undoStack = [];
-let redoStack = [];
 
 let isSpacePressed = false;
 let panInfo = null;
@@ -125,18 +121,49 @@ const sanitizeFilename = (title) => SPCommon.sanitizeFilename(title, 'mindmap');
 const getContrastText = (hex) => SPCommon.getContrastText(hex, 145, '#1e293b');
 const derivePastelBg = (hex, whiteMix = 0.86) => SPCommon.derivePastelBg(hex, whiteMix, '#eff6ff');
 const deriveDarkTintBg = (hex, mixRatio = 0.24) => SPCommon.deriveDarkTintBg(hex, mixRatio, '#1e293b');
+const getEffectiveBranchColor = (hex) => SPCommon.getReadableStrokeColor(hex, isDarkMode, { defaultColor: '#2563eb', threshold: 95, darkFallback: '#94a3b8' });
 
-function getEffectiveBranchColor(hex) {
-    if (!isDarkMode || !hex || !hex.startsWith('#')) return hex || '#2563eb';
-    let c = hex.replace('#', '').trim();
-    if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
-    if (!/^[0-9a-f]{6}$/i.test(c)) return hex;
-    const r = parseInt(c.substr(0, 2), 16);
-    const g = parseInt(c.substr(2, 2), 16);
-    const b = parseInt(c.substr(4, 2), 16);
-    const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-    return yiq < 95 ? '#94a3b8' : hex;
-}
+const MM_TEXT_OPTS = { cjk: 1.8, upper: 1.0, other: 1.0, emptyLine: true };
+const measureTextUnits = (str) => SPCommon.measureTextUnits(str, MM_TEXT_OPTS);
+const wrapTextLines = (text, maxUnits) => SPCommon.wrapTextByUnits(text, maxUnits, 0, MM_TEXT_OPTS);
+
+const viewportCtrl = SPCommon.createViewportController({
+    viewport,
+    world,
+    zoomDisplay,
+    minScale: 0.25,
+    maxScale: 2.4,
+    wheelFactorIn: 1.1,
+    wheelFactorOut: 0.9,
+    onChange: (v) => {
+        const sh = getActiveMindmapSheet();
+        if (sh) {
+            sh.view = { panX: v.panX, panY: v.panY, scale: v.scale };
+            viewRestoredFromSheet = true;
+        }
+    }
+});
+let view = viewportCtrl.state;
+
+const historyMgr = SPCommon.createHistoryManager({
+    max: 60,
+    btnUndo,
+    btnRedo,
+    serialize: () => serializeWorkbook(),
+    restore: (snap) => {
+        const restored = validateLoadedState(JSON.parse(snap));
+        if (!restored) return;
+        state = restored;
+        bindActiveSheetShortcuts();
+        if (selectedNodeId && !state.nodes[selectedNodeId]) selectedNodeId = state.rootId;
+        viewRestoredFromSheet = false;
+        render();
+        if (!restoreActiveSheetView()) fitToScreen();
+        saveLocal();
+    },
+    undoMsg: '실행취소 (Undo)',
+    redoMsg: '다시실행 (Redo)'
+});
 
 function getNodeVisualColors(node, depth) {
     const rawColor = node.color || '#2563eb';
@@ -300,81 +327,15 @@ function loadLocal() {
     }
 }
 
-function pushHistory() {
-    undoStack.push(JSON.stringify(serializeWorkbook()));
-    if (undoStack.length > 60) undoStack.shift();
-    redoStack = [];
-    updateHistoryButtons();
-}
+function pushHistory() { historyMgr.push(); }
+function updateHistoryButtons() { historyMgr.updateButtons(); }
+function undo() { historyMgr.undo(); }
+function redo() { historyMgr.redo(); }
 
-function updateHistoryButtons() {
-    btnUndo.disabled = undoStack.length === 0;
-    btnRedo.disabled = redoStack.length === 0;
-}
-
-function undo() {
-    if (undoStack.length === 0) return;
-    redoStack.push(JSON.stringify(serializeWorkbook()));
-    const restored = validateLoadedState(JSON.parse(undoStack.pop()));
-    if (!restored) return;
-    state = restored;
-    bindActiveSheetShortcuts();
-    if (selectedNodeId && !state.nodes[selectedNodeId]) selectedNodeId = state.rootId;
-    viewRestoredFromSheet = false;
-    render();
-    if (!restoreActiveSheetView()) fitToScreen();
-    saveLocal();
-    updateHistoryButtons();
-    showToast('실행취소 (Undo)');
-}
-
-function redo() {
-    if (redoStack.length === 0) return;
-    undoStack.push(JSON.stringify(serializeWorkbook()));
-    const restored = validateLoadedState(JSON.parse(redoStack.pop()));
-    if (!restored) return;
-    state = restored;
-    bindActiveSheetShortcuts();
-    if (selectedNodeId && !state.nodes[selectedNodeId]) selectedNodeId = state.rootId;
-    viewRestoredFromSheet = false;
-    render();
-    if (!restoreActiveSheetView()) fitToScreen();
-    saveLocal();
-    updateHistoryButtons();
-    showToast('다시실행 (Redo)');
-}
-
-// 좌표 변환 및 줌/팬
-function applyViewTransform() {
-    world.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`;
-    zoomDisplay.textContent = Math.round(view.scale * 100) + '%';
-    const sh = getActiveMindmapSheet();
-    if (sh) {
-        sh.view = { panX: view.panX, panY: view.panY, scale: view.scale };
-        viewRestoredFromSheet = true;
-    }
-}
-
-function clientToWorld(clientX, clientY) {
-    const rect = viewport.getBoundingClientRect();
-    return {
-        x: (clientX - rect.left - view.panX) / view.scale,
-        y: (clientY - rect.top - view.panY) / view.scale
-    };
-}
-
-function setZoom(newScale, centerX, centerY) {
-    const clamped = Math.max(0.25, Math.min(2.4, newScale));
-    const rect = viewport.getBoundingClientRect();
-    const cx = centerX !== undefined ? centerX : rect.left + rect.width / 2;
-    const cy = centerY !== undefined ? centerY : rect.top + rect.height / 2;
-    const worldX = (cx - rect.left - view.panX) / view.scale;
-    const worldY = (cy - rect.top - view.panY) / view.scale;
-    view.scale = clamped;
-    view.panX = (cx - rect.left) - worldX * view.scale;
-    view.panY = (cy - rect.top) - worldY * view.scale;
-    applyViewTransform();
-}
+// 좌표 변환 및 줌/팬 (공통 SPCommon 위임)
+function applyViewTransform() { viewportCtrl.apply(); }
+function clientToWorld(clientX, clientY) { return viewportCtrl.clientToWorld(clientX, clientY); }
+function setZoom(newScale, centerX, centerY) { viewportCtrl.setZoom(newScale, centerX, centerY); }
 
 function getLayoutBounds() {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -407,41 +368,7 @@ function fitToScreen() {
     applyViewTransform();
 }
 
-// 텍스트 너비 추정 및 자동 줄바꿈
-function measureTextUnits(str) {
-    let units = 0;
-    for (const ch of String(str || '')) {
-        units += /[\u3131-\uD79D\u4E00-\u9FFF]/.test(ch) ? 1.8 : 1.0;
-    }
-    return units;
-}
-
-function wrapTextLines(text, maxUnits) {
-    const rawLines = String(text || '').split('\n');
-    const result = [];
-    rawLines.forEach(raw => {
-        if (!raw) {
-            result.push('');
-            return;
-        }
-        let cur = '';
-        let curUnits = 0;
-        for (const ch of raw) {
-            const u = /[\u3131-\uD79D\u4E00-\u9FFF]/.test(ch) ? 1.8 : 1.0;
-            if (cur && curUnits + u > maxUnits) {
-                result.push(cur);
-                cur = ch;
-                curUnits = u;
-            } else {
-                cur += ch;
-                curUnits += u;
-            }
-        }
-        if (cur) result.push(cur);
-    });
-    return result.length ? result : [''];
-}
-
+// 노드 크기 추정 (텍스트 측정/줄바꿈은 공통 SPCommon 위임)
 function estimateNodeBox(node, depth) {
     const maxUnits = depth === 0 ? 22 : (depth === 1 ? 20 : 19);
     const fallbackText = depth === 0 ? '제목 없는 마인드맵' : '새 항목';
@@ -1588,13 +1515,7 @@ window.addEventListener('pointerup', () => {
     }
 });
 
-viewport.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    setZoom(view.scale * factor, e.clientX, e.clientY);
-}, { passive: false });
-
-// 키보드 단축키
+// 키보드 단축키 (마우스 휠 줌은 viewportCtrl 위임)
 window.addEventListener('keydown', (e) => {
     const tag = document.activeElement ? document.activeElement.tagName : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
