@@ -403,6 +403,22 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             return { tokens, warnings };
         }
 
+        function createLineOf(text) {
+            const lineStarts = [0];
+            for (let i = 0; i < text.length; i++) {
+                if (text[i] === '\n') lineStarts.push(i + 1);
+            }
+            return (pos) => {
+                let lo = 0, hi = lineStarts.length - 1;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (lineStarts[mid] <= pos) lo = mid + 1;
+                    else hi = mid - 1;
+                }
+                return Math.max(0, hi);
+            };
+        }
+
         function splitStatements(tokens) {
             const out = [];
             let cur = [];
@@ -1039,19 +1055,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             if (!formatted) return formatted;
             const rawLines = formatted.split('\n');
             const { tokens } = tokenize(formatted);
-            const lineStarts = [0];
-            for (let i = 0; i < rawLines.length - 1; i++) {
-                lineStarts.push(lineStarts[i] + rawLines[i].length + 1);
-            }
-            const offsetToLine = (pos) => {
-                let lo = 0, hi = lineStarts.length - 1;
-                while (lo <= hi) {
-                    const mid = (lo + hi) >> 1;
-                    if (lineStarts[mid] <= pos) lo = mid + 1;
-                    else hi = mid - 1;
-                }
-                return Math.max(0, hi);
-            };
+            const offsetToLine = createLineOf(formatted);
             const isSig = (t) => t && t.type !== 'lc' && t.type !== 'bc';
             const nextSigTok = (idx) => {
                 for (let k = idx + 1; k < tokens.length; k++) {
@@ -1673,13 +1677,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // ==========================================
         // 분석 (테이블/Alias / 조인 / 바인드 변수 / 아웃라인 / 괄호 균형)
         // ==========================================
-        const ALIAS_STOP_KW = new Set([
-            'WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'ON', 'UNION', 'INTERSECT',
-            'MINUS', 'EXCEPT', 'START', 'CONNECT', 'SELECT', 'FROM', 'JOIN', 'INNER', 'LEFT',
-            'RIGHT', 'FULL', 'OUTER', 'CROSS', 'NATURAL', 'USING', 'WHEN', 'INTO', 'FOR',
-            'RETURNING', 'BEGIN', 'END', 'LOOP', 'IF', 'THEN', 'ELSE', 'ELSIF', 'AND', 'OR'
-        ]);
-
         function normalizeParamToken(text, posIdx) {
             if (text === '?') {
                 return { key: '?#' + posIdx, label: '? #' + posIdx, rawType: '?' };
@@ -1690,344 +1687,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 return { key: text[0] + ':' + name, label: text[0] + '{' + name + '}', rawType: text[0] };
             }
             return { key: text, label: text, rawType: text[0] };
-        }
-
-        function analyzeSql(sql) {
-            const { tokens, warnings } = tokenize(sql);
-            const tableMap = new Map(); // UPPER_NAME -> { name, aliases: [] }
-            const aliasMap = new Map(); // UPPER_ALIAS -> tableName
-            const joins = [];
-            const seenJoins = new Set();
-            const paramMap = new Map(); // key -> { key, label, rawType, count }
-            let posParamIdx = 0;
-            let depth = 0;
-            let minDepth = 0;
-            const inFrom = [false];
-            let expectTable = false;
-            let prevUp = '';
-            let pendingAnsiJoin = '';
-
-            const addTable = (name, alias) => {
-                const key = name.toUpperCase();
-                let entry = tableMap.get(key);
-                if (!entry) {
-                    entry = { name, aliases: [] };
-                    tableMap.set(key, entry);
-                }
-                if (alias) {
-                    const aUp = alias.toUpperCase();
-                    if (entry.aliases.indexOf(alias) < 0) entry.aliases.push(alias);
-                    if (!aliasMap.has(aUp)) aliasMap.set(aUp, name);
-                }
-            };
-            const addJoin = (type, expr) => {
-                const clean = expr.replace(/\s+/g, ' ').trim();
-                const key = type + '|' + clean.toUpperCase();
-                if (!clean || seenJoins.has(key)) return;
-                seenJoins.add(key);
-                joins.push({ type, expr: clean });
-            };
-
-            const readColRef = (idx) => {
-                // a.col [(+)] 형태 파싱
-                if (idx + 2 >= tokens.length) return null;
-                const t0 = tokens[idx];
-                const t1 = tokens[idx + 1];
-                const t2 = tokens[idx + 2];
-                if ((t0.type !== 'word' && t0.type !== 'qid') || t1.type !== 'punct' || t1.text !== '.' || (t2.type !== 'word' && t2.type !== 'qid')) {
-                    return null;
-                }
-                let end = idx + 2;
-                let oj = false;
-                if (tokens[end + 1] && tokens[end + 1].type === 'oj') {
-                    oj = true;
-                    end++;
-                }
-                return {
-                    alias: t0.text,
-                    col: t2.text,
-                    oj,
-                    text: t0.text + '.' + t2.text + (oj ? '(+)' : ''),
-                    end
-                };
-            };
-
-            for (let i = 0; i < tokens.length; i++) {
-                const t = tokens[i];
-                if (t.type === 'lc' || t.type === 'bc') continue;
-                if (t.type === 'param') {
-                    if (t.text === '?') posParamIdx++;
-                    const meta = normalizeParamToken(t.text, posParamIdx);
-                    const cur = paramMap.get(meta.key);
-                    if (cur) cur.count++;
-                    else paramMap.set(meta.key, { key: meta.key, label: meta.label, rawType: meta.rawType, count: 1 });
-                }
-
-                // 조인 조건 탐지: a.col [(+)] = b.col [(+)]
-                if (t.type === 'op' && t.text === '=') {
-                    // 좌측 a.col [(+)] 역탐색
-                    let lEnd = i - 1;
-                    while (lEnd >= 0 && (tokens[lEnd].type === 'lc' || tokens[lEnd].type === 'bc')) lEnd--;
-                    let lOj = false;
-                    if (lEnd >= 0 && tokens[lEnd].type === 'oj') { lOj = true; lEnd--; }
-                    let leftRef = null;
-                    if (lEnd >= 2 && (tokens[lEnd].type === 'word' || tokens[lEnd].type === 'qid') &&
-                        tokens[lEnd - 1].type === 'punct' && tokens[lEnd - 1].text === '.' &&
-                        (tokens[lEnd - 2].type === 'word' || tokens[lEnd - 2].type === 'qid')) {
-                        leftRef = {
-                            alias: tokens[lEnd - 2].text,
-                            text: tokens[lEnd - 2].text + '.' + tokens[lEnd].text + (lOj ? '(+)' : ''),
-                            oj: lOj
-                        };
-                    }
-                    let rStart = i + 1;
-                    while (rStart < tokens.length && (tokens[rStart].type === 'lc' || tokens[rStart].type === 'bc')) rStart++;
-                    const rightRef = readColRef(rStart);
-                    if (leftRef && rightRef && leftRef.alias.toUpperCase() !== rightRef.alias.toUpperCase()) {
-                        let jType = pendingAnsiJoin || 'INNER';
-                        if (rightRef.oj && !leftRef.oj) jType = 'LEFT (+)';
-                        else if (leftRef.oj && !rightRef.oj) jType = 'RIGHT (+)';
-                        addJoin(jType, leftRef.text + ' = ' + rightRef.text);
-                        pendingAnsiJoin = '';
-                    }
-                }
-
-                if (t.type === 'punct' && t.text === '(') {
-                    depth++;
-                    inFrom[depth] = false;
-                    expectTable = false;
-                } else if (t.type === 'punct' && t.text === ')') {
-                    depth--;
-                    if (depth < minDepth) minDepth = depth;
-                    expectTable = false;
-                } else if (t.type === 'punct' && t.text === ';') {
-                    inFrom[depth] = false;
-                    expectTable = false;
-                    pendingAnsiJoin = '';
-                } else if (t.type === 'punct' && t.text === ',') {
-                    if (inFrom[depth]) expectTable = true;
-                } else if (t.type === 'word') {
-                    const up = t.up;
-                    if (up === 'LEFT' || up === 'RIGHT' || up === 'FULL' || up === 'INNER' || up === 'CROSS') {
-                        pendingAnsiJoin = up;
-                    } else if (up === 'FROM') {
-                        inFrom[depth] = true;
-                        expectTable = true;
-                        pendingAnsiJoin = '';
-                    } else if (up === 'JOIN') {
-                        if (!pendingAnsiJoin) pendingAnsiJoin = 'INNER';
-                        expectTable = true;
-                    } else if (up === 'UPDATE' || up === 'USING') {
-                        expectTable = true;
-                    } else if (up === 'INTO' && (prevUp === 'INSERT' || prevUp === 'MERGE')) {
-                        expectTable = true;
-                    } else if (up === 'TABLE' && (prevUp === 'CREATE' || prevUp === 'ALTER' || prevUp === 'DROP' || prevUp === 'TRUNCATE')) {
-                        expectTable = true;
-                    } else if (['WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'UNION', 'INTERSECT', 'MINUS', 'START', 'CONNECT', 'SELECT'].indexOf(up) >= 0) {
-                        inFrom[depth] = false;
-                        expectTable = false;
-                        if (up === 'WHERE') pendingAnsiJoin = '';
-                    } else if (expectTable && !HL_KW.has(up)) {
-                        let name = t.text;
-                        while (tokens[i + 1] && tokens[i + 1].type === 'punct' && tokens[i + 1].text === '.' && tokens[i + 2] && (tokens[i + 2].type === 'word' || tokens[i + 2].type === 'qid')) {
-                            name += '.' + tokens[i + 2].text;
-                            i += 2;
-                        }
-                        // 바로 뒤 Alias 감지 ([AS] alias)
-                        let alias = '';
-                        let nextIdx = nextSigIdx(tokens, i + 1);
-                        if (nextIdx >= 0 && tokens[nextIdx].type === 'word' && tokens[nextIdx].up === 'AS') {
-                            nextIdx = nextSigIdx(tokens, nextIdx + 1);
-                        }
-                        if (nextIdx >= 0 && (tokens[nextIdx].type === 'word' || tokens[nextIdx].type === 'qid')) {
-                            const cand = tokens[nextIdx];
-                            if (cand.type === 'qid' || (!ALIAS_STOP_KW.has(cand.up) && !HL_KW.has(cand.up))) {
-                                alias = cand.text;
-                            }
-                        }
-                        addTable(name, alias);
-                        expectTable = false;
-                    }
-                    prevUp = up;
-                    continue;
-                }
-                prevUp = '';
-            }
-            const result = {
-                tables: Array.from(tableMap.values()),
-                aliasMap,
-                joins,
-                params: Array.from(paramMap.values()),
-                warnings: warnings.slice()
-            };
-            if (depth > 0) result.warnings.push('닫히지 않은 괄호 "(" 가 ' + depth + '개 있습니다.');
-            if (minDepth < 0) result.warnings.push('짝이 없는 닫는 괄호 ")" 가 ' + (-minDepth) + '개 있습니다.');
-            return result;
-        }
-
-        // ==========================================
-        // 구문 / 서브프로시저 아웃라인 추출 (결과창 점프용)
-        // ==========================================
-        function extractOutline(sql) {
-            if (!sql || !sql.trim()) return [];
-            const { tokens } = tokenize(sql);
-            if (!tokens.length) return [];
-            const lineStarts = [0];
-            for (let i = 0; i < sql.length; i++) {
-                if (sql[i] === '\n') lineStarts.push(i + 1);
-            }
-            const lineOf = (pos) => {
-                let lo = 0;
-                let hi = lineStarts.length - 1;
-                while (lo <= hi) {
-                    const mid = (lo + hi) >> 1;
-                    if (lineStarts[mid] <= pos) lo = mid + 1;
-                    else hi = mid - 1;
-                }
-                return Math.max(0, hi);
-            };
-            const readName = (toks, idx) => {
-                if (idx < 0 || idx >= toks.length) return '';
-                let nm = toks[idx].text;
-                let k = idx;
-                while (toks[k + 1] && toks[k + 1].type === 'punct' && toks[k + 1].text === '.' && toks[k + 2]) {
-                    nm += '.' + toks[k + 2].text;
-                    k += 2;
-                }
-                return nm;
-            };
-
-            const items = [];
-            const units = splitTopLevelUnits(sql, tokens);
-            units.forEach((u, uIdx) => {
-                const toks = u.tokens;
-                const firstIdx = nextSigIdx(toks, 0);
-                if (firstIdx < 0) return;
-                const first = toks[firstIdx];
-                const ln = lineOf(first.start);
-
-                if (first.type === 'tag') {
-                    const tagNm = (first.text.match(/^<([a-zA-Z]+)/) || ['', 'XML'])[1].toUpperCase();
-                    const idMatch = first.text.match(/\bid\s*=\s*["']([^"']+)["']/i);
-                    const isCallable = /statementType\s*=\s*["']CALLABLE["']/i.test(first.text);
-                    items.push({
-                        kind: isCallable ? 'CALL' : tagNm,
-                        kindCls: 'mb',
-                        label: idMatch ? idMatch[1] : (tagNm + ' #' + (uIdx + 1)),
-                        line: ln,
-                        sub: false
-                    });
-                    return;
-                }
-
-                if (u.kind === 'plsql') {
-                    let kind = 'PLSQL';
-                    let label = '익명 블록 #' + (uIdx + 1);
-                    if (first.up === 'CREATE') {
-                        let k = nextSigIdx(toks, firstIdx + 1);
-                        if (k >= 0 && toks[k].up === 'OR') {
-                            k = nextSigIdx(toks, k + 1);
-                            if (k >= 0 && toks[k].up === 'REPLACE') k = nextSigIdx(toks, k + 1);
-                        }
-                        if (k >= 0 && toks[k].type === 'word') {
-                            const target = toks[k].up;
-                            let nameIdx = nextSigIdx(toks, k + 1);
-                            if (target === 'PACKAGE' && nameIdx >= 0 && toks[nameIdx].up === 'BODY') {
-                                kind = 'PKG BODY';
-                                nameIdx = nextSigIdx(toks, nameIdx + 1);
-                            } else {
-                                const map = { PROCEDURE: 'PROC', FUNCTION: 'FUNC', PACKAGE: 'PKG', TRIGGER: 'TRIG' };
-                                kind = map[target] || target;
-                            }
-                            label = readName(toks, nameIdx) || label;
-                        }
-                    } else if (first.up === 'DECLARE') {
-                        kind = 'DECLARE';
-                    } else if (first.up === 'BEGIN') {
-                        kind = 'BEGIN';
-                    }
-                    items.push({ kind, kindCls: 'plsql', label, line: ln, sub: false });
-
-                    // PL/SQL 내부 서브프로시저 / 커서 / EXCEPTION 목차
-                    let prev = first;
-                    for (let k = firstIdx + 1; k < toks.length; k++) {
-                        const tk = toks[k];
-                        if (tk.type === 'lc' || tk.type === 'bc') continue;
-                        if (tk.type === 'word') {
-                            if ((tk.up === 'PROCEDURE' || tk.up === 'FUNCTION') && prev.up !== 'REPLACE' && prev.up !== 'CREATE') {
-                                const nk = nextSigIdx(toks, k + 1);
-                                if (nk >= 0 && hasSubprogramBody(toks, nk)) {
-                                    items.push({
-                                        kind: tk.up === 'PROCEDURE' ? 'PROC' : 'FUNC',
-                                        kindCls: 'sub',
-                                        label: readName(toks, nk),
-                                        line: lineOf(tk.start),
-                                        sub: true
-                                    });
-                                }
-                            } else if (tk.up === 'CURSOR') {
-                                const nk = nextSigIdx(toks, k + 1);
-                                if (nk >= 0) {
-                                    items.push({
-                                        kind: 'CUR',
-                                        kindCls: 'sub',
-                                        label: readName(toks, nk),
-                                        line: lineOf(tk.start),
-                                        sub: true
-                                    });
-                                }
-                            } else if (tk.up === 'EXCEPTION') {
-                                items.push({
-                                    kind: 'EXC',
-                                    kindCls: 'sub',
-                                    label: 'EXCEPTION',
-                                    line: lineOf(tk.start),
-                                    sub: true
-                                });
-                            }
-                        }
-                        prev = tk;
-                    }
-                    return;
-                }
-
-                // 일반 SQL 구문
-                const kind = first.type === 'word' ? first.up : 'SQL';
-                let label = '';
-                if (kind === 'SELECT' || kind === 'WITH') {
-                    // 첫 FROM 테이블명 표시
-                    for (let k = firstIdx + 1; k < toks.length; k++) {
-                        if (toks[k].type === 'word' && toks[k].up === 'FROM') {
-                            const nk = nextSigIdx(toks, k + 1);
-                            if (nk >= 0 && (toks[nk].type === 'word' || toks[nk].type === 'qid')) {
-                                label = readName(toks, nk);
-                                break;
-                            }
-                        }
-                    }
-                } else if (kind === 'UPDATE') {
-                    label = readName(toks, nextSigIdx(toks, firstIdx + 1));
-                } else if (kind === 'INSERT' || kind === 'MERGE' || kind === 'DELETE') {
-                    let nk = nextSigIdx(toks, firstIdx + 1);
-                    if (nk >= 0 && (toks[nk].up === 'INTO' || toks[nk].up === 'FROM')) nk = nextSigIdx(toks, nk + 1);
-                    label = readName(toks, nk);
-                } else if (kind === 'CREATE' || kind === 'ALTER' || kind === 'DROP' || kind === 'TRUNCATE') {
-                    let nk = nextSigIdx(toks, firstIdx + 1);
-                    if (nk >= 0 && toks[nk].type === 'word') {
-                        const objType = toks[nk].up;
-                        const nm = readName(toks, nextSigIdx(toks, nk + 1));
-                        label = objType + (nm ? ' ' + nm : '');
-                    }
-                }
-                items.push({
-                    kind,
-                    kindCls: '',
-                    label: label || (kind + ' #' + (uIdx + 1)),
-                    line: ln,
-                    sub: false
-                });
-            });
-            return items;
         }
 
         // ==========================================
@@ -2108,26 +1767,13 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // ==========================================
         // 구문 / 블록 단위 Fold 범위 계산 (결과 뷰어 전용)
         // ==========================================
-        function computeFoldRanges(sql) {
+        function computeFoldRanges(sql, preTokenized) {
             const ranges = new Map();
             if (!sql || sql.length > HL_MAX_CHARS) return ranges;
             const rawLines = sql.split('\n');
             if (rawLines.length < 2 || rawLines.length > 5000) return ranges;
 
-            const lineStarts = [0];
-            for (let i = 0; i < sql.length; i++) {
-                if (sql[i] === '\n') lineStarts.push(i + 1);
-            }
-            const lineOf = (pos) => {
-                let lo = 0;
-                let hi = lineStarts.length - 1;
-                while (lo <= hi) {
-                    const mid = (lo + hi) >> 1;
-                    if (lineStarts[mid] <= pos) lo = mid + 1;
-                    else hi = mid - 1;
-                }
-                return Math.max(0, hi);
-            };
+            const lineOf = createLineOf(sql);
             const addRange = (start, end, topLevel) => {
                 if (end <= start) return;
                 const prev = ranges.get(start);
@@ -2136,10 +1782,10 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 }
             };
 
-            const { tokens } = tokenize(sql);
+            const { tokens } = preTokenized || tokenize(sql);
             if (!tokens.length) return ranges;
 
-            // 1) 최상위 구문 단위 (SELECT/UPDATE/PLSQL/MyBatis) -> '모두 접기' 대상
+            // 1) 최상위 구문 단위 (SELECT/INSERT/UPDATE/DELETE/PLSQL/MyBatis)
             const units = splitTopLevelUnits(sql, tokens);
             units.forEach((u) => {
                 if (!u.tokens.length) return;
@@ -2151,7 +1797,107 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 addRange(s, e, true);
             });
 
-            // 2) 내부 중첩 블록 (주석, 괄호/중괄호, MyBatis 태그, PL/SQL 제어·섹션 블록)
+            // 2) DML 4종(SELECT, INSERT, UPDATE, DELETE) 구문 범위 스캔 (PL/SQL 내부 포함)
+            //    INSERT ... VALUES (...) 는 컬럼/VALUES 하위 괄호 폴드를 억제하여 INSERT 하나로만 접힘
+            const insertParenSuppress = new Set();
+            const dmlEndLine = (startTokIdx, isInsert) => {
+                let pd = 0;
+                let td = 0;
+                let lastLine = lineOf(tokens[startTokIdx].end - 1);
+                let endIdx = startTokIdx;
+                for (let k = startTokIdx; k < tokens.length; k++) {
+                    const tk = tokens[k];
+                    if (tk.type === 'lc' || tk.type === 'bc') continue;
+                    if (tk.type === 'punct' && tk.text === '(') {
+                        pd++;
+                        if (isInsert && pd === 1) insertParenSuppress.add(k);
+                    } else if (tk.type === 'punct' && tk.text === ')') {
+                        if (pd === 0) break;
+                        pd--;
+                    } else if (tk.type === 'tag') {
+                        if (tk.closing) {
+                            if (td === 0) break;
+                            td--;
+                        } else if (!tk.selfClose) {
+                            td++;
+                        }
+                    } else if (pd === 0 && td === 0) {
+                        if (tk.type === 'punct' && tk.text === ';') {
+                            endIdx = k;
+                            lastLine = lineOf(tk.end - 1);
+                            break;
+                        }
+                        if (k > startTokIdx && tk.type === 'word' && (tk.up === 'END' || tk.up === 'ELSE' || tk.up === 'ELSIF' || tk.up === 'WHEN' || tk.up === 'EXCEPTION')) {
+                            break;
+                        }
+                    }
+                    endIdx = k;
+                    lastLine = lineOf(tk.end - 1);
+                }
+                return { endIdx, endLine: lastLine };
+            };
+
+            const insertSuppressedLines = new Set();
+            {
+                let prevSig = null;
+                let pDepth = 0;
+                for (let i = 0; i < tokens.length; i++) {
+                    const t = tokens[i];
+                    if (t.type === 'lc' || t.type === 'bc') continue;
+                    if (t.type === 'punct') {
+                        if (t.text === '(') pDepth++;
+                        else if (t.text === ')') pDepth = Math.max(0, pDepth - 1);
+                        prevSig = t;
+                        continue;
+                    }
+                    if (t.type === 'word') {
+                        const up = t.up;
+                        const isStmtStart = !prevSig ||
+                            (prevSig.type === 'punct' && (prevSig.text === ';' || prevSig.text === '}')) ||
+                            prevSig.type === 'tag' ||
+                            (prevSig.type === 'word' && (
+                                prevSig.up === 'BEGIN' || prevSig.up === 'THEN' || prevSig.up === 'ELSE' ||
+                                prevSig.up === 'LOOP' || prevSig.up === 'IS' || prevSig.up === 'AS' ||
+                                prevSig.up === 'FOR' || prevSig.up === 'RETURN'
+                            ));
+
+                        if (up === 'INSERT' && pDepth === 0) {
+                            const sLine = lineOf(t.start);
+                            const { endIdx, endLine } = dmlEndLine(i, true);
+                            addRange(sLine, endLine, pDepth === 0);
+                            for (let k = i + 1; k <= endIdx; k++) {
+                                const tk = tokens[k];
+                                if (tk.type === 'word' && tk.up === 'VALUES') {
+                                    insertSuppressedLines.add(lineOf(tk.start));
+                                }
+                            }
+                            // INSERT ... VALUES 내부의 컬럼 목록/VALUES 괄호 시작 라인 억제
+                            insertParenSuppress.forEach((tokIdx) => {
+                                if (tokIdx > i && tokIdx <= endIdx) {
+                                    const ln = lineOf(tokens[tokIdx].start);
+                                    if (ln !== sLine) insertSuppressedLines.add(ln);
+                                }
+                            });
+                        } else if ((up === 'UPDATE' || up === 'DELETE') && pDepth === 0) {
+                            const skip = prevSig && prevSig.type === 'word' && (prevSig.up === 'ON' || prevSig.up === 'FOR');
+                            if (!skip && isStmtStart) {
+                                const { endLine } = dmlEndLine(i, false);
+                                addRange(lineOf(t.start), endLine, false);
+                            }
+                        } else if (up === 'SELECT') {
+                            const afterInsert = prevSig && prevSig.type === 'word' && (prevSig.up === 'INTO' || prevSig.up === 'VALUES');
+                            const inSubqueryParen = prevSig && prevSig.type === 'punct' && prevSig.text === '(';
+                            if (!afterInsert && !inSubqueryParen && (pDepth === 0 || isStmtStart)) {
+                                const { endLine } = dmlEndLine(i, false);
+                                addRange(lineOf(t.start), endLine, false);
+                            }
+                        }
+                    }
+                    prevSig = t;
+                }
+            }
+
+            // 3) 내부 중첩 블록 (주석, 괄호/중괄호, MyBatis 태그, PL/SQL 제어·섹션 블록)
             const parenStack = [];
             const braceStack = [];
             const tagStack = [];
@@ -2171,9 +1917,14 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 const ln = lineOf(t.start);
                 if (t.type === 'punct') {
                     if (t.text === '(') {
-                        parenStack.push(ln);
+                        parenStack.push({ line: ln, suppressed: insertParenSuppress.has(i) });
                     } else if (t.text === ')') {
-                        if (parenStack.length) addRange(parenStack.pop(), ln, false);
+                        if (parenStack.length) {
+                            const p = parenStack.pop();
+                            if (!p.suppressed && !insertSuppressedLines.has(p.line)) {
+                                addRange(p.line, ln, false);
+                            }
+                        }
                     } else if (t.text === '{') {
                         braceStack.push(ln);
                     } else if (t.text === '}') {
@@ -2301,7 +2052,6 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         const inspectorContent = $('inspector-content');
         let runTimer = null;
         let saveTimer = null;
-        let lastResult = null;
 
         function createEditorController(editorEl, textarea, gutter, hlEl, cursorEl) {
             let renderedCount = 0;
@@ -2450,10 +2200,10 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 updateCursorLabel();
             }
 
-            function setText(text) {
+            function setText(text, preTokenized) {
                 rawText = String(text || '');
                 rawLines = rawText ? rawText.split('\n') : [];
-                ranges = computeFoldRanges(rawText);
+                ranges = computeFoldRanges(rawText, preTokenized);
                 folded = new Set();
                 activeLine = rawLines.length ? 0 : -1;
                 activeCol = 1;
@@ -2655,48 +2405,565 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             return text.length + '자 · ' + lines + '줄';
         }
 
-        function renderInspector(analysis, res) {
-            const inLen = inArea.value.length;
-            const outText = outViewer.getText();
-            const outLen = outText.length;
-            const diff = inLen > 0 ? Math.round((1 - outLen / inLen) * 1000) / 10 : 0;
-            const sizeLabel = diff > 0 ? '−' + diff + '% 감소' : (diff < 0 ? '+' + Math.abs(diff) + '% 증가' : '변화 없음');
+        // ==========================================
+        // 우측 탭 요약 분석 (결과 SQL 기준: 테이블 / 변수 / 함수 + 출현 라인)
+        // ==========================================
+        const BUILTIN_PKG_PREFIXES = new Set([
+            'DBMS_OUTPUT', 'DBMS_SQL', 'DBMS_LOB', 'DBMS_UTILITY', 'DBMS_LOCK',
+            'DBMS_RANDOM', 'DBMS_CRYPTO', 'DBMS_JOB', 'DBMS_SCHEDULER', 'DBMS_XMLGEN',
+            'UTL_FILE', 'UTL_HTTP', 'UTL_RAW', 'UTL_SMTP', 'UTL_ENCODE', 'UTL_I18N',
+            'HTP', 'HTF', 'OWA', 'OWA_UTIL', 'CTX_DDL', 'APEX_UTIL'
+        ]);
 
-            const outline = extractOutline(outText);
-            const outlineHtml = outline.length
-                ? '<div class="outline-list">' + outline.map((it) =>
-                    '<button type="button" class="outline-item' + (it.sub ? ' sub' : '') + '" data-jump="' + it.line + '" title="L' + (it.line + 1) + ' 위치로 이동">' +
-                    '<span class="outline-kind ' + it.kindCls + '">' + escapeHtml(it.kind) + '</span>' +
-                    '<span class="outline-name">' + escapeHtml(it.label) + '</span>' +
-                    '<span class="outline-ln">L' + (it.line + 1) + '</span></button>'
-                ).join('') + '</div>'
-                : '<div class="link-empty">표시할 구문이 없습니다.</div>';
+        function extractDeclaredVarNames(tokens) {
+            const declared = new Map(); // UPPER_NAME -> original text
+            const isValidVarName = (tok) => {
+                if (!tok || tok.type !== 'word') return false;
+                const up = tok.up;
+                if (HL_KW.has(up) || HL_TYPES.has(up) || PLSQL_BUILTINS.has(up) || PLSQL_EXCEPTIONS.has(up)) return false;
+                if (['PROCEDURE', 'FUNCTION', 'PACKAGE', 'BODY', 'TYPE', 'SUBTYPE', 'PRAGMA', 'EXCEPTION', 'CONSTANT', 'CURSOR', 'RECORD', 'TABLE', 'INDEX', 'TRIGGER', 'BEGIN', 'END', 'DECLARE', 'IS', 'AS', 'IN', 'OUT', 'NOCOPY', 'RETURN', 'DEFAULT', 'FOR', 'WHILE', 'LOOP', 'IF', 'ELSE', 'ELSIF', 'WHEN', 'THEN', 'CASE', 'OPEN', 'FETCH', 'CLOSE', 'EXIT', 'CONTINUE', 'NULL'].indexOf(up) >= 0) return false;
+                return /^[A-Za-z_][A-Za-z0-9_$#]*$/.test(tok.text);
+            };
+            const addVar = (tok) => {
+                if (!isValidVarName(tok)) return;
+                if (!declared.has(tok.up)) declared.set(tok.up, tok.text);
+            };
 
-            const tableHtml = analysis.tables.length
-                ? analysis.tables.map((t) => {
-                    const aliasPrefix = t.aliases.length
-                        ? '<span class="alias-tag">' + escapeHtml(t.aliases.join(', ')) + '</span> → '
+            const sigTokens = [];
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type !== 'lc' && t.type !== 'bc') sigTokens.push(t);
+            }
+
+            const n = sigTokens.length;
+            let inParamList = false;
+            let paramDepth = 0;
+            let expectParamName = false;
+            const blockStack = []; // 'decl' | 'body' | 'if' | 'loop' | 'case'
+
+            const topPhase = () => {
+                for (let s = blockStack.length - 1; s >= 0; s--) {
+                    if (blockStack[s] === 'decl' || blockStack[s] === 'body') return blockStack[s];
+                }
+                return '';
+            };
+
+            let expectDeclName = false;
+            let declParenDepth = 0;
+            let inCursor = false;
+            let skipDeclStmt = false;
+
+            for (let i = 0; i < n; i++) {
+                const t = sigTokens[i];
+                const prev = i > 0 ? sigTokens[i - 1] : null;
+                const prevUp = prev && prev.type === 'word' ? prev.up : '';
+                const up = t.type === 'word' ? t.up : '';
+
+                // 1) PROCEDURE/FUNCTION 파라미터 목록
+                if ((prevUp === 'PROCEDURE' || prevUp === 'FUNCTION') && t.type === 'word') {
+                    // 다음 토큰이 '('인지 탐색
+                    let j = i + 1;
+                    while (j + 1 < n && sigTokens[j].type === 'punct' && sigTokens[j].text === '.') j += 2;
+                    if (sigTokens[j] && sigTokens[j].type === 'punct' && sigTokens[j].text === '(') {
+                        inParamList = true;
+                        paramDepth = 0;
+                        expectParamName = false;
+                        i = j - 1;
+                        continue;
+                    }
+                }
+                if (inParamList) {
+                    if (t.type === 'punct' && t.text === '(') {
+                        paramDepth++;
+                        if (paramDepth === 1) expectParamName = true;
+                        continue;
+                    }
+                    if (t.type === 'punct' && t.text === ')') {
+                        paramDepth--;
+                        if (paramDepth <= 0) { inParamList = false; expectParamName = false; }
+                        continue;
+                    }
+                    if (paramDepth === 1) {
+                        if (t.type === 'punct' && t.text === ',') { expectParamName = true; continue; }
+                        if (expectParamName && t.type === 'word') {
+                            addVar(t);
+                            expectParamName = false;
+                        }
+                        continue;
+                    }
+                }
+
+                // 2) FOR <rec> IN ... LOOP 루프 인덱스 변수
+                if (up === 'FOR' && sigTokens[i + 1] && sigTokens[i + 1].type === 'word' &&
+                    sigTokens[i + 2] && sigTokens[i + 2].type === 'word' && sigTokens[i + 2].up === 'IN') {
+                    addVar(sigTokens[i + 1]);
+                }
+
+                // 3) DECLARE / IS / AS 선언부 진입
+                if (up === 'DECLARE') {
+                    blockStack.push('decl');
+                    expectDeclName = true;
+                    declParenDepth = 0;
+                    skipDeclStmt = false;
+                    inCursor = false;
+                    continue;
+                }
+                if ((up === 'IS' || up === 'AS') && topPhase() !== 'decl' && declParenDepth === 0) {
+                    // PROCEDURE / FUNCTION 헤더 뒤 IS/AS
+                    let k = i - 1;
+                    let foundSub = false;
+                    let pd = 0;
+                    while (k >= 0 && k >= i - 40) {
+                        const tk = sigTokens[k];
+                        if (tk.type === 'punct' && tk.text === ')') pd++;
+                        else if (tk.type === 'punct' && tk.text === '(') pd = Math.max(0, pd - 1);
+                        else if (pd === 0 && tk.type === 'punct' && tk.text === ';') break;
+                        else if (pd === 0 && tk.type === 'word') {
+                            if (tk.up === 'PROCEDURE' || tk.up === 'FUNCTION' || tk.up === 'PACKAGE' || tk.up === 'TRIGGER') {
+                                foundSub = true;
+                                break;
+                            }
+                            if (tk.up === 'CURSOR' || tk.up === 'TYPE' || tk.up === 'SUBTYPE' || tk.up === 'VIEW' || tk.up === 'CREATE') {
+                                if (tk.up === 'CURSOR' || tk.up === 'TYPE' || tk.up === 'SUBTYPE' || tk.up === 'VIEW') break;
+                            }
+                        }
+                        k--;
+                    }
+                    if (foundSub) {
+                        blockStack.push('decl');
+                        expectDeclName = true;
+                        declParenDepth = 0;
+                        skipDeclStmt = false;
+                        inCursor = false;
+                        continue;
+                    }
+                }
+
+                if (up === 'BEGIN') {
+                    if (topPhase() === 'decl') {
+                        for (let s = blockStack.length - 1; s >= 0; s--) {
+                            if (blockStack[s] === 'decl') { blockStack[s] = 'body'; break; }
+                        }
+                    } else {
+                        blockStack.push('body');
+                    }
+                    expectDeclName = false;
+                    inCursor = false;
+                    skipDeclStmt = false;
+                    continue;
+                }
+                if (up === 'IF' && prevUp !== 'END') { blockStack.push('if'); continue; }
+                if (up === 'LOOP' && prevUp !== 'END') { blockStack.push('loop'); continue; }
+                if (up === 'CASE' && prevUp !== 'END') { blockStack.push('case'); continue; }
+                if (up === 'END') {
+                    const next = sigTokens[i + 1];
+                    const nextUp = next && next.type === 'word' ? next.up : '';
+                    if (nextUp === 'IF') {
+                        for (let s = blockStack.length - 1; s >= 0; s--) { if (blockStack[s] === 'if') { blockStack.splice(s, 1); break; } }
+                        i++; continue;
+                    }
+                    if (nextUp === 'LOOP') {
+                        for (let s = blockStack.length - 1; s >= 0; s--) { if (blockStack[s] === 'loop') { blockStack.splice(s, 1); break; } }
+                        i++; continue;
+                    }
+                    if (nextUp === 'CASE') {
+                        for (let s = blockStack.length - 1; s >= 0; s--) { if (blockStack[s] === 'case') { blockStack.splice(s, 1); break; } }
+                        i++; continue;
+                    }
+                    for (let s = blockStack.length - 1; s >= 0; s--) {
+                        if (blockStack[s] === 'body' || blockStack[s] === 'decl') { blockStack.splice(s, 1); break; }
+                    }
+                    expectDeclName = topPhase() === 'decl';
+                    continue;
+                }
+
+                // 4) 선언부 내부 변수명 파싱
+                if (topPhase() === 'decl') {
+                    if (t.type === 'punct' && t.text === '(') { declParenDepth++; continue; }
+                    if (t.type === 'punct' && t.text === ')') { declParenDepth = Math.max(0, declParenDepth - 1); continue; }
+                    if (declParenDepth > 0) continue;
+                    if (t.type === 'punct' && t.text === ';') {
+                        expectDeclName = true;
+                        inCursor = false;
+                        skipDeclStmt = false;
+                        continue;
+                    }
+                    if (skipDeclStmt || inCursor) continue;
+                    if (expectDeclName && t.type === 'word') {
+                        if (up === 'CURSOR') {
+                            inCursor = true;
+                            expectDeclName = false;
+                            if (sigTokens[i + 1] && sigTokens[i + 1].type === 'word') addVar(sigTokens[i + 1]);
+                            continue;
+                        }
+                        if (up === 'TYPE' || up === 'SUBTYPE' || up === 'PRAGMA' || up === 'PROCEDURE' || up === 'FUNCTION') {
+                            skipDeclStmt = true;
+                            expectDeclName = false;
+                            continue;
+                        }
+                        // 예외 선언 (`e_custom EXCEPTION;`) 제외
+                        const next = sigTokens[i + 1];
+                        if (next && next.type === 'word' && next.up === 'EXCEPTION') {
+                            skipDeclStmt = true;
+                            expectDeclName = false;
+                            continue;
+                        }
+                        addVar(t);
+                        expectDeclName = false;
+                    }
+                }
+            }
+            return declared;
+        }
+
+        function analyzeSqlSummary(sql, preTokenized) {
+            const text = String(sql || '');
+            if (!text.trim()) return { tables: [], vars: [], bindParams: [], funcs: [], crud: [], warnings: [] };
+            const lineOf = createLineOf(text);
+
+            const { tokens, warnings } = preTokenized || tokenize(text);
+            const declaredVarNames = extractDeclaredVarNames(tokens);
+            const tableMap = new Map();
+            const varMap = new Map();
+            const bindMap = new Map();
+            const funcMap = new Map();
+            const crudMap = new Map();
+            let posParamIdx = 0;
+            let depth = 0;
+            let minDepth = 0;
+            const inFrom = [false];
+            let expectTable = false;
+            let tableMode = 'L';
+            let inInsertSelect = false;
+            let prevUp = '';
+            let prevSig = null;
+
+            const pushEntry = (map, key, name, line, prefix, extra) => {
+                let entry = map.get(key);
+                if (!entry) {
+                    entry = Object.assign({ key, name, count: 0, lines: [] }, extra || {});
+                    map.set(key, entry);
+                }
+                entry.count++;
+                entry.lines.push({ line, prefix });
+            };
+
+            const sortEntries = (map) => Array.from(map.values()).sort((a, b) => {
+                if (b.count !== a.count) return b.count - a.count;
+                return String(a.name).localeCompare(String(b.name), 'ko');
+            });
+
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'lc' || t.type === 'bc') continue;
+                const ln = lineOf(t.start);
+
+                // 바인드 변수 (치환 패널 전용 보관)
+                if (t.type === 'param') {
+                    if (t.text === '?') posParamIdx++;
+                    const meta = normalizeParamToken(t.text, posParamIdx);
+                    pushEntry(bindMap, meta.key, meta.label, ln, 'L', { rawType: meta.rawType });
+                    prevSig = t;
+                    prevUp = '';
+                    continue;
+                }
+
+                // 1) 선언된 변수 출현 추적 (rec.col 의 .col 속성 제외)
+                if (t.type === 'word' && declaredVarNames.has(t.up) && !(prevSig && prevSig.type === 'punct' && prevSig.text === '.')) {
+                    pushEntry(varMap, t.up, declaredVarNames.get(t.up), ln, 'L');
+                }
+
+                if (t.type === 'punct') {
+                    if (t.text === '(') {
+                        depth++;
+                        inFrom[depth] = false;
+                        expectTable = false;
+                    } else if (t.text === ')') {
+                        depth--;
+                        if (depth < minDepth) minDepth = depth;
+                        expectTable = false;
+                    } else if (t.text === ';') {
+                        inFrom[depth] = false;
+                        expectTable = false;
+                        tableMode = 'L';
+                        inInsertSelect = false;
+                    } else if (t.text === ',') {
+                        if (inFrom[depth]) {
+                            expectTable = true;
+                            tableMode = 'S';
+                        }
+                    }
+                    prevSig = t;
+                    prevUp = '';
+                    continue;
+                }
+
+                if (t.type !== 'word' && t.type !== 'qid') {
+                    prevSig = t;
+                    prevUp = '';
+                    continue;
+                }
+
+                const up = t.type === 'word' ? t.up : '';
+                if (t.type === 'word') {
+                    // 최상위 CRUD 문장 시작 집계 (SELECT는 중첩/서브쿼리/INSERT..SELECT/UNION 후속 제외)
+                    if (depth === 0) {
+                        if (up === 'INSERT') {
+                            pushEntry(crudMap, 'INSERT', 'INSERT', ln, 'C');
+                            inInsertSelect = true;
+                        } else if (up === 'UPDATE' && prevUp !== 'FOR') {
+                            pushEntry(crudMap, 'UPDATE', 'UPDATE', ln, 'U');
+                        } else if (up === 'DELETE' && prevUp !== 'ON') {
+                            pushEntry(crudMap, 'DELETE', 'DELETE', ln, 'D');
+                        } else if (up === 'SELECT') {
+                            const afterSetOp = prevUp === 'UNION' || prevUp === 'ALL' || prevUp === 'INTERSECT' || prevUp === 'MINUS';
+                            if (!inInsertSelect && !afterSetOp) {
+                                pushEntry(crudMap, 'SELECT', 'SELECT', ln, 'S');
+                            }
+                        } else if (up === 'VALUES' && inInsertSelect) {
+                            inInsertSelect = false;
+                        }
+                    }
+
+                    if (up === 'FROM') {
+                        if (prevUp === 'DELETE') {
+                            inFrom[depth] = false;
+                            expectTable = true;
+                            tableMode = 'D';
+                        } else {
+                            inFrom[depth] = true;
+                            expectTable = true;
+                            tableMode = 'S';
+                        }
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'JOIN' || up === 'USING') {
+                        expectTable = true;
+                        tableMode = 'S';
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'UPDATE') {
+                        const skip = prevUp === 'FOR';
+                        if (!skip) { expectTable = true; tableMode = 'U'; }
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'DELETE') {
+                        const skip = prevUp === 'ON';
+                        if (!skip) { expectTable = true; tableMode = 'D'; }
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'INTO' && prevUp === 'INSERT') {
+                        expectTable = true;
+                        tableMode = 'C';
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'INTO' && prevUp === 'MERGE') {
+                        expectTable = true;
+                        tableMode = 'U';
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'TRUNCATE') {
+                        tableMode = 'D';
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (up === 'TABLE' && (prevUp === 'CREATE' || prevUp === 'ALTER' || prevUp === 'DROP' || prevUp === 'TRUNCATE')) {
+                        expectTable = true;
+                        tableMode = prevUp === 'TRUNCATE' ? 'D' : 'L';
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                    if (['WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES', 'UNION', 'INTERSECT', 'MINUS', 'START', 'CONNECT', 'SELECT', 'ON'].indexOf(up) >= 0) {
+                        inFrom[depth] = false;
+                        expectTable = false;
+                        prevUp = up;
+                        prevSig = t;
+                        continue;
+                    }
+                }
+
+                // 2) 테이블 감지 (C/U/D/S/L)
+                if (expectTable && (t.type === 'qid' || !HL_KW.has(up))) {
+                    let name = t.text;
+                    let endIdx = i;
+                    while (tokens[endIdx + 1] && tokens[endIdx + 1].type === 'punct' && tokens[endIdx + 1].text === '.' &&
+                        tokens[endIdx + 2] && (tokens[endIdx + 2].type === 'word' || tokens[endIdx + 2].type === 'qid')) {
+                        name += '.' + tokens[endIdx + 2].text;
+                        endIdx += 2;
+                    }
+                    pushEntry(tableMap, name.toUpperCase(), name, ln, tableMode || 'L');
+                    expectTable = false;
+                    i = endIdx;
+                    prevSig = tokens[endIdx];
+                    prevUp = '';
+                    continue;
+                }
+
+                // 3) 사용자정의 프로시저 / 함수 감지 (P/F/L)
+                if (t.type === 'word' && !HL_KW.has(up) && !HL_TYPES.has(up) && !PLSQL_EXCEPTIONS.has(up)) {
+                    let name = t.text;
+                    let lastPart = t.text;
+                    let firstPart = t.up;
+                    let endIdx = i;
+                    while (tokens[endIdx + 1] && tokens[endIdx + 1].type === 'punct' && tokens[endIdx + 1].text === '.' &&
+                        tokens[endIdx + 2] && (tokens[endIdx + 2].type === 'word' || tokens[endIdx + 2].type === 'qid')) {
+                        name += '.' + tokens[endIdx + 2].text;
+                        lastPart = tokens[endIdx + 2].text;
+                        endIdx += 2;
+                    }
+                    const nextIdx = nextSigIdx(tokens, endIdx + 1);
+                    const isCall = nextIdx >= 0 && tokens[nextIdx].type === 'punct' && tokens[nextIdx].text === '(';
+                    const isDecl = prevUp === 'PROCEDURE' || prevUp === 'FUNCTION';
+                    const isSeqOrAttr = /\.(NEXTVAL|CURRVAL|TYPE|ROWTYPE|FOUND|NOTFOUND|ROWCOUNT|ISOPEN|COUNT|FIRST|LAST|NEXT|PRIOR|EXISTS|DELETE|EXTEND|TRIM)$/i.test(name);
+                    const lastUp = lastPart.replace(/^"|"$/g, '').toUpperCase();
+                    const isBuiltinPkg = name.includes('.') && BUILTIN_PKG_PREFIXES.has(firstPart);
+                    const isBuiltinFn = HL_FNS.has(lastUp) || PLSQL_BUILTINS.has(lastUp);
+                    const prevBlocksFn = prevUp === 'TABLE' || prevUp === 'INTO' || prevUp === 'FROM' || prevUp === 'JOIN' ||
+                        prevUp === 'UPDATE' || prevUp === 'DELETE' || prevUp === 'VALUES' || prevUp === 'TYPE' ||
+                        prevUp === 'SUBTYPE' || prevUp === 'INDEX' || prevUp === 'RECORD' || prevUp === 'VIEW' || prevUp === 'SEQUENCE';
+
+                    if ((isCall || isDecl) && !isSeqOrAttr && !isBuiltinPkg && !isBuiltinFn && !prevBlocksFn) {
+                        const firstCh = lastUp.charAt(0);
+                        const prefix = firstCh === 'P' ? 'P' : (firstCh === 'F' ? 'F' : 'L');
+                        pushEntry(funcMap, name.toUpperCase(), name, ln, prefix);
+                    }
+                    i = endIdx;
+                    prevSig = tokens[endIdx];
+                    prevUp = '';
+                    continue;
+                }
+
+                prevSig = t;
+                prevUp = up;
+            }
+
+            const outWarnings = warnings.slice();
+            if (depth > 0) outWarnings.push('닫히지 않은 괄호 "(" 가 ' + depth + '개 있습니다.');
+            if (minDepth < 0) outWarnings.push('짝이 없는 닫는 괄호 ")" 가 ' + (-minDepth) + '개 있습니다.');
+
+            return {
+                tables: sortEntries(tableMap),
+                vars: sortEntries(varMap),
+                bindParams: sortEntries(bindMap),
+                funcs: sortEntries(funcMap),
+                crud: sortEntries(crudMap),
+                warnings: outWarnings
+            };
+        }
+
+        // 우측 탭 UI 상태 (재렌더 시 유지, 라인 기본 접기)
+        let activeSummaryTab = 'tables'; // 'tables' | 'vars' | 'funcs' | 'crud'
+        const expandedSummaryItems = {
+            tables: new Set(),
+            vars: new Set(),
+            funcs: new Set(),
+            crud: new Set()
+        };
+
+        function buildSummaryTabHtml(tabKey, items, emptyMsg) {
+            if (!items.length) {
+                return '<div class="link-empty">' + escapeHtml(emptyMsg) + '</div>';
+            }
+            const expSet = expandedSummaryItems[tabKey];
+            const rows = items.map((it) => {
+                const isCollapsed = !expSet.has(it.key);
+                const visibleLines = isCollapsed ? it.lines.slice(0, 1) : it.lines;
+                const canFold = it.lines.length > 1;
+                const linesHtml = visibleLines.map((loc, idx) => {
+                    const pfx = loc.prefix || 'L';
+                    const pfxCls = pfx !== 'L' ? (' pfx-' + pfx) : '';
+                    const foldBtn = (idx === 0 && canFold)
+                        ? '<button type="button" class="summary-fold-btn" data-sum-fold="' + escapeHtml(it.key) + '" title="' + (isCollapsed ? '출현 라인 펼치기 (' + it.lines.length + '건)' : '출현 라인 접기') + '" aria-label="' + (isCollapsed ? '펼치기' : '접기') + '">' + (isCollapsed ? '&#9656;' : '&#9662;') + '</button>'
                         : '';
-                    return '<span class="chip alias-chip" data-copy="' + escapeHtml(t.name) + '" title="클릭하여 테이블명 복사">' +
-                        aliasPrefix + escapeHtml(t.name) + '</span>';
-                }).join('')
-                : '<div class="link-empty">감지된 테이블이 없습니다.</div>';
+                    return '<div class="summary-line-row">' +
+                        '<button type="button" class="summary-line-btn" data-jump="' + loc.line + '" title="L' + (loc.line + 1) + ' 위치로 이동">' +
+                        '<span class="ln-pfx' + pfxCls + '">' + escapeHtml(pfx) + '</span>' +
+                        '<span>L' + (loc.line + 1) + '</span></button>' +
+                        foldBtn +
+                        '</div>';
+                }).join('');
+                const hiddenCnt = isCollapsed && canFold ? (it.lines.length - 1) : 0;
+                const moreHtml = hiddenCnt > 0 ? '<div class="summary-more-hint">외 ' + hiddenCnt + '곳 숨김</div>' : '';
 
-            const joinHtml = analysis.joins.length
-                ? '<div class="join-list">' + analysis.joins.map((j) =>
-                    '<div class="join-item" data-copy="' + escapeHtml(j.expr) + '" title="클릭하여 조인 조건 복사">' +
-                    '<span class="join-badge' + (j.type === 'INNER' ? ' inner' : '') + '">' + escapeHtml(j.type) + '</span>' +
-                    '<span class="join-expr">' + escapeHtml(j.expr) + '</span></div>'
-                ).join('') + '</div>'
-                : '<div class="link-empty">감지된 조인 조건이 없습니다.</div>';
+                return '<div class="summary-row">' +
+                    '<button type="button" class="summary-name-btn" data-copy="' + escapeHtml(it.name) + '" title="클릭하여 복사: ' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</button>' +
+                    '<div class="col-cnt"><span class="summary-cnt">' + it.count + '</span></div>' +
+                    '<div class="summary-lines">' + linesHtml + moreHtml + '</div>' +
+                    '</div>';
+            }).join('');
 
-            const bindHtml = analysis.params.length
-                ? '<div class="bind-panel">' +
-                  '<div class="bind-list">' + analysis.params.map((p) => {
+            return '<div class="summary-table">' +
+                '<div class="summary-head"><span>이름</span><span class="col-cnt">횟수</span><span>라인</span></div>' +
+                '<div class="summary-body">' + rows + '</div>' +
+                '</div>';
+        }
+
+        function renderInspector(summary, res) {
+            const tabData = {
+                tables: { label: '테이블', items: summary.tables, empty: '감지된 테이블이 없습니다.' },
+                vars: { label: '변수', items: summary.vars, empty: '선언된 변수가 없습니다.' },
+                funcs: { label: '함수', items: summary.funcs, empty: '감지된 사용자정의 함수/프로시저가 없습니다.' },
+                crud: { label: 'CRUD', items: summary.crud || [], empty: '감지된 최상위 CRUD 구문이 없습니다.' }
+            };
+            const curTab = tabData[activeSummaryTab] || tabData.tables;
+            const expSet = expandedSummaryItems[activeSummaryTab];
+            const foldableItems = curTab.items.filter(it => it.lines.length > 1);
+            const allCollapsed = foldableItems.length > 0 && foldableItems.every(it => !expSet.has(it.key));
+
+            const allWarnings = (summary.warnings || []).slice();
+            if (res && res.engine === 'fallback' && res.fallbackReason) {
+                allWarnings.push('sql-formatter 파싱 오류로 안전 Fallback 적용: ' + res.fallbackReason.split('\n')[0]);
+            }
+            const warnHtml = allWarnings.length
+                ? '<div class="warn-box"><b>확인 필요</b><br/>' + allWarnings.map(escapeHtml).join('<br/>') + '</div>'
+                : '';
+
+            const tabsHtml = '<div class="sql-tabs" role="tablist" aria-label="SQL 분석 탭">' +
+                ['tables', 'vars', 'funcs', 'crud'].map((k) => {
+                    const info = tabData[k];
+                    const active = k === activeSummaryTab;
+                    return '<button type="button" class="sql-tab-btn' + (active ? ' active' : '') + '" role="tab" aria-selected="' + active + '" data-sum-tab="' + k + '">' +
+                        escapeHtml(info.label) + '<span class="sql-tab-count">' + info.items.length + '</span></button>';
+                }).join('') + '</div>';
+
+            const toolbarActions = [];
+            if (activeSummaryTab === 'tables' && curTab.items.length > 0) {
+                toolbarActions.push('<button type="button" id="btn-copy-all-tables" title="감지된 모든 테이블명을 쉼표로 구분해 복사">' + SPCommon.iconSvg('ic-copy', 'icon-sm') + '전체 복사</button>');
+            }
+            if (foldableItems.length > 0) {
+                toolbarActions.push('<button type="button" id="btn-sum-toggle-all" title="출현 라인 전체 ' + (allCollapsed ? '펼치기' : '접기') + '">' +
+                    SPCommon.iconSvg(allCollapsed ? 'ic-unfold-more' : 'ic-unfold-less', 'icon-sm') +
+                    (allCollapsed ? '전체 펼치기' : '전체 접기') + '</button>');
+            }
+            const toolbarHtml = '<div class="sql-tab-toolbar">' +
+                '<span class="sql-tab-toolbar-title">' + escapeHtml(curTab.label) + ' (' + curTab.items.length + '종)</span>' +
+                '<div class="sql-tab-toolbar-actions">' + toolbarActions.join('') + '</div></div>';
+
+            const tableListHtml = buildSummaryTabHtml(activeSummaryTab, curTab.items, curTab.empty);
+
+            // 바인드 치환 UI는 바인드 변수가 존재할 때만 변수 탭 하단에 보조 유지
+            const bindParams = summary.bindParams || [];
+            const bindHtml = (activeSummaryTab === 'vars' && bindParams.length > 0)
+                ? '<div class="field"><span class="field-label">바인드 변수 치환 (' + bindParams.length + '종)</span><div class="bind-panel">' +
+                  '<div class="bind-list">' + bindParams.map((p) => {
                       const val = bindValues.get(p.key) || '';
                       return '<div class="bind-row">' +
-                          '<span class="bind-name" data-copy="' + escapeHtml(p.label) + '" title="' + escapeHtml(p.label) + ' 복사">' +
-                          escapeHtml(p.label) + (p.count > 1 ? '<small>×' + p.count + '</small>' : '') + '</span>' +
+                          '<span class="bind-name" data-copy="' + escapeHtml(p.name) + '" title="' + escapeHtml(p.name) + ' 복사">' +
+                          escapeHtml(p.name) + (p.count > 1 ? '<small>×' + p.count + '</small>' : '') + '</span>' +
                           '<input type="text" class="bind-input" data-bind-key="' + escapeHtml(p.key) + '" value="' + escapeHtml(val) + '" placeholder="' + (p.rawType === '$' ? '원문 치환값' : '값 (숫자/문자/NULL)') + '" />' +
                           '</div>';
                   }).join('') + '</div>' +
@@ -2707,36 +2974,49 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                   '<div class="bind-actions">' +
                   '<button type="button" class="primary" id="btn-bind-copy" title="입력한 바인드 값을 치환한 실행용 SQL 복사">치환 SQL 복사</button>' +
                   '<button type="button" id="btn-bind-clear" title="입력한 바인드 값 비우기">초기화</button>' +
-                  '</div></div>'
-                : '<div class="link-empty">바인드 변수가 없습니다.</div>';
-
-            const allWarnings = analysis.warnings.slice();
-            if (res.engine === 'fallback' && res.fallbackReason) {
-                allWarnings.push('sql-formatter 파싱 오류로 안전 Fallback 적용: ' + res.fallbackReason.split('\n')[0]);
-            }
-            const warnHtml = allWarnings.length
-                ? '<div class="warn-box"><b>확인 필요</b><br/>' + allWarnings.map(escapeHtml).join('<br/>') + '</div>'
+                  '</div></div></div>'
                 : '';
 
-            inspectorContent.innerHTML =
-                warnHtml +
-                '<div class="field"><span class="field-label">변환 통계</span><div class="stat-box">' +
-                '<div>문장: <b>' + res.statements + '개</b></div><div>토큰: <b>' + res.tokens + '개</b></div>' +
-                '<div>입력: <b>' + inLen + '자</b></div><div>결과: <b>' + outLen + '자</b></div>' +
-                '<div style="grid-column:1/-1">크기: <b>' + sizeLabel + '</b></div></div></div>' +
-                '<div class="field"><span class="field-label">구문 아웃라인 (' + outline.length + ')</span>' + outlineHtml + '</div>' +
-                '<div class="field"><div class="field-header"><span class="field-label">테이블 / Alias (' + analysis.tables.length + '개)</span>' +
-                (analysis.tables.length > 0 ? '<button type="button" class="field-action-btn" id="btn-copy-all-tables" title="감지된 모든 테이블명을 쉼표로 구분해 복사">' + SPCommon.iconSvg('ic-copy', 'icon-sm') + '전체 복사</button>' : '') +
-                '</div><div class="chip-box">' + tableHtml + '</div></div>' +
-                '<div class="field"><span class="field-label">조인 조건 요약 (' + analysis.joins.length + '건)</span>' + joinHtml + '</div>' +
-                '<div class="field"><span class="field-label">바인드 변수 치환 (' + analysis.params.length + '종)</span>' + bindHtml + '</div>';
+            inspectorContent.innerHTML = warnHtml + tabsHtml + toolbarHtml + tableListHtml + bindHtml;
+
+            inspectorContent.querySelectorAll('[data-sum-tab]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const next = btn.getAttribute('data-sum-tab');
+                    if (next && next !== activeSummaryTab) {
+                        activeSummaryTab = next;
+                        renderInspector(summary, res);
+                    }
+                });
+            });
+
+            const toggleAllBtn = $('btn-sum-toggle-all');
+            if (toggleAllBtn) {
+                toggleAllBtn.addEventListener('click', () => {
+                    if (allCollapsed) {
+                        foldableItems.forEach(it => expSet.add(it.key));
+                    } else {
+                        foldableItems.forEach(it => expSet.delete(it.key));
+                    }
+                    renderInspector(summary, res);
+                });
+            }
+
+            inspectorContent.querySelectorAll('[data-sum-fold]').forEach((btn) => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const key = btn.getAttribute('data-sum-fold');
+                    if (expSet.has(key)) expSet.delete(key);
+                    else expSet.add(key);
+                    renderInspector(summary, res);
+                });
+            });
 
             const copyAllTablesBtn = $('btn-copy-all-tables');
             if (copyAllTablesBtn) {
                 copyAllTablesBtn.addEventListener('click', () => {
-                    const allNames = analysis.tables.map((t) => t.name).join(', ');
+                    const allNames = summary.tables.map((t) => t.name).join(', ');
                     if (!allNames) return;
-                    copyText(allNames, '테이블 ' + analysis.tables.length + '개 전체 복사됨');
+                    copyText(allNames, '테이블 ' + summary.tables.length + '개 전체 복사됨');
                 });
             }
 
@@ -2813,8 +3093,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 showToast('변환 중 오류가 발생했습니다: ' + err.message);
                 return;
             }
-            lastResult = res;
-            outViewer.setText(res.text);
+            const outTokenized = res.text && res.text.length <= HL_MAX_CHARS ? tokenize(res.text) : null;
+            outViewer.setText(res.text, outTokenized);
             $('in-count').textContent = countInfo(src);
             $('out-count').textContent = countInfo(res.text);
             $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
@@ -2832,7 +3112,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     : 'Oracle 9i 정렬 완료 (' + (styleNames[state.indentStyle] || '표준') + ')') + ' · 문장 ' + res.statements + '개';
             }
             $('selection-badge').textContent = '문장 ' + res.statements + '개';
-            renderInspector(analyzeSql(src), res);
+            renderInspector(analyzeSqlSummary(res.text, outTokenized), res);
         }
 
         function scheduleRun() {

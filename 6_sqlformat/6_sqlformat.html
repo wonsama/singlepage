@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>6_sqlformat</title>
     <meta name="application-name" content="6_sqlformat" />
-    <meta name="sp-updated" content="2026-12-19" />
-    <meta name="sp-version" content="0.4.0" />
+    <meta name="sp-updated" content="2026-12-20" />
+    <meta name="sp-version" content="0.5.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./6_sqlformat.css" />
 </head>
@@ -84,7 +84,7 @@
 
     <!-- 메인 작업 공간 -->
     <div class="workspace">
-        <div id="stage">
+        <div id="stage" class="sp-split-grid" data-split-resizer data-split-key="sqlformat_split_ratio_v1">
             <section class="card" aria-label="입력 SQL">
                 <div class="card-header">
                     <div class="card-title-wrap">
@@ -102,6 +102,8 @@
                 </div>
                 <div class="card-footer"><span id="in-note">자동 변환 · Ctrl+Enter: 즉시 실행</span><span id="in-cursor">Ln 1, Col 1</span></div>
             </section>
+
+            <div class="sp-split-handle" id="stage-split-handle" role="separator" aria-orientation="vertical" aria-label="입력·결과 창 좌우 너비 조절" title="드래그하여 너비 조절 (더블클릭: 50:50 초기화)"></div>
 
             <section class="card" aria-label="변환 결과">
                 <div class="card-header">
