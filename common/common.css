@@ -392,6 +392,65 @@ button.danger.confirming {
     background: transparent;
 }
 
+/* 좌우 분할 리사이즈 그리드 & 중앙 드래그 핸들 (2_textchanger, 5_textdiff, 6_sqlformat 공통) */
+.sp-split-grid {
+    display: grid;
+    grid-template-columns: minmax(var(--split-min, 180px), var(--split-ratio, 50%)) var(--split-handle-w, 10px) minmax(var(--split-min, 180px), 1fr);
+    gap: 0;
+}
+
+.sp-split-handle {
+    position: relative;
+    cursor: col-resize;
+    user-select: none;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sp-split-handle::after {
+    content: "";
+    width: 3px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--border-color);
+    transition: background 0.12s ease, height 0.12s ease, width 0.12s ease;
+}
+
+.sp-split-handle.with-controls {
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sp-split-handle.with-controls::before,
+.sp-split-handle.with-controls::after {
+    content: "";
+    width: 3px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--border-color);
+    transition: background 0.12s ease, height 0.12s ease, width 0.12s ease;
+}
+
+.sp-split-handle:hover::before,
+.sp-split-handle:hover::after,
+.sp-split-handle.dragging::before,
+.sp-split-handle.dragging::after {
+    background: var(--primary);
+    width: 4px;
+    height: 52px;
+}
+
+body.sp-split-dragging {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+body.sp-split-dragging textarea {
+    pointer-events: none;
+}
+
 /* 메인 화면 우측 하단 앱 버전/최종수정일 표시 (드래그·클릭 간섭 없음) */
 .sp-meta-host {
     position: relative;

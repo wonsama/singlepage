@@ -1507,6 +1507,119 @@
         };
     }
 
+    function bindSplitResizer(opts) {
+        const cfg = opts || {};
+        const container = typeof cfg.container === 'string' ? $(cfg.container) : cfg.container;
+        const handle = typeof cfg.handle === 'string' ? $(cfg.handle) : cfg.handle;
+        if (!container || !handle) return null;
+        if (handle.dataset && handle.dataset.spSplitBound === '1') return handle._spSplitCtrl || null;
+
+        const minRatio = cfg.minRatio != null ? cfg.minRatio : 0.2;
+        const maxRatio = cfg.maxRatio != null ? cfg.maxRatio : 0.8;
+        const defRatio = cfg.defaultRatio != null ? cfg.defaultRatio : 0.5;
+        const storageKey = cfg.storageKey || '';
+
+        const clamp = (r) => Math.min(maxRatio, Math.max(minRatio, Number(r) || defRatio));
+        let ratio = defRatio;
+        if (storageKey) {
+            const saved = loadJson(storageKey, null);
+            if (saved && typeof saved.ratio === 'number' && Number.isFinite(saved.ratio)) {
+                ratio = clamp(saved.ratio);
+            }
+        }
+
+        function applyRatio(next, persist) {
+            ratio = clamp(next);
+            const pct = (Math.round(ratio * 1000) / 10) + '%';
+            if (container.style && typeof container.style.setProperty === 'function') {
+                container.style.setProperty('--split-ratio', pct);
+            } else if (container.style) {
+                container.style['--split-ratio'] = pct;
+            }
+            if (persist && storageKey) saveJson(storageKey, { ratio });
+            if (typeof cfg.onResize === 'function') cfg.onResize(ratio);
+        }
+
+        let dragging = false;
+        let rect = null;
+        let handleW = 10;
+
+        function onMove(e) {
+            if (!dragging || !rect || !rect.width) return;
+            const usable = Math.max(1, rect.width - handleW);
+            const rel = (e.clientX - rect.left - handleW / 2) / usable;
+            applyRatio(rel, false);
+        }
+
+        function onUp() {
+            if (!dragging) return;
+            dragging = false;
+            handle.classList.remove('dragging');
+            if (document.body) document.body.classList.remove('sp-split-dragging');
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            applyRatio(ratio, true);
+        }
+
+        handle.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (e.target && typeof e.target.closest === 'function' && e.target.closest('button, input, select, textarea, a')) return;
+            e.preventDefault();
+            rect = container.getBoundingClientRect ? container.getBoundingClientRect() : null;
+            if (!rect || !rect.width) return;
+            const hRect = handle.getBoundingClientRect ? handle.getBoundingClientRect() : null;
+            handleW = (hRect && hRect.width > 0 && hRect.width < rect.width) ? hRect.width : 10;
+            dragging = true;
+            handle.classList.add('dragging');
+            if (document.body) document.body.classList.add('sp-split-dragging');
+            if (typeof handle.setPointerCapture === 'function' && e.pointerId != null) {
+                try { handle.setPointerCapture(e.pointerId); } catch (err) { }
+            }
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+        });
+
+        handle.addEventListener('dblclick', (e) => {
+            if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('button, input, select, textarea, a')) return;
+            applyRatio(defRatio, true);
+            showToast('분할 비율을 50:50으로 초기화했습니다.');
+        });
+
+        applyRatio(ratio, false);
+        const ctrl = {
+            getRatio: () => ratio,
+            setRatio: (r, persist) => applyRatio(r, persist !== false),
+            reset: () => applyRatio(defRatio, true)
+        };
+        if (handle.dataset) handle.dataset.spSplitBound = '1';
+        handle._spSplitCtrl = ctrl;
+        return ctrl;
+    }
+
+    function initSplitResizers() {
+        if (typeof document === 'undefined' || !document.querySelectorAll) return [];
+        const nodes = document.querySelectorAll('[data-split-resizer]');
+        const ctrls = [];
+        nodes.forEach((container) => {
+            const handle = container.querySelector('.sp-split-handle');
+            if (!handle) return;
+            const key = container.getAttribute('data-split-key') || '';
+            const minR = parseFloat(container.getAttribute('data-split-min'));
+            const maxR = parseFloat(container.getAttribute('data-split-max'));
+            const ctrl = bindSplitResizer({
+                container,
+                handle,
+                storageKey: key,
+                minRatio: Number.isFinite(minR) ? minR : 0.2,
+                maxRatio: Number.isFinite(maxR) ? maxR : 0.8
+            });
+            if (ctrl) ctrls.push(ctrl);
+        });
+        return ctrls;
+    }
+
     function initMaximize(opts) {
         if (typeof document === 'undefined' || !document.body) return null;
         const cfg = opts || {};
@@ -1710,6 +1823,7 @@
         injectAppMeta();
         initHeaderToggle();
         initMaximize();
+        initSplitResizers();
     }
 
     if (typeof document !== 'undefined') {
@@ -1736,7 +1850,9 @@
         initTheme,
         initHeaderToggle,
         initMaximize,
+        initSplitResizers,
         bindInspectorToggle,
+        bindSplitResizer,
         bindConfirmReset,
         bindFileOpen,
         bindFileDrop,
