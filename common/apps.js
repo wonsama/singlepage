@@ -72,7 +72,7 @@
         "name": "6_sqlformat",
         "title": "Oracle 9i SQL 포매터",
         "description": "",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "updatedAt": "2026-12-20",
         "icon": "ic-code",
         "color": "#0284c7",
