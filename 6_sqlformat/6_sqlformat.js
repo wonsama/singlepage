@@ -1,4 +1,4 @@
-        const { $, escapeHtml, showToast, copyText, downloadText, loadJson, saveJson, initTheme, bindInspectorToggle, bindConfirmReset, bindFileOpen } = SPCommon;
+        const { $, escapeHtml, parseTsv, showToast, copyText, downloadText, loadJson, saveJson, initTheme, bindInspectorToggle, bindConfirmReset, bindFileOpen } = SPCommon;
         /*
          * Embedded SQL Formatter Engine (Oracle PL/SQL dialect only)
          * Source: sql-formatter v15.10.1 (github.com/sql-formatter-org/sql-formatter)
@@ -26,6 +26,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
 
         const STORAGE_KEY = 'sqlformat_state_v2';
         const THEME_KEY = 'sqlformat_theme_v1';
+        const DICT_STORAGE_KEY = 'sqlformat_dict_v1';
         const HL_MAX_CHARS = 100000;
 
         // ==========================================
@@ -444,6 +445,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             const cfg = opts || {};
             const colorize = cfg.colorize !== false;
             const tagParens = Boolean(cfg.tagParens);
+            const dictOffsets = cfg.dictOffsets instanceof Set ? cfg.dictOffsets : null;
             const n = sql.length;
             const lines = [[]];
             const parenStack = [];
@@ -490,7 +492,10 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     let j = sql.indexOf('*/', i + 2);
                     const end = j >= 0 ? j + 2 : n;
                     const txt = sql.slice(i, end);
-                    emit(/^\s*\/\*\+/.test(txt) ? 'tok-hint' : 'tok-cmt', txt);
+                    const cls = (dictOffsets && dictOffsets.has(i))
+                        ? 'tok-dict'
+                        : (/^\s*\/\*\+/.test(txt) ? 'tok-hint' : 'tok-cmt');
+                    emit(cls, txt);
                     i = end;
                     continue;
                 }
@@ -2125,6 +2130,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             let hlLines = [];
             let ranges = new Map();
             let folded = new Set();
+            let dictOffsets = null;
             let activeLine = -1;
             let activeCol = 1;
             let tooLarge = false;
@@ -2139,7 +2145,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             function rebuildHighlight() {
                 tooLarge = rawText.length > HL_MAX_CHARS;
                 if (!tooLarge && rawText) {
-                    hlLines = highlightSqlLines(rawText, { colorize: state.highlight, tagParens: true });
+                    hlLines = highlightSqlLines(rawText, { colorize: state.highlight, tagParens: true, dictOffsets });
                 } else {
                     hlLines = [];
                 }
@@ -2200,10 +2206,11 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 updateCursorLabel();
             }
 
-            function setText(text, preTokenized) {
+            function setText(text, preTokenized, foldSourceText, nextDictOffsets) {
                 rawText = String(text || '');
                 rawLines = rawText ? rawText.split('\n') : [];
-                ranges = computeFoldRanges(rawText, preTokenized);
+                dictOffsets = nextDictOffsets instanceof Set && nextDictOffsets.size ? nextDictOffsets : null;
+                ranges = computeFoldRanges(foldSourceText != null ? String(foldSourceText) : rawText, preTokenized);
                 folded = new Set();
                 activeLine = rawLines.length ? 0 : -1;
                 activeCol = 1;
@@ -2865,6 +2872,476 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             };
         }
 
+        // ==========================================
+        // 사전(Dictionary) 상태·저장·인라인 주석 엔진
+        // (STORAGE_KEY JSON 미포함, 상단 초기화 시에도 유지)
+        // ==========================================
+        let dictEntries = [{ key: '', value: '' }];
+        let dictApplied = true; // 기본 적용
+        let dictCollapsed = true; // 기본 접힘
+        let dictLastMatchCount = 0;
+        let dictResetTimer = null;
+        let lastCleanSql = '';
+        let lastCleanTokenized = null;
+        let lastSummary = null;
+        let lastRes = null;
+
+        function loadDict() {
+            const saved = loadJson(DICT_STORAGE_KEY, null);
+            if (!saved || typeof saved !== 'object') {
+                dictEntries = [{ key: '', value: '' }];
+                return;
+            }
+            const list = Array.isArray(saved.entries) ? saved.entries : [];
+            const clean = list
+                .filter((it) => it && typeof it === 'object')
+                .map((it) => ({
+                    key: String(it.key == null ? '' : it.key),
+                    value: String(it.value == null ? '' : it.value)
+                }));
+            dictEntries = clean.length ? clean : [{ key: '', value: '' }];
+            if (typeof saved.collapsed === 'boolean') dictCollapsed = saved.collapsed;
+        }
+
+        function saveDict() {
+            const toSave = dictEntries.filter((it) => it.key.trim() !== '' || it.value.trim() !== '');
+            saveJson(DICT_STORAGE_KEY, { entries: toSave, collapsed: dictCollapsed });
+        }
+
+        function sanitizeDictValue(val) {
+            return String(val == null ? '' : val)
+                .replace(/\s*\r?\n\s*/g, ' ')
+                .replace(/\*\//g, '* /')
+                .trim();
+        }
+
+        function buildDictMap(entries) {
+            const map = new Map();
+            const list = Array.isArray(entries) ? entries : [];
+            for (let i = 0; i < list.length; i++) {
+                const k = String(list[i].key || '').trim();
+                const v = sanitizeDictValue(list[i].value);
+                if (!k || !v) continue;
+                map.set(k.toUpperCase(), v);
+            }
+            return map;
+        }
+
+        function applyDictAnnotations(sql, entries, preTokenized) {
+            const text = String(sql || '');
+            const dictMap = buildDictMap(entries);
+            if (!text || !dictMap.size) {
+                return { text, matchCount: 0, offsets: new Set() };
+            }
+            const { tokens } = preTokenized || tokenize(text);
+            if (!tokens.length) {
+                return { text, matchCount: 0, offsets: new Set() };
+            }
+            const offsets = new Set();
+            let out = '';
+            let last = 0;
+            let matchCount = 0;
+
+            const appendMatch = (endPos, desc) => {
+                out += text.slice(last, endPos);
+                const cmtStart = out.length + 1;
+                out += ' /* ' + desc + ' */';
+                offsets.add(cmtStart);
+                last = endPos;
+                matchCount++;
+            };
+
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                if (t.type === 'lc' || t.type === 'bc') continue;
+
+                // 1) 스키마/패키지 한정명 (A.B) 우선 매칭
+                if (
+                    t.type === 'word' &&
+                    i + 2 < tokens.length &&
+                    tokens[i + 1].type === 'punct' && tokens[i + 1].text === '.' &&
+                    tokens[i + 2].type === 'word'
+                ) {
+                    const qualKey = (t.text + '.' + tokens[i + 2].text).toUpperCase();
+                    const qualVal = dictMap.get(qualKey);
+                    if (qualVal) {
+                        appendMatch(tokens[i + 2].end, qualVal);
+                        i += 2;
+                        continue;
+                    }
+                }
+
+                // 2) 단일 식별자/키워드/함수명
+                if (t.type === 'word') {
+                    const desc = dictMap.get(t.text.toUpperCase());
+                    if (desc) appendMatch(t.end, desc);
+                    continue;
+                }
+
+                // 3) 큰따옴표 식별자 ("TB_EMP")
+                if (t.type === 'qid' && t.text.length >= 2) {
+                    const inner = t.text.slice(1, -1).replace(/""/g, '"').trim().toUpperCase();
+                    const desc = dictMap.get(inner) || dictMap.get(t.text.toUpperCase());
+                    if (desc) appendMatch(t.end, desc);
+                    continue;
+                }
+
+                // 4) 코드 리터럴 ('A01', N'A01') 완전 일치 매칭
+                if (t.type === 'str' && t.text.length >= 2) {
+                    let rawInner = null;
+                    if (t.text[0] === "'") {
+                        rawInner = t.text.slice(1, -1).replace(/''/g, "'");
+                    } else if ((t.text[0] === 'n' || t.text[0] === 'N') && t.text[1] === "'") {
+                        rawInner = t.text.slice(2, -1).replace(/''/g, "'");
+                    }
+                    if (rawInner !== null) {
+                        const desc = dictMap.get(rawInner.toUpperCase());
+                        if (desc) appendMatch(t.end, desc);
+                    }
+                    continue;
+                }
+
+                // 5) 바인드/치환 변수 (:emp_id, #{empId})
+                if (t.type === 'param') {
+                    const desc = dictMap.get(t.text.toUpperCase());
+                    if (desc) appendMatch(t.end, desc);
+                }
+            }
+            out += text.slice(last);
+            return { text: out, matchCount, offsets };
+        }
+
+        function isDictHeaderRow(row) {
+            if (!row || !row.length) return false;
+            const c0 = String(row[0] || '').trim().toLowerCase();
+            const c1 = String(row[1] || '').trim().toLowerCase();
+            const kSet = new Set(['변수', '키', 'key', 'var', 'variable', 'name', '항목', '코드']);
+            const vSet = new Set(['내용', '설명', '값', 'value', 'desc', 'description', 'comment', '비고']);
+            return kSet.has(c0) && vSet.has(c1);
+        }
+
+        function pasteDictTsv(rawText, startRow, startCol) {
+            const parsed = parseTsv(rawText);
+            if (!parsed.length) return 0;
+            // Excel 끝 개행으로 생기는 마지막 빈 줄 제거
+            while (parsed.length && parsed[parsed.length - 1].every((c) => String(c || '').trim() === '')) {
+                parsed.pop();
+            }
+            if (!parsed.length) return 0;
+            let rows = parsed;
+            if (isDictHeaderRow(rows[0])) {
+                rows = rows.slice(1);
+            }
+            if (!rows.length) return 0;
+
+            const baseRow = Math.max(0, startRow | 0);
+            const baseCol = startCol === 1 ? 1 : 0;
+            let updated = 0;
+
+            for (let r = 0; r < rows.length; r++) {
+                const src = rows[r];
+                const idx = baseRow + r;
+                while (dictEntries.length <= idx) {
+                    dictEntries.push({ key: '', value: '' });
+                }
+                if (src.length >= 2) {
+                    const k = String(src[0] == null ? '' : src[0]).trim();
+                    const v = String(src[1] == null ? '' : src[1]).trim();
+                    if (baseCol === 0) {
+                        dictEntries[idx].key = k;
+                        dictEntries[idx].value = v;
+                    } else {
+                        dictEntries[idx].value = k;
+                    }
+                    updated++;
+                } else if (src.length === 1) {
+                    const cellVal = String(src[0] == null ? '' : src[0]).trim();
+                    if (baseCol === 0) dictEntries[idx].key = cellVal;
+                    else dictEntries[idx].value = cellVal;
+                    updated++;
+                }
+            }
+            if (!dictEntries.length) dictEntries.push({ key: '', value: '' });
+            saveDict();
+            return updated;
+        }
+
+        function lookupDictDesc(name, dictMap) {
+            if (!dictMap || !dictMap.size) return '';
+            const raw = String(name || '').trim().toUpperCase();
+            if (!raw) return '';
+            if (dictMap.has(raw)) return dictMap.get(raw);
+            const dotIdx = raw.lastIndexOf('.');
+            if (dotIdx >= 0 && dotIdx + 1 < raw.length) {
+                const tail = raw.slice(dotIdx + 1);
+                if (dictMap.has(tail)) return dictMap.get(tail);
+            }
+            return '';
+        }
+
+        function applyDictToOutput(silent) {
+            if (!lastCleanSql) {
+                dictLastMatchCount = 0;
+                outViewer.setText('');
+                renderDictionary();
+                if (lastSummary) renderInspector(lastSummary, lastRes);
+                return;
+            }
+            if (dictApplied) {
+                const ann = applyDictAnnotations(lastCleanSql, dictEntries, lastCleanTokenized);
+                dictLastMatchCount = ann.matchCount;
+                outViewer.setText(ann.text, lastCleanTokenized, lastCleanSql, ann.offsets);
+                if (!silent) {
+                    showToast(ann.matchCount > 0
+                        ? '사전 주석 ' + ann.matchCount + '건을 적용했습니다.'
+                        : '일치하는 사전 항목이 없습니다.');
+                }
+            } else {
+                dictLastMatchCount = 0;
+                outViewer.setText(lastCleanSql, lastCleanTokenized);
+                if (!silent) showToast('사전 주석 표시를 해제했습니다.');
+            }
+            renderDictionary();
+            if (lastSummary) renderInspector(lastSummary, lastRes);
+        }
+
+        function ensureInspectorSections() {
+            let dictSec = $('dict-section');
+            let sumSec = $('summary-section');
+            if (!dictSec || !sumSec) {
+                inspectorContent.innerHTML = '<div id="dict-section"></div><div id="summary-section"></div>';
+                dictSec = $('dict-section');
+                sumSec = $('summary-section');
+            }
+            return { dictSec, sumSec };
+        }
+
+        function getValidDictCount() {
+            return buildDictMap(dictEntries).size;
+        }
+
+        function renderDictionary() {
+            const { dictSec } = ensureInspectorSections();
+            if (!dictSec) return;
+            const validCount = getValidDictCount();
+            const badgeText = dictApplied
+                ? (validCount + '건 · 적용 ' + dictLastMatchCount)
+                : (validCount + '건');
+
+            const rowsHtml = dictEntries.map((row, idx) => {
+                const kVal = String(row.key || '');
+                const vVal = String(row.value || '');
+                return '<tr data-dict-row="' + idx + '">' +
+                    '<td><div class="dict-cell col-key' + (kVal ? '' : ' is-empty') + '" tabindex="0" data-dict-cell="' + idx + ':0" title="더블클릭 수정 · 엑셀 붙여넣기">' + (kVal ? escapeHtml(kVal) : '변수') + '</div></td>' +
+                    '<td><div class="dict-cell col-val' + (vVal ? '' : ' is-empty') + '" tabindex="0" data-dict-cell="' + idx + ':1" title="더블클릭 수정 · 엑셀 붙여넣기">' + (vVal ? escapeHtml(vVal) : '내용') + '</div></td>' +
+                    '<td><button type="button" class="dict-row-del" data-dict-del="' + idx + '" title="행 삭제" aria-label="행 삭제">&times;</button></td>' +
+                    '</tr>';
+            }).join('');
+
+            dictSec.innerHTML =
+                '<div class="dict-panel' + (dictCollapsed ? ' is-collapsed' : '') + '" id="dict-panel">' +
+                '<div class="dict-header">' +
+                '<span class="dict-title">' + SPCommon.iconSvg('ic-menu-book') + '사전<span class="dict-badge' + (dictApplied ? ' is-applied' : '') + '">' + badgeText + '</span></span>' +
+                '<div class="dict-actions">' +
+                '<button type="button" id="btn-dict-reset" title="사전 데이터 초기화">초기화</button>' +
+                '<button type="button" id="btn-dict-apply" class="' + (dictApplied ? 'is-active' : '') + '" title="SQL 결과에 사전 주석(/* 내용 */) 표시">적용</button>' +
+                '<button type="button" id="btn-dict-clear" ' + (dictApplied ? '' : 'disabled') + ' title="사전 주석 표시 해제">해제</button>' +
+                '<button type="button" id="btn-dict-toggle" title="사전 패널 ' + (dictCollapsed ? '펼치기' : '접기') + '">' +
+                SPCommon.iconSvg(dictCollapsed ? 'ic-unfold-more' : 'ic-unfold-less', 'icon-sm') +
+                (dictCollapsed ? '펼치기' : '접기') + '</button>' +
+                '</div></div>' +
+                '<div class="dict-body">' +
+                '<div class="dict-grid-wrap" id="dict-grid-wrap">' +
+                '<table class="dict-grid" aria-label="사전 변수 매핑">' +
+                '<thead><tr><th class="col-key">변수</th><th>내용</th><th class="col-del" aria-label="삭제"></th></tr></thead>' +
+                '<tbody>' + rowsHtml + '</tbody>' +
+                '</table></div>' +
+                '<div class="dict-footer">' +
+                '<button type="button" id="btn-dict-add-row" title="빈 행 추가">' + SPCommon.iconSvg('ic-add', 'icon-sm') + '행 추가</button>' +
+                '<span>더블클릭 수정 · 엑셀 Ctrl+V</span>' +
+                '</div></div></div>';
+
+            const bindBtn = (id, fn) => {
+                const el = $(id);
+                if (el) el.addEventListener('click', fn);
+            };
+
+            bindBtn('btn-dict-toggle', () => {
+                dictCollapsed = !dictCollapsed;
+                saveDict();
+                renderDictionary();
+            });
+
+            bindBtn('btn-dict-apply', () => {
+                if (!getValidDictCount()) {
+                    showToast('적용할 사전 항목(변수·내용)을 먼저 입력해 주세요.');
+                    if (dictCollapsed) {
+                        dictCollapsed = false;
+                        renderDictionary();
+                    }
+                    return;
+                }
+                dictApplied = true;
+                applyDictToOutput(false);
+            });
+
+            bindBtn('btn-dict-clear', () => {
+                dictApplied = false;
+                applyDictToOutput(false);
+            });
+
+            bindBtn('btn-dict-reset', () => {
+                const btn = $('btn-dict-reset');
+                if (!btn) return;
+                if (btn.classList.contains('confirming')) {
+                    clearTimeout(dictResetTimer);
+                    dictEntries = [{ key: '', value: '' }];
+                    dictApplied = false;
+                    dictLastMatchCount = 0;
+                    saveDict();
+                    applyDictToOutput(true);
+                    showToast('사전 데이터를 초기화했습니다.');
+                    return;
+                }
+                btn.classList.add('confirming');
+                btn.textContent = '확인?';
+                clearTimeout(dictResetTimer);
+                dictResetTimer = setTimeout(() => {
+                    const cur = $('btn-dict-reset');
+                    if (cur) {
+                        cur.classList.remove('confirming');
+                        cur.textContent = '초기화';
+                    }
+                }, 2500);
+            });
+
+            bindBtn('btn-dict-add-row', () => {
+                dictEntries.push({ key: '', value: '' });
+                saveDict();
+                renderDictionary();
+                const target = dictSec.querySelector('[data-dict-cell="' + (dictEntries.length - 1) + ':0"]');
+                if (target && target.focus) target.focus();
+            });
+
+            dictSec.querySelectorAll('[data-dict-del]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const idx = Number(btn.getAttribute('data-dict-del'));
+                    if (Number.isNaN(idx)) return;
+                    dictEntries.splice(idx, 1);
+                    if (!dictEntries.length) dictEntries.push({ key: '', value: '' });
+                    saveDict();
+                    if (dictApplied) applyDictToOutput(true);
+                    else renderDictionary();
+                });
+            });
+
+            const startCellEdit = (cellEl) => {
+                const rawAttr = cellEl.getAttribute('data-dict-cell');
+                if (!rawAttr || cellEl.querySelector('.dict-cell-input')) return;
+                const [rStr, cStr] = rawAttr.split(':');
+                const rowIdx = Number(rStr);
+                const colIdx = Number(cStr);
+                if (!dictEntries[rowIdx]) return;
+                const field = colIdx === 0 ? 'key' : 'value';
+                const prevVal = String(dictEntries[rowIdx][field] || '');
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'dict-cell-input ' + (colIdx === 0 ? 'col-key' : 'col-val');
+                input.value = prevVal;
+                cellEl.classList.remove('is-empty');
+                cellEl.textContent = '';
+                cellEl.appendChild(input);
+                if (input.focus) input.focus();
+                if (input.select) input.select();
+
+                let finished = false;
+                const finish = (commit, moveDir) => {
+                    if (finished) return;
+                    finished = true;
+                    if (commit) {
+                        const nextVal = String(input.value || '').trim();
+                        if (nextVal !== prevVal) {
+                            dictEntries[rowIdx][field] = nextVal;
+                            saveDict();
+                            if (dictApplied) {
+                                applyDictToOutput(true);
+                            }
+                        }
+                    }
+                    renderDictionary();
+                    if (moveDir) {
+                        let nr = rowIdx;
+                        let nc = colIdx + moveDir;
+                        if (nc > 1) { nc = 0; nr++; }
+                        else if (nc < 0) { nc = 1; nr--; }
+                        if (nr >= dictEntries.length) {
+                            dictEntries.push({ key: '', value: '' });
+                            saveDict();
+                            renderDictionary();
+                        }
+                        if (nr >= 0) {
+                            const nextCell = dictSec.querySelector('[data-dict-cell="' + nr + ':' + nc + '"]');
+                            if (nextCell && nextCell.focus) nextCell.focus();
+                        }
+                    }
+                };
+
+                input.addEventListener('blur', () => finish(true, 0));
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        finish(true, 0);
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        finish(false, 0);
+                    } else if (e.key === 'Tab') {
+                        e.preventDefault();
+                        finish(true, e.shiftKey ? -1 : 1);
+                    }
+                });
+            };
+
+            dictSec.querySelectorAll('[data-dict-cell]').forEach((cellEl) => {
+                cellEl.addEventListener('dblclick', () => startCellEdit(cellEl));
+                cellEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === 'F2') {
+                        e.preventDefault();
+                        startCellEdit(cellEl);
+                    }
+                });
+                cellEl.addEventListener('paste', (e) => {
+                    if (cellEl.querySelector('.dict-cell-input')) return;
+                    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+                    if (!text) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const [rStr, cStr] = (cellEl.getAttribute('data-dict-cell') || '0:0').split(':');
+                    const cnt = pasteDictTsv(text, Number(rStr), Number(cStr));
+                    if (cnt > 0) {
+                        showToast('사전 ' + cnt + '행을 붙여넣었습니다.');
+                        if (dictApplied) applyDictToOutput(true);
+                        else renderDictionary();
+                    }
+                });
+            });
+
+            const wrap = $('dict-grid-wrap');
+            if (wrap) {
+                wrap.addEventListener('paste', (e) => {
+                    if (e.target && e.target.classList && e.target.classList.contains('dict-cell-input')) return;
+                    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+                    if (!text) return;
+                    e.preventDefault();
+                    const cnt = pasteDictTsv(text, dictEntries.length === 1 && !dictEntries[0].key && !dictEntries[0].value ? 0 : dictEntries.length, 0);
+                    if (cnt > 0) {
+                        showToast('사전 ' + cnt + '행을 붙여넣었습니다.');
+                        if (dictApplied) applyDictToOutput(true);
+                        else renderDictionary();
+                    }
+                });
+            }
+        }
+
         // 우측 탭 UI 상태 (재렌더 시 유지, 라인 기본 접기)
         let activeSummaryTab = 'tables'; // 'tables' | 'vars' | 'funcs' | 'crud'
         const expandedSummaryItems = {
@@ -2874,10 +3351,11 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             crud: new Set()
         };
 
-        function buildSummaryTabHtml(tabKey, items, emptyMsg) {
+        function buildSummaryTabHtml(tabKey, items, emptyMsg, dictMap) {
             if (!items.length) {
                 return '<div class="link-empty">' + escapeHtml(emptyMsg) + '</div>';
             }
+            const showDict = dictMap && dictMap.size > 0 && (tabKey === 'tables' || tabKey === 'vars' || tabKey === 'funcs');
             const expSet = expandedSummaryItems[tabKey];
             const rows = items.map((it) => {
                 const isCollapsed = !expSet.has(it.key);
@@ -2898,9 +3376,16 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 }).join('');
                 const hiddenCnt = isCollapsed && canFold ? (it.lines.length - 1) : 0;
                 const moreHtml = hiddenCnt > 0 ? '<div class="summary-more-hint">외 ' + hiddenCnt + '곳 숨김</div>' : '';
+                const dictDesc = showDict ? lookupDictDesc(it.name, dictMap) : '';
+                const nameHtml = dictDesc
+                    ? '<div class="summary-name-cell">' +
+                      '<button type="button" class="summary-name-btn" data-copy="' + escapeHtml(it.name) + '" title="클릭하여 복사: ' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</button>' +
+                      '<div class="summary-dict-desc" title="' + escapeHtml(dictDesc) + '">' + escapeHtml(dictDesc) + '</div>' +
+                      '</div>'
+                    : '<button type="button" class="summary-name-btn" data-copy="' + escapeHtml(it.name) + '" title="클릭하여 복사: ' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</button>';
 
                 return '<div class="summary-row">' +
-                    '<button type="button" class="summary-name-btn" data-copy="' + escapeHtml(it.name) + '" title="클릭하여 복사: ' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</button>' +
+                    nameHtml +
                     '<div class="col-cnt"><span class="summary-cnt">' + it.count + '</span></div>' +
                     '<div class="summary-lines">' + linesHtml + moreHtml + '</div>' +
                     '</div>';
@@ -2913,6 +3398,9 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         }
 
         function renderInspector(summary, res) {
+            lastSummary = summary;
+            lastRes = res;
+            const activeDictMap = dictApplied ? buildDictMap(dictEntries) : null;
             const tabData = {
                 tables: { label: '테이블', items: summary.tables, empty: '감지된 테이블이 없습니다.' },
                 vars: { label: '변수', items: summary.vars, empty: '선언된 변수가 없습니다.' },
@@ -2953,7 +3441,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 '<span class="sql-tab-toolbar-title">' + escapeHtml(curTab.label) + ' (' + curTab.items.length + '종)</span>' +
                 '<div class="sql-tab-toolbar-actions">' + toolbarActions.join('') + '</div></div>';
 
-            const tableListHtml = buildSummaryTabHtml(activeSummaryTab, curTab.items, curTab.empty);
+            const tableListHtml = buildSummaryTabHtml(activeSummaryTab, curTab.items, curTab.empty, activeDictMap);
 
             // 바인드 치환 UI는 바인드 변수가 존재할 때만 변수 탭 하단에 보조 유지
             const bindParams = summary.bindParams || [];
@@ -2977,9 +3465,10 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                   '</div></div></div>'
                 : '';
 
-            inspectorContent.innerHTML = warnHtml + tabsHtml + toolbarHtml + tableListHtml + bindHtml;
+            const { sumSec } = ensureInspectorSections();
+            sumSec.innerHTML = warnHtml + tabsHtml + toolbarHtml + tableListHtml + bindHtml;
 
-            inspectorContent.querySelectorAll('[data-sum-tab]').forEach((btn) => {
+            sumSec.querySelectorAll('[data-sum-tab]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const next = btn.getAttribute('data-sum-tab');
                     if (next && next !== activeSummaryTab) {
@@ -3001,7 +3490,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 });
             }
 
-            inspectorContent.querySelectorAll('[data-sum-fold]').forEach((btn) => {
+            sumSec.querySelectorAll('[data-sum-fold]').forEach((btn) => {
                 btn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     const key = btn.getAttribute('data-sum-fold');
@@ -3020,13 +3509,13 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 });
             }
 
-            inspectorContent.querySelectorAll('[data-copy]').forEach((el) => {
+            sumSec.querySelectorAll('[data-copy]').forEach((el) => {
                 el.addEventListener('click', () => copyText(el.getAttribute('data-copy'), '"' + el.getAttribute('data-copy') + '" 복사됨'));
             });
-            inspectorContent.querySelectorAll('[data-jump]').forEach((el) => {
+            sumSec.querySelectorAll('[data-jump]').forEach((el) => {
                 el.addEventListener('click', () => outViewer.jumpToLine(Number(el.getAttribute('data-jump'))));
             });
-            inspectorContent.querySelectorAll('[data-bind-key]').forEach((input) => {
+            sumSec.querySelectorAll('[data-bind-key]').forEach((input) => {
                 input.addEventListener('input', () => {
                     const k = input.getAttribute('data-bind-key');
                     if (input.value) bindValues.set(k, input.value);
@@ -3039,7 +3528,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     const logInput = $('bind-log-input');
                     const parsed = parseMyBatisLogParams(logInput ? logInput.value : '');
                     if (!parsed.length) { showToast('파싱할 로그 파라미터가 없습니다.'); return; }
-                    const inputs = inspectorContent.querySelectorAll('[data-bind-key]');
+                    const inputs = sumSec.querySelectorAll('[data-bind-key]');
                     let applied = 0;
                     inputs.forEach((inp, idx) => {
                         if (idx < parsed.length) {
@@ -3064,7 +3553,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             if (clearBindBtn) {
                 clearBindBtn.addEventListener('click', () => {
                     bindValues.clear();
-                    inspectorContent.querySelectorAll('[data-bind-key]').forEach((inp) => { inp.value = ''; });
+                    sumSec.querySelectorAll('[data-bind-key]').forEach((inp) => { inp.value = ''; });
                     showToast('바인드 변수 값을 초기화했습니다.');
                 });
             }
@@ -3088,13 +3577,28 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             try {
                 res = runTransform(src, currentOptions());
             } catch (err) {
+                lastCleanSql = '';
+                lastCleanTokenized = null;
+                lastSummary = null;
+                lastRes = null;
+                dictLastMatchCount = 0;
                 outViewer.setText('');
+                renderDictionary();
                 $('out-note').textContent = '변환 오류: ' + err.message;
                 showToast('변환 중 오류가 발생했습니다: ' + err.message);
                 return;
             }
             const outTokenized = res.text && res.text.length <= HL_MAX_CHARS ? tokenize(res.text) : null;
-            outViewer.setText(res.text, outTokenized);
+            lastCleanSql = res.text || '';
+            lastCleanTokenized = outTokenized;
+            if (dictApplied && lastCleanSql) {
+                const ann = applyDictAnnotations(lastCleanSql, dictEntries, outTokenized);
+                dictLastMatchCount = ann.matchCount;
+                outViewer.setText(ann.text, outTokenized, lastCleanSql, ann.offsets);
+            } else {
+                dictLastMatchCount = 0;
+                outViewer.setText(lastCleanSql, outTokenized);
+            }
             $('in-count').textContent = countInfo(src);
             $('out-count').textContent = countInfo(res.text);
             $('in-note').textContent = inCtrl.isTooLarge() && state.highlight
@@ -3112,6 +3616,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     : 'Oracle 9i 정렬 완료 (' + (styleNames[state.indentStyle] || '표준') + ')') + ' · 문장 ' + res.statements + '개';
             }
             $('selection-badge').textContent = '문장 ' + res.statements + '개';
+            renderDictionary();
             renderInspector(analyzeSqlSummary(res.text, outTokenized), res);
         }
 
@@ -3227,6 +3732,7 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         // 초기화
         (function init() {
             loadState();
+            loadDict();
             inArea.value = state.input;
             syncButtons();
             inCtrl.render(true);

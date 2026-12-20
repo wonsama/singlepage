@@ -9,6 +9,9 @@
     --tok-cmt: #64748b;
     --tok-hint: #b45309;
     --tok-hint-bg: rgba(245, 158, 11, 0.16);
+    --tok-dict: #4338ca;
+    --tok-dict-bg: rgba(99, 102, 241, 0.14);
+    --tok-dict-border: rgba(99, 102, 241, 0.32);
     --tok-oj: #be123c;
     --tok-oj-bg: rgba(244, 63, 94, 0.12);
     --tok-param: #db2777;
@@ -31,6 +34,9 @@ body.dark-mode {
     --tok-cmt: #94a3b8;
     --tok-hint: #fbbf24;
     --tok-hint-bg: rgba(245, 158, 11, 0.2);
+    --tok-dict: #a5b4fc;
+    --tok-dict-bg: rgba(99, 102, 241, 0.24);
+    --tok-dict-border: rgba(129, 140, 248, 0.42);
     --tok-oj: #fb7185;
     --tok-oj-bg: rgba(244, 63, 94, 0.2);
     --tok-param: #f472b6;
@@ -156,6 +162,15 @@ body.dark-mode {
     color: var(--tok-hint);
     background: var(--tok-hint-bg);
     border-radius: 3px;
+}
+
+.tok-dict {
+    color: var(--tok-dict);
+    background: var(--tok-dict-bg);
+    box-shadow: inset 0 0 0 1px var(--tok-dict-border);
+    border-radius: 3px;
+    padding: 0 2px;
+    font-style: normal;
 }
 
 .tok-oj {
@@ -617,6 +632,27 @@ body.dark-mode {
     text-decoration: underline;
 }
 
+.summary-name-cell {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.summary-dict-desc {
+    display: inline-block;
+    align-self: flex-start;
+    max-width: 100%;
+    font-size: 10px;
+    line-height: 1.3;
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: var(--tok-dict);
+    background: var(--tok-dict-bg);
+    box-shadow: inset 0 0 0 1px var(--tok-dict-border);
+    word-break: break-word;
+}
+
 .summary-cnt {
     display: inline-block;
     min-width: 24px;
@@ -716,6 +752,240 @@ body.dark-mode .ln-pfx.pfx-F { color: #38bdf8; }
     font-size: 10px;
     color: var(--text-sub);
     padding-left: 2px;
+}
+
+/* 사전(Dictionary) 패널 */
+.dict-panel {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--panel-bg);
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+.dict-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 8px;
+    background: var(--surface-sub);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.dict-panel.is-collapsed .dict-header {
+    border-bottom: none;
+}
+
+.dict-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.dict-title .icon {
+    width: 14px;
+    height: 14px;
+    color: var(--tok-dict);
+}
+
+.dict-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 99px;
+    background: var(--surface-hover);
+    color: var(--text-sub);
+    font-variant-numeric: tabular-nums;
+}
+
+.dict-badge.is-applied {
+    background: var(--tok-dict-bg);
+    color: var(--tok-dict);
+    box-shadow: inset 0 0 0 1px var(--tok-dict-border);
+}
+
+.dict-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: wrap;
+}
+
+.dict-actions button {
+    height: 22px;
+    padding: 0 6px;
+    font-size: 10.5px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.dict-actions button.is-active {
+    background: var(--tok-dict-bg);
+    color: var(--tok-dict);
+    border-color: var(--tok-dict-border);
+}
+
+.dict-actions button.confirming {
+    background: var(--danger);
+    color: #fff;
+    border-color: var(--danger);
+}
+
+.dict-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.dict-panel.is-collapsed .dict-body {
+    display: none;
+}
+
+.dict-grid-wrap {
+    max-height: 210px;
+    overflow-y: auto;
+}
+
+.dict-grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 11px;
+}
+
+.dict-grid thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sub);
+    border-bottom: 1px solid var(--border-color);
+    padding: 5px 6px;
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--text-sub);
+    user-select: none;
+}
+
+.dict-grid thead th.col-key {
+    width: 38%;
+    border-right: 1px solid var(--grid-color);
+}
+
+.dict-grid thead th.col-del {
+    width: 24px;
+    padding: 5px 2px;
+    text-align: center;
+}
+
+.dict-grid tbody tr {
+    border-bottom: 1px solid var(--grid-color);
+}
+
+.dict-grid tbody tr:last-child {
+    border-bottom: none;
+}
+
+.dict-grid tbody tr:hover {
+    background: var(--surface-sub);
+}
+
+.dict-grid td {
+    padding: 0;
+    vertical-align: middle;
+}
+
+.dict-cell {
+    display: block;
+    min-height: 24px;
+    padding: 4px 6px;
+    line-height: 1.35;
+    word-break: break-word;
+    cursor: cell;
+    outline: none;
+}
+
+.dict-cell.col-key {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    border-right: 1px solid var(--grid-color);
+}
+
+.dict-cell.col-val {
+    color: var(--text-main);
+}
+
+.dict-cell.is-empty {
+    color: var(--text-sub);
+    opacity: 0.65;
+    font-style: italic;
+}
+
+.dict-cell:focus {
+    background: var(--primary-light);
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.dict-cell-input {
+    width: 100%;
+    height: 24px;
+    padding: 2px 5px;
+    border: 1px solid var(--primary);
+    border-radius: 0;
+    background: var(--panel-bg);
+    color: var(--text-main);
+    font-size: 11px;
+    outline: none;
+}
+
+.dict-cell-input.col-key {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.dict-row-del {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.dict-row-del:hover:not(:disabled) {
+    background: var(--danger-bg, rgba(239, 68, 68, 0.14));
+    color: var(--danger, #ef4444);
+}
+
+.dict-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 8px;
+    border-top: 1px solid var(--border-color);
+    background: var(--surface-sub);
+    font-size: 10px;
+    color: var(--text-sub);
+}
+
+.dict-footer button {
+    height: 21px;
+    padding: 0 7px;
+    font-size: 10.5px;
+    border-radius: 4px;
+    white-space: nowrap;
 }
 
 @media (max-width: 900px) {
