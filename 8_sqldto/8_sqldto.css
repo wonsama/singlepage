@@ -1,0 +1,523 @@
+/* 8_sqldto 전용 스타일 (Light/Dark 토큰은 common.css 재사용) */
+
+.dto-prefix-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-sub);
+    white-space: nowrap;
+}
+
+.dto-prefix-wrap input {
+    width: 118px;
+    height: 26px;
+    padding: 0 7px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--panel-bg);
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    outline: none;
+}
+
+.dto-prefix-wrap input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.stmt-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 99px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: var(--primary-light);
+    color: var(--primary);
+    letter-spacing: 0.02em;
+}
+
+.stmt-badge.is-dml {
+    background: rgba(139, 92, 246, 0.16);
+    color: #7c3aed;
+}
+
+body.dark-mode .stmt-badge.is-dml {
+    background: rgba(167, 139, 250, 0.22);
+    color: #c4b5fd;
+}
+
+.toolbar-select {
+    height: 26px;
+    padding: 0 24px 0 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background-color: var(--panel-bg);
+    background-image: var(--select-arrow);
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    background-size: 12px;
+    color: var(--text-main);
+    font-size: 11.5px;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+/* 메인 3열 가변 스테이지 */
+#stage {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 10px;
+    gap: 0;
+    overflow: hidden;
+    background-color: var(--bg-canvas);
+}
+
+.sqldto-pane {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.sqldto-pane.is-hidden,
+.sqldto-handle.is-hidden {
+    display: none;
+}
+
+/* 중앙 분할 드래그 핸들 */
+.sqldto-handle {
+    width: 10px;
+    flex: 0 0 10px;
+    cursor: col-resize;
+    position: relative;
+    user-select: none;
+    touch-action: none;
+}
+
+.sqldto-handle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 36px;
+    transform: translate(-50%, -50%);
+    border-radius: 99px;
+    background: var(--border-color);
+    transition: background 0.15s, height 0.15s;
+}
+
+.sqldto-handle:hover::after,
+.sqldto-handle.dragging::after {
+    background: var(--primary);
+    height: 52px;
+}
+
+body.sqldto-resizing,
+body.sqldto-resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+.card-title-wrap .schema-ic { color: #0ea5e9; }
+.card-title-wrap .sql-ic { color: var(--primary); }
+.card-title-wrap .in-ic { color: #8b5cf6; }
+.card-title-wrap .out-ic { color: var(--emerald); }
+
+/* 1열: DB 스키마 고정 헤더 GRID */
+.schema-grid-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: var(--panel-bg);
+}
+
+.schema-grid {
+    width: 100%;
+    min-width: 520px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 11.5px;
+}
+
+.schema-grid thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface-sub);
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--grid-color);
+    padding: 6px 6px;
+    text-align: left;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-sub);
+    user-select: none;
+    white-space: nowrap;
+}
+
+.schema-grid thead th.col-tbl { width: 100px; }
+.schema-grid thead th.col-col { width: 112px; }
+.schema-grid thead th.col-type { width: 82px; }
+.schema-grid thead th.col-num { width: 58px; text-align: center; }
+.schema-grid thead th.col-cmt { width: auto; }
+.schema-grid thead th.col-del { width: 26px; border-right: none; text-align: center; }
+
+.schema-grid tbody tr {
+    border-bottom: 1px solid var(--grid-color);
+}
+
+.schema-grid tbody tr:hover {
+    background: var(--surface-sub);
+}
+
+.schema-grid td {
+    padding: 0;
+    border-right: 1px solid var(--grid-color);
+    vertical-align: middle;
+}
+
+.schema-grid td:last-child {
+    border-right: none;
+    text-align: center;
+}
+
+.schema-cell {
+    display: block;
+    min-height: 25px;
+    padding: 4px 6px;
+    line-height: 1.35;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: cell;
+    outline: none;
+}
+
+.schema-cell.is-num { text-align: center; }
+.schema-cell.is-cmt { font-family: inherit; }
+.schema-cell.is-empty { color: var(--text-sub); opacity: 0.45; }
+
+.schema-cell:focus {
+    background: var(--primary-light);
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.schema-cell-input {
+    width: 100%;
+    height: 25px;
+    padding: 2px 5px;
+    border: 1px solid var(--primary);
+    background: var(--panel-bg);
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    outline: none;
+}
+
+.schema-row-del {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.schema-row-del:hover:not(:disabled) {
+    background: var(--danger-bg, rgba(239, 68, 68, 0.14));
+    color: var(--danger, #ef4444);
+}
+
+.schema-empty-row td {
+    padding: 20px 12px;
+    text-align: center;
+    color: var(--text-sub);
+    font-size: 11.5px;
+    line-height: 1.5;
+    border-right: none;
+}
+
+.schema-empty-row:hover {
+    background: transparent !important;
+}
+
+/* 2열: SQL 구문 강조 오버레이 스택 */
+.code-stack {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+}
+
+.code-editor {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
+    background: var(--panel-bg);
+}
+
+.code-editor .line-gutter {
+    width: 44px;
+    flex-shrink: 0;
+    padding: 10px 6px 10px 4px;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 20px;
+    color: var(--text-sub);
+    background: var(--surface-sub);
+    border-right: 1px solid var(--border-color);
+    overflow: hidden;
+    user-select: none;
+}
+
+.code-editor .line-gutter .line-num {
+    display: block;
+    height: 20px;
+}
+
+.code-editor .line-gutter .line-num.active {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.code-highlight,
+#sql-area {
+    margin: 0;
+    padding: 10px 12px;
+    border: none;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 20px;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
+    width: 100%;
+    height: 100%;
+}
+
+.code-highlight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: var(--text-main);
+    background: transparent;
+}
+
+#sql-area {
+    position: relative;
+    resize: none;
+    outline: none;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--text-main);
+}
+
+#sql-area::selection {
+    background: rgba(37, 99, 235, 0.25);
+}
+
+body.dark-mode #sql-area::selection {
+    background: rgba(96, 165, 250, 0.3);
+}
+
+#sql-area::placeholder {
+    color: var(--text-sub);
+    opacity: 0.65;
+}
+
+.status-ok { color: var(--emerald); font-weight: 600; }
+.status-warn { color: #f59e0b; font-weight: 600; }
+
+/* 3열: IN / OUT DTO 세로 분할 카드 */
+.dto-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dto-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.dto-viewer {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 10px 12px;
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-main);
+    background: var(--panel-bg);
+    white-space: pre;
+    tab-size: 4;
+    outline: none;
+}
+
+/* DDL / SQL 입력 모달 팝업 */
+.sqldto-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.sqldto-modal.open {
+    display: flex;
+}
+
+.sqldto-dialog {
+    width: min(760px, 95vw);
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+}
+
+.sqldto-dialog-body {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: auto;
+    min-height: 0;
+}
+
+.modal-guide {
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.5;
+}
+
+.modal-guide-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.modal-sample-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.modal-guide-row button {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.modal-guide code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--surface-sub);
+    color: var(--primary);
+}
+
+.modal-query-box {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface-sub);
+}
+
+.modal-query-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.modal-query-pre {
+    margin: 0;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-main);
+    overflow: auto;
+    max-height: 165px;
+    white-space: pre;
+}
+
+.modal-textarea {
+    width: 100%;
+    min-height: 220px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-canvas);
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+}
+
+.modal-textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+@media (max-width: 900px) {
+    #stage {
+        flex-direction: column;
+        gap: 10px;
+        overflow-y: auto;
+    }
+
+    .sqldto-pane {
+        flex: none !important;
+        min-height: 260px;
+    }
+
+    .sqldto-handle {
+        display: none !important;
+    }
+}

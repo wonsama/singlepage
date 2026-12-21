@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>8_sqldto</title>
+    <meta name="application-name" content="8_sqldto" />
+    <meta name="sp-updated" content="2026-12-21" />
+    <meta name="sp-version" content="0.1.0" />
+    <link rel="stylesheet" href="../common/common.css" />
+    <link rel="stylesheet" href="./8_sqldto.css" />
+</head>
+
+<body>
+    <!-- 상단 그룹형 컴팩트 툴바 -->
+    <header>
+        <!-- 보기 그룹 -->
+        <section class="toolbar-section" aria-label="패널 보기">
+            <div class="toolbar-section-title">보기</div>
+            <div class="toolbar-group">
+                <button type="button" class="btn-toggle" id="tog-schema" title="DB 스키마 GRID 패널 표시/숨김"><svg class="icon" aria-hidden="true"><use href="#ic-grid-on" /></svg>DB 스키마</button>
+                <button type="button" class="btn-toggle active-toggle" id="tog-sql" title="SQL 입력 패널 표시/숨김"><svg class="icon" aria-hidden="true"><use href="#ic-database" /></svg>SQL</button>
+                <button type="button" class="btn-toggle active-toggle" id="tog-dto" title="IN/OUT DTO 결과 패널 표시/숨김"><svg class="icon" aria-hidden="true"><use href="#ic-data-object" /></svg>IN/OUT DTO</button>
+            </div>
+        </section>
+
+        <!-- DTO 그룹 -->
+        <section class="toolbar-section" aria-label="DTO 설정">
+            <div class="toolbar-section-title">DTO</div>
+            <div class="toolbar-group">
+                <label class="dto-prefix-wrap" for="dto-prefix">
+                    <span>접두사</span>
+                    <input type="text" id="dto-prefix" value="CustomerOrder" placeholder="예: CustomerOrder" spellcheck="false" />
+                </label>
+                <span class="stmt-badge" id="stmt-badge">SELECT</span>
+            </div>
+        </section>
+
+        <!-- 스키마 입력 그룹 -->
+        <section class="toolbar-section" aria-label="DB 스키마 입력">
+            <div class="toolbar-section-title">스키마</div>
+            <div class="toolbar-group">
+                <button type="button" id="btn-open-ddl" title="CREATE TABLE DDL 구문으로 스키마 불러오기"><svg class="icon" aria-hidden="true"><use href="#ic-code" /></svg>DDL 입력</button>
+                <button type="button" id="btn-open-dict" title="ALL/USER_TAB_COLUMNS 조회 결과 붙여넣기"><svg class="icon" aria-hidden="true"><use href="#ic-database" /></svg>SQL 입력</button>
+            </div>
+        </section>
+
+        <!-- SQL 편집 그룹 -->
+        <section class="toolbar-section" aria-label="SQL 편집">
+            <div class="toolbar-section-title">SQL</div>
+            <div class="toolbar-group">
+                <button type="button" id="btn-format-sql" title="SQL 줄맞춤 수행 (Ctrl+Shift+F)"><svg class="icon" aria-hidden="true"><use href="#ic-format-align" /></svg>줄맞춤</button>
+                <select id="sel-sample" class="toolbar-select" aria-label="예제 SQL 불러오기" title="예제 SQL 불러오기">
+                    <option value="">예제 선택...</option>
+                    <option value="paging">SELECT (페이징)</option>
+                    <option value="xml">XML 동적 쿼리</option>
+                    <option value="insert">INSERT</option>
+                    <option value="update">UPDATE</option>
+                    <option value="delete">DELETE</option>
+                </select>
+                <button type="button" class="danger" id="btn-clear-sql" title="현재 시트 SQL 비우기"><svg class="icon" aria-hidden="true"><use href="#ic-delete" /></svg>비우기</button>
+            </div>
+        </section>
+
+        <!-- 기타 그룹 -->
+        <section class="toolbar-section" aria-label="기타">
+            <div class="toolbar-section-title">기타</div>
+            <div class="toolbar-group">
+                <button type="button" id="btn-maximize" title="메인 화면 최대화 (Alt+M)" aria-label="최대화"><svg class="icon" aria-hidden="true"><use href="#ic-maximize" /></svg>최대화</button>
+                <button type="button" id="btn-theme-toggle" title="테마 전환 (다크/라이트)" aria-label="테마 전환 (다크/라이트)"><svg class="icon" aria-hidden="true"><use id="theme-icon-use" href="#ic-dark-mode" /></svg>테마</button>
+                <button type="button" class="danger" id="btn-reset" title="현재 시트 SQL과 접두사를 초기화합니다"><svg class="icon" aria-hidden="true"><use href="#ic-restart" /></svg><span id="reset-label">초기화</span></button>
+            </div>
+        </section>
+    </header>
+
+    <!-- 메인 작업 공간 (3열 가변 + 하단 시트 탭 바) -->
+    <div class="workspace">
+        <div class="main-stage-col">
+            <div id="stage">
+                <!-- 1열: DB 스키마 GRID (기본 숨김) -->
+                <section class="card sqldto-pane is-hidden" id="pane-schema" aria-label="DB 스키마 GRID">
+                    <div class="card-header">
+                        <div class="card-title-wrap">
+                            <svg class="icon schema-ic" aria-hidden="true"><use href="#ic-grid-on" /></svg>
+                            <span class="card-title">DB 스키마</span>
+                            <span class="count-pill" id="schema-count">0테이블 · 0컬럼</span>
+                        </div>
+                        <div class="card-tools">
+                            <button type="button" id="btn-schema-add-row" title="빈 행 추가"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-add" /></svg>행</button>
+                            <button type="button" class="danger" id="btn-schema-clear" title="스키마 행 전체 삭제"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>비우기</button>
+                        </div>
+                    </div>
+                    <div class="schema-grid-wrap" id="schema-grid-wrap">
+                        <table class="schema-grid" aria-label="DB 스키마 컬럼 정의">
+                            <thead>
+                                <tr>
+                                    <th class="col-tbl">TABLE_NAME</th>
+                                    <th class="col-col">COLUMN_NAME</th>
+                                    <th class="col-type">DATA_TYPE</th>
+                                    <th class="col-num">DATA_PRECISION</th>
+                                    <th class="col-num">DATA_SCALE</th>
+                                    <th class="col-cmt">COMMENTS</th>
+                                    <th class="col-del" aria-label="삭제"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="schema-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="card-footer">
+                        <span>더블클릭 셀 수정 · 엑셀 Ctrl+V</span>
+                        <span>헤더 고정</span>
+                    </div>
+                </section>
+
+                <!-- 핸들 1: DB 스키마 <-> SQL -->
+                <div class="sqldto-handle is-hidden" id="handle-schema-sql" role="separator" aria-orientation="vertical" aria-label="DB 스키마·SQL 너비 조절" title="드래그하여 너비 조절 (더블클릭: 초기화)"></div>
+
+                <!-- 2열: SQL 입력 -->
+                <section class="card sqldto-pane" id="pane-sql" aria-label="Oracle 9i SQL / XML 입력">
+                    <div class="card-header">
+                        <div class="card-title-wrap">
+                            <svg class="icon sql-ic" aria-hidden="true"><use href="#ic-database" /></svg>
+                            <span class="card-title">SQL / XML</span>
+                            <span class="count-pill" id="sql-count">0자 · 0줄</span>
+                        </div>
+                        <div class="card-tools">
+                            <button type="button" id="btn-open-file" title="SQL/XML 파일 열기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-folder-open" /></svg>파일</button>
+                            <button type="button" id="btn-copy-sql" title="SQL 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                        </div>
+                    </div>
+                    <div class="code-editor hl-on" id="sql-editor">
+                        <div class="line-gutter" id="sql-gutter" aria-hidden="true"></div>
+                        <div class="code-stack">
+                            <pre class="code-highlight" id="sql-hl" aria-hidden="true"></pre>
+                            <textarea id="sql-area" spellcheck="false" wrap="off" placeholder="분석할 Oracle 9i SQL (SELECT / INSERT / UPDATE / DELETE) 또는 iBatis/MyBatis XML 구문을 입력하세요."></textarea>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <span id="status-msg" class="status-ok">준비 완료</span>
+                        <span id="sql-cursor">Ln 1, Col 1</span>
+                    </div>
+                </section>
+
+                <!-- 핸들 2: SQL <-> IN/OUT DTO -->
+                <div class="sqldto-handle" id="handle-sql-dto" role="separator" aria-orientation="vertical" aria-label="SQL·DTO 너비 조절" title="드래그하여 너비 조절 (더블클릭: 초기화)"></div>
+
+                <!-- 3열: IN / OUT DTO 결과 -->
+                <div class="sqldto-pane dto-col" id="pane-dto" aria-label="IN / OUT DTO 출력">
+                    <section class="card dto-card" aria-label="In DTO">
+                        <div class="card-header">
+                            <div class="card-title-wrap">
+                                <svg class="icon in-ic" aria-hidden="true"><use href="#ic-arrow-forward" /></svg>
+                                <span class="card-title">In DTO</span>
+                                <span class="count-pill" id="in-count">0개 필드</span>
+                            </div>
+                            <div class="card-tools">
+                                <button type="button" id="btn-copy-in" title="In DTO 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                                <button type="button" id="btn-save-in" title="In DTO .java 파일 저장"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-save" /></svg>JAVA</button>
+                            </div>
+                        </div>
+                        <pre class="dto-viewer" id="in-dto-view" tabindex="0" aria-label="In DTO Java 코드"></pre>
+                    </section>
+
+                    <section class="card dto-card" aria-label="Out DTO">
+                        <div class="card-header">
+                            <div class="card-title-wrap">
+                                <svg class="icon out-ic" aria-hidden="true"><use href="#ic-check-circle" /></svg>
+                                <span class="card-title">Out DTO</span>
+                                <span class="count-pill out" id="out-count">0개 필드</span>
+                            </div>
+                            <div class="card-tools">
+                                <button type="button" id="btn-copy-out" title="Out DTO 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                                <button type="button" id="btn-save-out" title="Out DTO .java 파일 저장"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-save" /></svg>JAVA</button>
+                            </div>
+                        </div>
+                        <pre class="dto-viewer" id="out-dto-view" tabindex="0" aria-label="Out DTO Java 코드"></pre>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 1: DDL 입력 팝업 -->
+    <div class="sqldto-modal" id="modal-ddl" role="dialog" aria-modal="true" aria-labelledby="modal-ddl-title">
+        <div class="sqldto-dialog">
+            <div class="confirm-header">
+                <span id="modal-ddl-title">DDL 스키마 입력</span>
+                <button type="button" class="sheet-del-x" data-close-modal="modal-ddl" title="닫기" aria-label="닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-close" /></svg></button>
+            </div>
+            <div class="sqldto-dialog-body">
+                <div class="modal-guide-row">
+                    <p class="modal-guide">Oracle <code>CREATE TABLE ...;</code> 및 <code>COMMENT ON COLUMN ...;</code> 구문을 붙여넣으세요.</p>
+                    <button type="button" id="btn-ddl-sample" title="TB_CUST / TB_ORDER 예제 DDL 채우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-lightbulb" /></svg>샘플</button>
+                </div>
+                <textarea id="ddl-input" class="modal-textarea" spellcheck="false" placeholder="CREATE TABLE TB_EMP (&#10;    EMP_ID VARCHAR2(20) NOT NULL,&#10;    EMP_NM VARCHAR2(100),&#10;    SAL NUMBER(15, 2),&#10;    HIRE_DT DATE&#10;);&#10;COMMENT ON COLUMN TB_EMP.EMP_ID IS '사원번호';&#10;COMMENT ON COLUMN TB_EMP.EMP_NM IS '사원명';"></textarea>
+            </div>
+            <div class="confirm-actions">
+                <button type="button" data-close-modal="modal-ddl">취소</button>
+                <button type="button" id="btn-ddl-merge" title="기존 스키마에 테이블/컬럼 기준으로 추가·갱신">추가(병합)</button>
+                <button type="button" class="primary" id="btn-ddl-replace" title="기존 스키마를 입력 결과로 교체">적용(교체)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 2: SQL(USER_TAB_COLUMNS) 입력 팝업 -->
+    <div class="sqldto-modal" id="modal-dict" role="dialog" aria-modal="true" aria-labelledby="modal-dict-title">
+        <div class="sqldto-dialog">
+            <div class="confirm-header">
+                <span id="modal-dict-title">SQL 조회 결과 입력 (Oracle 9i)</span>
+                <button type="button" class="sheet-del-x" data-close-modal="modal-dict" title="닫기" aria-label="닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-close" /></svg></button>
+            </div>
+            <div class="sqldto-dialog-body">
+                <div class="modal-query-box">
+                    <div class="modal-query-head">
+                        <span>아래 조회 쿼리 결과를 그대로 복사해 붙여넣으세요 (TSV / CSV / 파이프 / JSON 자동 인식)</span>
+                        <button type="button" id="btn-copy-dict-query"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>조회 SQL 복사</button>
+                    </div>
+                    <pre class="modal-query-pre" id="dict-query-pre"></pre>
+                </div>
+                <div class="modal-guide-row">
+                    <span class="modal-guide">조회 결과 붙여넣기</span>
+                    <div class="modal-sample-btns">
+                        <button type="button" id="btn-dict-sample-tsv" title="예제 TSV 조회 결과 채우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-lightbulb" /></svg>샘플 TSV</button>
+                        <button type="button" id="btn-dict-sample-json" title="예제 JSON 조회 결과 채우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-lightbulb" /></svg>샘플 JSON</button>
+                    </div>
+                </div>
+                <textarea id="dict-input" class="modal-textarea" spellcheck="false" placeholder="TABLE_NAME	COLUMN_NAME	DATA_TYPE	DATA_PRECISION	DATA_SCALE	COMMENTS&#10;TB_CUST	CUST_ID	VARCHAR2			고객번호&#10;TB_ORDER	ORD_AMT	NUMBER	15	0	주문금액"></textarea>
+            </div>
+            <div class="confirm-actions">
+                <button type="button" data-close-modal="modal-dict">취소</button>
+                <button type="button" id="btn-dict-merge" title="기존 스키마에 테이블/컬럼 기준으로 추가·갱신">추가(병합)</button>
+                <button type="button" class="primary" id="btn-dict-replace" title="기존 스키마를 입력 결과로 교체">적용(교체)</button>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="file-input" accept=".sql,.xml,.txt,text/*" style="display:none" />
+    <div id="toast"></div>
+
+    <script src="../common/common.js"></script>
+    <script src="./8_sqldto.js"></script>
+</body>
+
+</html>
