@@ -91,6 +91,19 @@
         "color": "#16a34a",
         "path": "./7_minisheets/7_minisheets.html",
         "minPath": "./7_minisheets/7_minisheets.min.html"
+    },
+    {
+        "id": "8_sqldto",
+        "num": 8,
+        "name": "8_sqldto",
+        "title": "SQL DTO 생성기",
+        "description": "",
+        "version": "0.1.0",
+        "updatedAt": "2026-12-21",
+        "icon": "ic-data-object",
+        "color": "#0ea5e9",
+        "path": "./8_sqldto/8_sqldto.html",
+        "minPath": "./8_sqldto/8_sqldto.min.html"
     }
 ];
 })(typeof window !== "undefined" ? window : globalThis);
