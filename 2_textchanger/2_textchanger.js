@@ -1,5 +1,6 @@
 (function () {
     const THEME_KEY = "textchanger_theme_v1";
+    const STORAGE_KEY = "textchanger_state_v1";
 
     const leftMenu = document.getElementById("left-menu");
     const rightMenu = document.getElementById("right-menu");
@@ -59,6 +60,140 @@
             });
     }
 
+    function makeSheet(name, data) {
+        const d = data && typeof data === "object" ? data : {};
+        return {
+            id: "sh_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7),
+            name: name || "시트 1",
+            left: typeof d.left === "string" ? d.left : "",
+            right: typeof d.right === "string" ? d.right : "",
+            prefix: typeof d.prefix === "string" ? d.prefix : "",
+            suffix: typeof d.suffix === "string" ? d.suffix : "",
+            encodePerLine: Boolean(d.encodePerLine)
+        };
+    }
+
+    const firstSheet = makeSheet("시트 1");
+    const state = {
+        sheets: [firstSheet],
+        activeSheetId: firstSheet.id
+    };
+    let saveTimer = null;
+    let isLoading = false;
+    let sheetTabsUI = null;
+
+    function getActiveSheet() {
+        if (!Array.isArray(state.sheets) || state.sheets.length === 0) {
+            const sh = makeSheet("시트 1");
+            state.sheets = [sh];
+            state.activeSheetId = sh.id;
+        }
+        return state.sheets.find(function (s) { return s.id === state.activeSheetId; }) || state.sheets[0];
+    }
+
+    function captureActiveSheet() {
+        const cur = getActiveSheet();
+        if (!cur) return;
+        cur.left = leftArea.value;
+        cur.right = rightArea.value;
+        cur.prefix = prefixInput.value;
+        cur.suffix = suffixInput.value;
+        cur.encodePerLine = Boolean(chkEncodePerLine.checked);
+    }
+
+    function applyActiveSheet() {
+        const cur = getActiveSheet();
+        isLoading = true;
+        leftArea.value = cur.left;
+        rightArea.value = cur.right;
+        prefixInput.value = cur.prefix;
+        suffixInput.value = cur.suffix;
+        chkEncodePerLine.checked = Boolean(cur.encodePerLine);
+        isLoading = false;
+        updateCounts();
+        if (sheetTabsUI) sheetTabsUI.renderTabs();
+    }
+
+    function saveNow() {
+        clearTimeout(saveTimer);
+        captureActiveSheet();
+        SPCommon.saveJson(STORAGE_KEY, {
+            activeSheetId: state.activeSheetId,
+            sheets: state.sheets
+        });
+    }
+
+    function scheduleSave() {
+        if (isLoading) return;
+        captureActiveSheet();
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveNow, 400);
+    }
+
+    function loadState() {
+        const saved = SPCommon.loadJson(STORAGE_KEY, null);
+        if (!saved || typeof saved !== "object") return;
+        if (Array.isArray(saved.sheets) && saved.sheets.length > 0) {
+            state.sheets = saved.sheets.map(function (s, i) {
+                const nm = s && String(s.name || "").trim() ? String(s.name).trim() : ("시트 " + (i + 1));
+                const sh = makeSheet(nm, s);
+                if (s && s.id) sh.id = String(s.id);
+                return sh;
+            });
+            state.activeSheetId = state.sheets.some(function (s) { return s.id === saved.activeSheetId; })
+                ? saved.activeSheetId
+                : state.sheets[0].id;
+        }
+    }
+
+    function switchSheet(sheetId) {
+        if (sheetId === state.activeSheetId) return;
+        captureActiveSheet();
+        if (!state.sheets.some(function (s) { return s.id === sheetId; })) return;
+        state.activeSheetId = sheetId;
+        applyActiveSheet();
+        saveNow();
+    }
+
+    function addSheet() {
+        captureActiveSheet();
+        const name = sheetTabsUI ? sheetTabsUI.getNextSheetName() : ("시트 " + (state.sheets.length + 1));
+        const sh = makeSheet(name);
+        state.sheets.push(sh);
+        state.activeSheetId = sh.id;
+        applyActiveSheet();
+        saveNow();
+        leftArea.focus();
+        showToast("'" + sh.name + "' 시트를 추가했습니다.");
+    }
+
+    function renameSheet(sheetId, newName) {
+        const sh = state.sheets.find(function (s) { return s.id === sheetId; });
+        if (!sh) return;
+        sh.name = newName;
+        if (sheetTabsUI) sheetTabsUI.renderTabs();
+        saveNow();
+    }
+
+    function deleteSheetById(sheetId) {
+        if (state.sheets.length <= 1) {
+            showToast("최소 1개의 시트가 필요합니다.");
+            return;
+        }
+        const idx = state.sheets.findIndex(function (s) { return s.id === sheetId; });
+        if (idx < 0) return;
+        const wasActive = sheetId === state.activeSheetId;
+        const removed = state.sheets.splice(idx, 1)[0];
+        if (wasActive) {
+            state.activeSheetId = state.sheets[Math.min(idx, state.sheets.length - 1)].id;
+            applyActiveSheet();
+        } else if (sheetTabsUI) {
+            sheetTabsUI.renderTabs();
+        }
+        saveNow();
+        showToast("'" + removed.name + "' 시트가 삭제되었습니다.");
+    }
+
     function updateCounts() {
         const leftItems = parseValidLines(leftArea.value);
         const rightItems = parseValidLines(rightArea.value);
@@ -66,6 +201,7 @@
         rightCount.textContent = "유효 항목: " + rightItems.length + "개";
         leftGutterCtrl.render();
         rightGutterCtrl.render();
+        scheduleSave();
     }
 
     // 대소문자 구분 없는 자연 정렬 비교 함수 (한글, 영문, 숫자 지원)
@@ -413,22 +549,46 @@
         SPCommon.copyText(text, "적용 결과가 클립보드에 복사되었습니다.", "복사에 실패했습니다. 직접 선택해 복사해 주세요.");
     });
 
-    // 초기화 (2단계 확인 공용 유틸)
+    // 초기화 (2단계 확인 공용 유틸 - 현재 시트만 초기화)
     SPCommon.bindConfirmReset({
         onConfirm: function () {
             leftArea.value = "";
             rightArea.value = "";
             prefixInput.value = "";
             suffixInput.value = "";
+            chkEncodePerLine.checked = false;
             updateCounts();
+            saveNow();
             leftArea.focus();
-            showToast("입력 내용이 초기화되었습니다.");
+            showToast("현재 시트의 입력 내용이 초기화되었습니다.");
         }
+    });
+
+    sheetTabsUI = SPCommon.createSheetTabsUI({
+        getSheets: function () { return state.sheets; },
+        getActiveId: function () { return state.activeSheetId; },
+        deleteSubText: "삭제한 시트의 텍스트 내용은 복원할 수 없습니다.",
+        getItemSummary: function (sh) {
+            const l = sh && sh.left ? parseValidLines(sh.left).length : 0;
+            const r = sh && sh.right ? parseValidLines(sh.right).length : 0;
+            return {
+                total: l + r > 0 ? 1 : 0,
+                detail: l + r > 0 ? ("원본 " + l + " · 적용 " + r + "줄") : ""
+            };
+        },
+        onAdd: addSheet,
+        onSwitch: switchSheet,
+        onRename: renameSheet,
+        onDelete: deleteSheetById
     });
 
     leftArea.addEventListener("input", updateCounts);
     rightArea.addEventListener("input", updateCounts);
+    prefixInput.addEventListener("input", scheduleSave);
+    suffixInput.addEventListener("input", scheduleSave);
+    chkEncodePerLine.addEventListener("change", scheduleSave);
 
     // 초기화
-    updateCounts();
+    loadState();
+    applyActiveSheet();
 })();

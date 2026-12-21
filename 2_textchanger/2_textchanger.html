@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>2_textchanger</title>
     <meta name="application-name" content="2_textchanger" />
-    <meta name="sp-updated" content="2026-12-20" />
-    <meta name="sp-version" content="0.4.0" />
+    <meta name="sp-updated" content="2026-12-21" />
+    <meta name="sp-version" content="0.5.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./2_textchanger.css" />
 </head>
@@ -124,58 +124,60 @@
         </aside>
 
         <!-- 중앙 텍스트 에디터 영역 -->
-        <main id="editor-workspace" class="sp-split-grid" data-split-resizer data-split-key="textchanger_split_ratio_v1">
-            <!-- 원본 입력 카드 -->
-            <section class="editor-card" aria-label="원본 텍스트">
-                <div class="editor-card-header">
-                    <div class="editor-title-wrap">
-                        <svg class="icon in-icon" aria-hidden="true"><use href="#ic-edit"/></svg>
-                        <span class="editor-title">원본</span>
-                        <span class="count-pill" id="leftCount">유효 항목: 0개</span>
+        <div class="main-stage-col">
+            <main id="editor-workspace" class="sp-split-grid" data-split-resizer data-split-key="textchanger_split_ratio_v1">
+                <!-- 원본 입력 카드 -->
+                <section class="editor-card" aria-label="원본 텍스트">
+                    <div class="editor-card-header">
+                        <div class="editor-title-wrap">
+                            <svg class="icon in-icon" aria-hidden="true"><use href="#ic-edit"/></svg>
+                            <span class="editor-title">원본</span>
+                            <span class="count-pill" id="leftCount">유효 항목: 0개</span>
+                        </div>
                     </div>
-                </div>
-                <div class="code-editor">
-                    <div class="line-gutter" id="leftGutter" aria-hidden="true"></div>
-                    <textarea id="leftArea" spellcheck="false" wrap="off" placeholder="엔터(줄바꿈)로 구분하여 단어나 JSON/문자열을 입력하세요."></textarea>
-                </div>
-                <div class="editor-card-footer">
-                    <span>기준 입력 영역 · 좌·우 메뉴 클릭 시 즉시 변환</span>
-                    <span class="cursor-status" id="leftCursor">Ln 1, Col 1</span>
-                </div>
-            </section>
+                    <div class="code-editor">
+                        <div class="line-gutter" id="leftGutter" aria-hidden="true"></div>
+                        <textarea id="leftArea" spellcheck="false" wrap="off" placeholder="엔터(줄바꿈)로 구분하여 단어나 JSON/문자열을 입력하세요."></textarea>
+                    </div>
+                    <div class="editor-card-footer">
+                        <span>기준 입력 영역 · 좌·우 메뉴 클릭 시 즉시 변환</span>
+                        <span class="cursor-status" id="leftCursor">Ln 1, Col 1</span>
+                    </div>
+                </section>
 
-            <!-- 중앙 좌/우 반영 버튼 + 리사이즈 핸들 -->
-            <div class="transfer-controls sp-split-handle with-controls" id="workspace-split-handle" role="separator" aria-orientation="vertical" aria-label="입력·적용 창 좌우 너비 조절" title="빈 영역 드래그하여 너비 조절 (더블클릭: 50:50 초기화)">
-                <button type="button" class="btn-transfer icon-only" id="btnToRight" title="원본 내용을 우측(적용)으로 복사" aria-label="원본 내용을 우측 적용 영역으로 복사">
-                    <svg class="icon icon-lg" aria-hidden="true"><use href="#ic-arrow-forward"/></svg>
-                </button>
-                <button type="button" class="btn-transfer icon-only" id="btnToLeft" title="적용 내용을 좌측(원본)으로 반영" aria-label="적용 내용을 좌측 원본 영역으로 반영">
-                    <svg class="icon icon-lg" aria-hidden="true"><use href="#ic-arrow-back"/></svg>
-                </button>
-            </div>
+                <!-- 중앙 좌/우 반영 버튼 + 리사이즈 핸들 -->
+                <div class="transfer-controls sp-split-handle with-controls" id="workspace-split-handle" role="separator" aria-orientation="vertical" aria-label="입력·적용 창 좌우 너비 조절" title="빈 영역 드래그하여 너비 조절 (더블클릭: 50:50 초기화)">
+                    <button type="button" class="btn-transfer icon-only" id="btnToRight" title="원본 내용을 우측(적용)으로 복사" aria-label="원본 내용을 우측 적용 영역으로 복사">
+                        <svg class="icon icon-lg" aria-hidden="true"><use href="#ic-arrow-forward"/></svg>
+                    </button>
+                    <button type="button" class="btn-transfer icon-only" id="btnToLeft" title="적용 내용을 좌측(원본)으로 반영" aria-label="적용 내용을 좌측 원본 영역으로 반영">
+                        <svg class="icon icon-lg" aria-hidden="true"><use href="#ic-arrow-back"/></svg>
+                    </button>
+                </div>
 
-            <!-- 적용 출력 카드 -->
-            <section class="editor-card" aria-label="적용 결과 텍스트">
-                <div class="editor-card-header">
-                    <div class="editor-title-wrap">
-                        <svg class="icon out-icon" aria-hidden="true"><use href="#ic-check-circle"/></svg>
-                        <span class="editor-title">적용</span>
-                        <span class="count-pill out" id="rightCount">유효 항목: 0개</span>
+                <!-- 적용 출력 카드 -->
+                <section class="editor-card" aria-label="적용 결과 텍스트">
+                    <div class="editor-card-header">
+                        <div class="editor-title-wrap">
+                            <svg class="icon out-icon" aria-hidden="true"><use href="#ic-check-circle"/></svg>
+                            <span class="editor-title">적용</span>
+                            <span class="count-pill out" id="rightCount">유효 항목: 0개</span>
+                        </div>
+                        <div class="card-tools">
+                            <button type="button" id="btnCopy" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy"/></svg>복사</button>
+                        </div>
                     </div>
-                    <div class="card-tools">
-                        <button type="button" id="btnCopy" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy"/></svg>복사</button>
+                    <div class="code-editor">
+                        <div class="line-gutter" id="rightGutter" aria-hidden="true"></div>
+                        <textarea id="rightArea" spellcheck="false" wrap="off" placeholder="변환 및 정렬 결과가 여기에 표시됩니다."></textarea>
                     </div>
-                </div>
-                <div class="code-editor">
-                    <div class="line-gutter" id="rightGutter" aria-hidden="true"></div>
-                    <textarea id="rightArea" spellcheck="false" wrap="off" placeholder="변환 및 정렬 결과가 여기에 표시됩니다."></textarea>
-                </div>
-                <div class="editor-card-footer">
-                    <span>출력 결과 영역 · ← 버튼으로 연속 변환</span>
-                    <span class="cursor-status" id="rightCursor">Ln 1, Col 1</span>
-                </div>
-            </section>
-        </main>
+                    <div class="editor-card-footer">
+                        <span>출력 결과 영역 · ← 버튼으로 연속 변환</span>
+                        <span class="cursor-status" id="rightCursor">Ln 1, Col 1</span>
+                    </div>
+                </section>
+            </main>
+        </div>
 
         <!-- 우측 주요 메뉴: AFFIX · JSON · 인코딩 · 이스케이프 -->
         <aside id="right-menu" class="side-menu" aria-label="AFFIX, JSON 및 인코딩 메뉴">
