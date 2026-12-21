@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>5_textdiff</title>
     <meta name="application-name" content="5_textdiff" />
-    <meta name="sp-updated" content="2026-12-20" />
-    <meta name="sp-version" content="0.3.0" />
+    <meta name="sp-updated" content="2026-12-21" />
+    <meta name="sp-version" content="0.4.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./5_textdiff.css" />
 </head>
@@ -81,59 +81,61 @@
 
     <!-- 메인 작업 공간 -->
     <div class="workspace">
-        <div id="stage">
-            <div id="editors" class="sp-split-grid" data-split-resizer data-split-key="textdiff_split_ratio_v1">
-                <section class="card" aria-label="원본 텍스트">
+        <div class="main-stage-col">
+            <div id="stage">
+                <div id="editors" class="sp-split-grid" data-split-resizer data-split-key="textdiff_split_ratio_v1">
+                    <section class="card" aria-label="원본 텍스트">
+                        <div class="card-header">
+                            <div class="card-title-wrap">
+                                <span class="side-dot left"></span>
+                                <span class="card-title">원본 (Original)</span>
+                                <span class="count-pill" id="left-count">0줄</span>
+                            </div>
+                            <div class="card-tools">
+                                <button id="btn-open-left" title="원본에 텍스트 파일 열기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-folder-open" /></svg>파일</button>
+                                <button id="btn-clear-left" title="원본 지우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>지움</button>
+                            </div>
+                        </div>
+                        <div class="code-editor">
+                            <div class="line-gutter" id="left-gutter" aria-hidden="true"></div>
+                            <textarea id="left-area" spellcheck="false" wrap="off" placeholder="비교의 기준이 되는 원본 텍스트를 붙여넣으세요."></textarea>
+                        </div>
+                        <div class="card-footer"><span>원본 입력</span><span id="left-cursor">Ln 1, Col 1</span></div>
+                    </section>
+
+                    <div class="sp-split-handle" id="editors-split-handle" role="separator" aria-orientation="vertical" aria-label="입력창 좌우 너비 조절" title="드래그하여 너비 조절 (더블클릭: 50:50 초기화)"></div>
+
+                    <section class="card" aria-label="비교 텍스트">
+                        <div class="card-header">
+                            <div class="card-title-wrap">
+                                <span class="side-dot right"></span>
+                                <span class="card-title">비교 (Modified)</span>
+                                <span class="count-pill" id="right-count">0줄</span>
+                            </div>
+                            <div class="card-tools">
+                                <button id="btn-open-right" title="비교에 텍스트 파일 열기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-folder-open" /></svg>파일</button>
+                                <button id="btn-clear-right" title="비교 지우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>지움</button>
+                            </div>
+                        </div>
+                        <div class="code-editor">
+                            <div class="line-gutter" id="right-gutter" aria-hidden="true"></div>
+                            <textarea id="right-area" spellcheck="false" wrap="off" placeholder="변경된 텍스트를 붙여넣으세요."></textarea>
+                        </div>
+                        <div class="card-footer"><span>비교 입력</span><span id="right-cursor">Ln 1, Col 1</span></div>
+                    </section>
+                </div>
+
+                <section class="card" id="result-card" aria-label="비교 결과">
                     <div class="card-header">
                         <div class="card-title-wrap">
-                            <span class="side-dot left"></span>
-                            <span class="card-title">원본 (Original)</span>
-                            <span class="count-pill" id="left-count">0줄</span>
+                            <svg class="icon" aria-hidden="true" style="color:var(--primary)"><use href="#ic-compare" /></svg>
+                            <span class="card-title">비교 결과</span>
                         </div>
-                        <div class="card-tools">
-                            <button id="btn-open-left" title="원본에 텍스트 파일 열기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-folder-open" /></svg>파일</button>
-                            <button id="btn-clear-left" title="원본 지우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>지움</button>
-                        </div>
+                        <div class="result-summary" id="result-summary"></div>
                     </div>
-                    <div class="code-editor">
-                        <div class="line-gutter" id="left-gutter" aria-hidden="true"></div>
-                        <textarea id="left-area" spellcheck="false" wrap="off" placeholder="비교의 기준이 되는 원본 텍스트를 붙여넣으세요."></textarea>
-                    </div>
-                    <div class="card-footer"><span>원본 입력</span><span id="left-cursor">Ln 1, Col 1</span></div>
-                </section>
-
-                <div class="sp-split-handle" id="editors-split-handle" role="separator" aria-orientation="vertical" aria-label="입력창 좌우 너비 조절" title="드래그하여 너비 조절 (더블클릭: 50:50 초기화)"></div>
-
-                <section class="card" aria-label="비교 텍스트">
-                    <div class="card-header">
-                        <div class="card-title-wrap">
-                            <span class="side-dot right"></span>
-                            <span class="card-title">비교 (Modified)</span>
-                            <span class="count-pill" id="right-count">0줄</span>
-                        </div>
-                        <div class="card-tools">
-                            <button id="btn-open-right" title="비교에 텍스트 파일 열기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-folder-open" /></svg>파일</button>
-                            <button id="btn-clear-right" title="비교 지우기"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-delete" /></svg>지움</button>
-                        </div>
-                    </div>
-                    <div class="code-editor">
-                        <div class="line-gutter" id="right-gutter" aria-hidden="true"></div>
-                        <textarea id="right-area" spellcheck="false" wrap="off" placeholder="변경된 텍스트를 붙여넣으세요."></textarea>
-                    </div>
-                    <div class="card-footer"><span>비교 입력</span><span id="right-cursor">Ln 1, Col 1</span></div>
+                    <div id="diff-view" class="split" tabindex="0"></div>
                 </section>
             </div>
-
-            <section class="card" id="result-card" aria-label="비교 결과">
-                <div class="card-header">
-                    <div class="card-title-wrap">
-                        <svg class="icon" aria-hidden="true" style="color:var(--primary)"><use href="#ic-compare" /></svg>
-                        <span class="card-title">비교 결과</span>
-                    </div>
-                    <div class="result-summary" id="result-summary"></div>
-                </div>
-                <div id="diff-view" class="split" tabindex="0"></div>
-            </section>
         </div>
 
         <!-- 우측 속성 패널 -->

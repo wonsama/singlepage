@@ -34,6 +34,16 @@ const SAMPLE_RIGHT = [
     'timeout = 30'
 ].join('\n');
 
+function makeSheet(name, left, right) {
+    return {
+        id: 'sh_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+        name: name || '시트 1',
+        left: typeof left === 'string' ? left : '',
+        right: typeof right === 'string' ? right : ''
+    };
+}
+
+const initialSheet = makeSheet('시트 1', '', '');
 const state = {
     left: '',
     right: '',
@@ -41,8 +51,36 @@ const state = {
     ignoreCase: false,
     ignoreBlank: false,
     view: 'split',
-    changesOnly: false
+    changesOnly: false,
+    sheets: [initialSheet],
+    activeSheetId: initialSheet.id
 };
+
+function getActiveSheet() {
+    if (!Array.isArray(state.sheets) || !state.sheets.length) {
+        const sh = makeSheet('시트 1', state.left || '', state.right || '');
+        state.sheets = [sh];
+        state.activeSheetId = sh.id;
+    }
+    return state.sheets.find(s => s.id === state.activeSheetId) || state.sheets[0];
+}
+
+function serializeState() {
+    const cur = getActiveSheet();
+    if (cur) {
+        cur.left = state.left;
+        cur.right = state.right;
+    }
+    return {
+        ignoreWs: state.ignoreWs,
+        ignoreCase: state.ignoreCase,
+        ignoreBlank: state.ignoreBlank,
+        view: state.view,
+        changesOnly: state.changesOnly,
+        activeSheetId: state.activeSheetId,
+        sheets: state.sheets.map(s => ({ id: s.id, name: s.name, left: s.left, right: s.right }))
+    };
+}
 
 let model = null;
 let expandedFolds = new Set();
@@ -601,7 +639,12 @@ function scheduleRecompute() {
 
 function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveJson(STORAGE_KEY, state), 400);
+    saveTimer = setTimeout(() => saveJson(STORAGE_KEY, serializeState()), 400);
+}
+
+function saveNow() {
+    clearTimeout(saveTimer);
+    saveJson(STORAGE_KEY, serializeState());
 }
 
 function syncOptionButtons() {
@@ -630,7 +673,26 @@ function setView(view) {
 function loadState() {
     const saved = loadJson(STORAGE_KEY, null);
     if (saved && typeof saved === 'object') {
-        ['left', 'right'].forEach(k => { if (typeof saved[k] === 'string') state[k] = saved[k]; });
+        if (Array.isArray(saved.sheets) && saved.sheets.length > 0) {
+            state.sheets = saved.sheets.map((s, i) => ({
+                id: (s && s.id) ? String(s.id) : makeSheet('시트 ' + (i + 1), '', '').id,
+                name: (s && String(s.name || '').trim()) ? String(s.name).trim() : ('시트 ' + (i + 1)),
+                left: (s && typeof s.left === 'string') ? s.left : '',
+                right: (s && typeof s.right === 'string') ? s.right : ''
+            }));
+            state.activeSheetId = state.sheets.some(s => s.id === saved.activeSheetId) ? saved.activeSheetId : state.sheets[0].id;
+        } else {
+            const legacy = makeSheet(
+                '시트 1',
+                typeof saved.left === 'string' ? saved.left : '',
+                typeof saved.right === 'string' ? saved.right : ''
+            );
+            state.sheets = [legacy];
+            state.activeSheetId = legacy.id;
+        }
+        const cur = getActiveSheet();
+        state.left = cur.left;
+        state.right = cur.right;
         ['ignoreWs', 'ignoreCase', 'ignoreBlank', 'changesOnly'].forEach(k => { if (typeof saved[k] === 'boolean') state[k] = saved[k]; });
         if (saved.view === 'split' || saved.view === 'unified') state.view = saved.view;
     }
@@ -645,6 +707,9 @@ const rightCtrl = createLineGutter({ textarea: rightArea, gutter: $('right-gutte
 function setTexts(left, right) {
     state.left = left;
     state.right = right;
+    const cur = getActiveSheet();
+    cur.left = left;
+    cur.right = right;
     leftArea.value = left;
     rightArea.value = right;
     leftCtrl.render();
@@ -653,8 +718,73 @@ function setTexts(left, right) {
     scheduleSave();
 }
 
-leftArea.addEventListener('input', () => { state.left = leftArea.value; leftCtrl.render(); scheduleRecompute(); });
-rightArea.addEventListener('input', () => { state.right = rightArea.value; rightCtrl.render(); scheduleRecompute(); });
+let sheetTabsUI = null;
+
+function applyActiveSheet() {
+    const cur = getActiveSheet();
+    state.left = cur.left;
+    state.right = cur.right;
+    leftArea.value = cur.left;
+    rightArea.value = cur.right;
+    expandedFolds.clear();
+    activeHunk = -1;
+    leftCtrl.render();
+    rightCtrl.render();
+    recompute();
+    if (sheetTabsUI) sheetTabsUI.renderTabs();
+}
+
+function switchSheet(sheetId) {
+    if (sheetId === state.activeSheetId) return;
+    const prev = getActiveSheet();
+    if (prev) { prev.left = leftArea.value; prev.right = rightArea.value; }
+    if (!state.sheets.some(s => s.id === sheetId)) return;
+    state.activeSheetId = sheetId;
+    applyActiveSheet();
+    saveNow();
+}
+
+function addSheet() {
+    const prev = getActiveSheet();
+    if (prev) { prev.left = leftArea.value; prev.right = rightArea.value; }
+    const name = sheetTabsUI ? sheetTabsUI.getNextSheetName() : ('시트 ' + (state.sheets.length + 1));
+    const sh = makeSheet(name, '', '');
+    state.sheets.push(sh);
+    state.activeSheetId = sh.id;
+    applyActiveSheet();
+    saveNow();
+    showToast("'" + sh.name + "' 시트를 추가했습니다.");
+}
+
+function renameSheet(sheetId, newName) {
+    const sh = state.sheets.find(s => s.id === sheetId);
+    if (!sh) return;
+    sh.name = newName;
+    if (sheetTabsUI) sheetTabsUI.renderTabs();
+    saveNow();
+}
+
+function deleteSheetById(sheetId) {
+    if (state.sheets.length <= 1) {
+        showToast('최소 1개의 시트가 필요합니다.');
+        return;
+    }
+    const idx = state.sheets.findIndex(s => s.id === sheetId);
+    if (idx < 0) return;
+    const wasActive = sheetId === state.activeSheetId;
+    const removed = state.sheets.splice(idx, 1)[0];
+    if (wasActive) {
+        state.activeSheetId = state.sheets[Math.min(idx, state.sheets.length - 1)].id;
+        applyActiveSheet();
+    } else if (sheetTabsUI) {
+        sheetTabsUI.renderTabs();
+    }
+    saveNow();
+    showToast("'" + removed.name + "' 시트가 삭제되었습니다.");
+}
+
+leftArea.addEventListener('input', () => { state.left = leftArea.value; getActiveSheet().left = leftArea.value; leftCtrl.render(); scheduleRecompute(); });
+rightArea.addEventListener('input', () => { state.right = rightArea.value; getActiveSheet().right = rightArea.value; rightCtrl.render(); scheduleRecompute(); });
 
 // ==========================================
 // 이벤트 바인딩
@@ -701,8 +831,24 @@ bindConfirmReset({
         $('btn-toggle-editors').classList.remove('active-toggle');
         syncOptionButtons();
         setTexts('', '');
-        showToast('옵션과 입력을 초기화했습니다.');
+        showToast('옵션과 현재 시트 입력을 초기화했습니다.');
     }
+});
+
+sheetTabsUI = SPCommon.createSheetTabsUI({
+    getSheets: () => state.sheets,
+    getActiveId: () => state.activeSheetId,
+    deleteSubText: '삭제한 시트의 비교 내용은 복원할 수 없습니다.',
+    getItemSummary: (sh) => {
+        const lLen = (sh && sh.left ? sh.left.trim().length : 0);
+        const rLen = (sh && sh.right ? sh.right.trim().length : 0);
+        const hasAny = lLen > 0 || rLen > 0;
+        return { total: hasAny ? 1 : 0, detail: hasAny ? ('원본 ' + lLen + '자 · 비교 ' + rLen + '자') : '' };
+    },
+    onAdd: addSheet,
+    onSwitch: switchSheet,
+    onRename: renameSheet,
+    onDelete: deleteSheetById
 });
 
 diffView.addEventListener('click', (e) => {
@@ -726,3 +872,4 @@ leftCtrl.render();
 rightCtrl.render();
 syncOptionButtons();
 recompute();
+if (sheetTabsUI) sheetTabsUI.renderTabs();
