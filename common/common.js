@@ -1291,7 +1291,7 @@
                 + '</div>'
                 + '<div class="confirm-body">'
                 + '<p id="' + msgId + '"></p>'
-                + '<p class="confirm-sub">삭제 후 Ctrl+Z(실행취소)로 복원할 수 있습니다.</p>'
+                + '<p class="confirm-sub">' + escapeHtml(cfg.deleteSubText || '삭제 후 Ctrl+Z(실행취소)로 복원할 수 있습니다.') + '</p>'
                 + '</div>'
                 + '<div class="confirm-actions">'
                 + '<button type="button" id="' + cancelId + '">취소</button>'
