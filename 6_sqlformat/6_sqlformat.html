@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>6_sqlformat</title>
     <meta name="application-name" content="6_sqlformat" />
-    <meta name="sp-updated" content="2026-12-20" />
-    <meta name="sp-version" content="0.6.0" />
+    <meta name="sp-updated" content="2026-12-21" />
+    <meta name="sp-version" content="0.7.0" />
     <link rel="stylesheet" href="../common/common.css" />
     <link rel="stylesheet" href="./6_sqlformat.css" />
 </head>
@@ -84,43 +84,45 @@
 
     <!-- 메인 작업 공간 -->
     <div class="workspace">
-        <div id="stage" class="sp-split-grid" data-split-resizer data-split-key="sqlformat_split_ratio_v1">
-            <section class="card" aria-label="입력 SQL">
-                <div class="card-header">
-                    <div class="card-title-wrap">
-                        <svg class="icon in" aria-hidden="true"><use href="#ic-database" /></svg>
-                        <span class="card-title">입력 SQL</span>
-                        <span class="count-pill" id="in-count">0자 · 0줄</span>
+        <div class="main-stage-col">
+            <div id="stage" class="sp-split-grid" data-split-resizer data-split-key="sqlformat_split_ratio_v1">
+                <section class="card" aria-label="입력 SQL">
+                    <div class="card-header">
+                        <div class="card-title-wrap">
+                            <svg class="icon in" aria-hidden="true"><use href="#ic-database" /></svg>
+                            <span class="card-title">입력 SQL</span>
+                            <span class="count-pill" id="in-count">0자 · 0줄</span>
+                        </div>
                     </div>
-                </div>
-                <div class="code-editor hl-on" id="in-editor">
-                    <div class="line-gutter" id="in-gutter" aria-hidden="true"></div>
-                    <div class="code-stack">
-                        <pre class="code-highlight" id="in-hl" aria-hidden="true"></pre>
-                        <textarea id="in-area" spellcheck="false" wrap="off" placeholder="Oracle 9i SQL을 붙여넣으세요.&#10;(+ ) 외부조인, CONNECT BY 계층쿼리, /*+ 힌트 */, MyBatis #{param} / &lt;if&gt; 태그를 지원합니다."></textarea>
+                    <div class="code-editor hl-on" id="in-editor">
+                        <div class="line-gutter" id="in-gutter" aria-hidden="true"></div>
+                        <div class="code-stack">
+                            <pre class="code-highlight" id="in-hl" aria-hidden="true"></pre>
+                            <textarea id="in-area" spellcheck="false" wrap="off" placeholder="Oracle 9i SQL을 붙여넣으세요.&#10;(+ ) 외부조인, CONNECT BY 계층쿼리, /*+ 힌트 */, MyBatis #{param} / &lt;if&gt; 태그를 지원합니다."></textarea>
+                        </div>
                     </div>
-                </div>
-                <div class="card-footer"><span id="in-note">자동 변환 · Ctrl+Enter: 즉시 실행</span><span id="in-cursor">Ln 1, Col 1</span></div>
-            </section>
+                    <div class="card-footer"><span id="in-note">자동 변환 · Ctrl+Enter: 즉시 실행</span><span id="in-cursor">Ln 1, Col 1</span></div>
+                </section>
 
-            <div class="sp-split-handle" id="stage-split-handle" role="separator" aria-orientation="vertical" aria-label="입력·결과 창 좌우 너비 조절" title="드래그하여 너비 조절 (더블클릭: 50:50 초기화)"></div>
+                <div class="sp-split-handle" id="stage-split-handle" role="separator" aria-orientation="vertical" aria-label="입력·결과 창 좌우 너비 조절" title="드래그하여 너비 조절 (더블클릭: 50:50 초기화)"></div>
 
-            <section class="card" aria-label="변환 결과">
-                <div class="card-header">
-                    <div class="card-title-wrap">
-                        <svg class="icon out" aria-hidden="true"><use href="#ic-format-align" /></svg>
-                        <span class="card-title" id="out-title">정렬 결과</span>
-                        <span class="count-pill out" id="out-count">0자 · 0줄</span>
+                <section class="card" aria-label="변환 결과">
+                    <div class="card-header">
+                        <div class="card-title-wrap">
+                            <svg class="icon out" aria-hidden="true"><use href="#ic-format-align" /></svg>
+                            <span class="card-title" id="out-title">정렬 결과</span>
+                            <span class="count-pill out" id="out-count">0자 · 0줄</span>
+                        </div>
+                        <div class="card-tools">
+                            <button id="btn-copy2" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                        </div>
                     </div>
-                    <div class="card-tools">
-                        <button id="btn-copy2" title="결과 복사"><svg class="icon icon-sm" aria-hidden="true"><use href="#ic-copy" /></svg>복사</button>
+                    <div class="code-editor" id="out-editor">
+                        <div class="out-viewer" id="out-viewer" tabindex="0" aria-label="변환 결과 코드"></div>
                     </div>
-                </div>
-                <div class="code-editor" id="out-editor">
-                    <div class="out-viewer" id="out-viewer" tabindex="0" aria-label="변환 결과 코드"></div>
-                </div>
-                <div class="card-footer"><span id="out-note">대기 중</span><span id="out-cursor">Ln 1</span></div>
-            </section>
+                    <div class="card-footer"><span id="out-note">대기 중</span><span id="out-cursor">Ln 1</span></div>
+                </section>
+            </div>
         </div>
 
         <!-- 우측 속성 패널 -->

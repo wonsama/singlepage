@@ -148,6 +148,16 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             "<select id=\"callUpdateMemberStatus\" statementType=\"CALLABLE\">{ call sp_update_member_status(#{deptId, mode=IN, jdbcType=VARCHAR}, #{useYn, mode=IN, jdbcType=VARCHAR}, #{outCnt, mode=OUT, jdbcType=NUMERIC}) }</select>"
         ].join('\n\n');
 
+        function makeSheet(name, input, binds) {
+            return {
+                id: 'sh_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+                name: name || '시트 1',
+                input: typeof input === 'string' ? input : '',
+                binds: binds && typeof binds === 'object' ? Object.assign({}, binds) : {}
+            };
+        }
+
+        const initialSheet = makeSheet('시트 1', '');
         const state = {
             input: '',
             mode: 'format',
@@ -157,8 +167,56 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             andOrPos: 'before',
             keepComments: true,
             highlight: true,
-            auto: true
+            auto: true,
+            sheets: [initialSheet],
+            activeSheetId: initialSheet.id
         };
+
+        function getActiveSheet() {
+            if (!Array.isArray(state.sheets) || !state.sheets.length) {
+                const sh = makeSheet('시트 1', state.input || '');
+                state.sheets = [sh];
+                state.activeSheetId = sh.id;
+            }
+            return state.sheets.find((s) => s.id === state.activeSheetId) || state.sheets[0];
+        }
+
+        function syncBindMapFromSheet(sh) {
+            bindValues.clear();
+            const b = sh && sh.binds && typeof sh.binds === 'object' ? sh.binds : null;
+            if (!b) return;
+            Object.keys(b).forEach((k) => {
+                if (b[k]) bindValues.set(k, String(b[k]));
+            });
+        }
+
+        function saveBindMapToSheet(sh) {
+            if (!sh) return;
+            const obj = {};
+            bindValues.forEach((v, k) => { if (v) obj[k] = v; });
+            sh.binds = obj;
+        }
+
+        function serializeState() {
+            const cur = getActiveSheet();
+            if (cur) {
+                cur.input = state.input;
+                saveBindMapToSheet(cur);
+            }
+            return {
+                kwCase: state.kwCase,
+                indent: state.indent,
+                indentStyle: state.indentStyle,
+                keepComments: state.keepComments,
+                activeSheetId: state.activeSheetId,
+                sheets: state.sheets.map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    input: s.input,
+                    binds: s.binds && typeof s.binds === 'object' ? s.binds : {}
+                }))
+            };
+        }
 
         // ==========================================
         // 경량 토크나이저 (분석 / 압축 / 구문강조 / 전·후처리 공용)
@@ -3429,8 +3487,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 }).join('') + '</div>';
 
             const toolbarActions = [];
-            if (activeSummaryTab === 'tables' && curTab.items.length > 0) {
-                toolbarActions.push('<button type="button" id="btn-copy-all-tables" title="감지된 모든 테이블명을 쉼표로 구분해 복사">' + SPCommon.iconSvg('ic-copy', 'icon-sm') + '전체 복사</button>');
+            if ((activeSummaryTab === 'tables' || activeSummaryTab === 'vars' || activeSummaryTab === 'funcs') && curTab.items.length > 0) {
+                toolbarActions.push('<button type="button" id="btn-copy-all" title="감지된 모든 ' + escapeHtml(curTab.label) + '명을 쉼표로 구분해 복사">' + SPCommon.iconSvg('ic-copy', 'icon-sm') + '전체 복사</button>');
             }
             if (foldableItems.length > 0) {
                 toolbarActions.push('<button type="button" id="btn-sum-toggle-all" title="출현 라인 전체 ' + (allCollapsed ? '펼치기' : '접기') + '">' +
@@ -3500,12 +3558,12 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                 });
             });
 
-            const copyAllTablesBtn = $('btn-copy-all-tables');
-            if (copyAllTablesBtn) {
-                copyAllTablesBtn.addEventListener('click', () => {
-                    const allNames = summary.tables.map((t) => t.name).join(', ');
+            const copyAllBtn = $('btn-copy-all');
+            if (copyAllBtn) {
+                copyAllBtn.addEventListener('click', () => {
+                    const allNames = curTab.items.map((it) => it.name).join(', ');
                     if (!allNames) return;
-                    copyText(allNames, '테이블 ' + summary.tables.length + '개 전체 복사됨');
+                    copyText(allNames, curTab.label + ' ' + curTab.items.length + '개 전체 복사됨');
                 });
             }
 
@@ -3520,6 +3578,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     const k = input.getAttribute('data-bind-key');
                     if (input.value) bindValues.set(k, input.value);
                     else bindValues.delete(k);
+                    saveBindMapToSheet(getActiveSheet());
+                    scheduleSave();
                 });
             });
             const logBtn = $('btn-bind-log');
@@ -3538,6 +3598,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                         }
                     });
                     if (logInput) logInput.value = '';
+                    saveBindMapToSheet(getActiveSheet());
+                    scheduleSave();
                     showToast('로그 파라미터 ' + applied + '개를 자동 입력했습니다.');
                 });
             }
@@ -3553,6 +3615,8 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             if (clearBindBtn) {
                 clearBindBtn.addEventListener('click', () => {
                     bindValues.clear();
+                    saveBindMapToSheet(getActiveSheet());
+                    scheduleSave();
                     sumSec.querySelectorAll('[data-bind-key]').forEach((inp) => { inp.value = ''; });
                     showToast('바인드 변수 값을 초기화했습니다.');
                 });
@@ -3628,7 +3692,12 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
 
         function scheduleSave() {
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(() => saveJson(STORAGE_KEY, state), 400);
+            saveTimer = setTimeout(() => saveJson(STORAGE_KEY, serializeState()), 400);
+        }
+
+        function saveNow() {
+            clearTimeout(saveTimer);
+            saveJson(STORAGE_KEY, serializeState());
         }
 
         function syncButtons() {
@@ -3655,7 +3724,24 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         function loadState() {
             const saved = loadJson(STORAGE_KEY, null);
             if (!saved || typeof saved !== 'object') return;
-            if (typeof saved.input === 'string') state.input = saved.input;
+            if (Array.isArray(saved.sheets) && saved.sheets.length > 0) {
+                state.sheets = saved.sheets.map((s, i) => ({
+                    id: (s && s.id) ? String(s.id) : makeSheet('시트 ' + (i + 1), '').id,
+                    name: (s && String(s.name || '').trim()) ? String(s.name).trim() : ('시트 ' + (i + 1)),
+                    input: (s && typeof s.input === 'string') ? s.input : '',
+                    binds: (s && s.binds && typeof s.binds === 'object') ? Object.assign({}, s.binds) : {}
+                }));
+                state.activeSheetId = state.sheets.some((s) => s.id === saved.activeSheetId)
+                    ? saved.activeSheetId
+                    : state.sheets[0].id;
+            } else {
+                const legacy = makeSheet('시트 1', typeof saved.input === 'string' ? saved.input : '');
+                state.sheets = [legacy];
+                state.activeSheetId = legacy.id;
+            }
+            const cur = getActiveSheet();
+            state.input = cur.input;
+            syncBindMapFromSheet(cur);
             if (['upper', 'lower', 'keep'].indexOf(saved.kwCase) >= 0) state.kwCase = saved.kwCase;
             if (['2', '4', 'tab'].indexOf(saved.indent) >= 0) state.indent = saved.indent;
             if (['standard', 'tabularLeft', 'tabularRight'].indexOf(saved.indentStyle) >= 0) state.indentStyle = saved.indentStyle;
@@ -3675,13 +3761,87 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
         function setInput(text) {
             inArea.value = text;
             state.input = text;
+            getActiveSheet().input = text;
             inCtrl.render(true);
             run();
             scheduleSave();
         }
 
+        let sheetTabsUI = null;
+
+        function switchSheet(sheetId) {
+            if (sheetId === state.activeSheetId) return;
+            const prev = getActiveSheet();
+            if (prev) {
+                prev.input = inArea.value;
+                saveBindMapToSheet(prev);
+            }
+            const next = state.sheets.find((s) => s.id === sheetId);
+            if (!next) return;
+            state.activeSheetId = next.id;
+            state.input = next.input;
+            inArea.value = next.input;
+            syncBindMapFromSheet(next);
+            inCtrl.render(true);
+            run();
+            if (sheetTabsUI) sheetTabsUI.renderTabs();
+            saveNow();
+        }
+
+        function addSheet() {
+            const prev = getActiveSheet();
+            if (prev) {
+                prev.input = inArea.value;
+                saveBindMapToSheet(prev);
+            }
+            const name = sheetTabsUI ? sheetTabsUI.getNextSheetName() : ('시트 ' + (state.sheets.length + 1));
+            const sh = makeSheet(name, '');
+            state.sheets.push(sh);
+            state.activeSheetId = sh.id;
+            state.input = '';
+            inArea.value = '';
+            bindValues.clear();
+            inCtrl.render(true);
+            run();
+            if (sheetTabsUI) sheetTabsUI.renderTabs();
+            saveNow();
+            showToast("'" + sh.name + "' 시트를 추가했습니다.");
+        }
+
+        function renameSheet(sheetId, newName) {
+            const sh = state.sheets.find((s) => s.id === sheetId);
+            if (!sh) return;
+            sh.name = newName;
+            if (sheetTabsUI) sheetTabsUI.renderTabs();
+            saveNow();
+        }
+
+        function deleteSheetById(sheetId) {
+            if (state.sheets.length <= 1) {
+                showToast('최소 1개의 시트가 필요합니다.');
+                return;
+            }
+            const idx = state.sheets.findIndex((s) => s.id === sheetId);
+            if (idx < 0) return;
+            const wasActive = sheetId === state.activeSheetId;
+            const removed = state.sheets.splice(idx, 1)[0];
+            if (wasActive) {
+                const next = state.sheets[Math.min(idx, state.sheets.length - 1)];
+                state.activeSheetId = next.id;
+                state.input = next.input;
+                inArea.value = next.input;
+                syncBindMapFromSheet(next);
+                inCtrl.render(true);
+                run();
+            }
+            if (sheetTabsUI) sheetTabsUI.renderTabs();
+            saveNow();
+            showToast("'" + removed.name + "' 시트가 삭제되었습니다.");
+        }
+
         inArea.addEventListener('input', () => {
             state.input = inArea.value;
+            getActiveSheet().input = inArea.value;
             inCtrl.render(false);
             scheduleRun();
             scheduleSave();
@@ -3723,10 +3883,25 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
                     andOrPos: 'before', keepComments: true, highlight: true, auto: true
                 });
                 bindValues.clear();
+                saveBindMapToSheet(getActiveSheet());
                 syncButtons();
                 setInput('');
-                showToast('옵션과 입력을 초기화했습니다.');
+                showToast('옵션과 현재 시트 입력을 초기화했습니다.');
             }
+        });
+
+        sheetTabsUI = SPCommon.createSheetTabsUI({
+            getSheets: () => state.sheets,
+            getActiveId: () => state.activeSheetId,
+            deleteSubText: '삭제한 시트의 SQL 내용은 복원할 수 없습니다.',
+            getItemSummary: (sh) => {
+                const len = (sh && sh.input ? sh.input.trim().length : 0);
+                return { total: len > 0 ? 1 : 0, detail: len > 0 ? (len.toLocaleString() + '자') : '' };
+            },
+            onAdd: addSheet,
+            onSwitch: switchSheet,
+            onRename: renameSheet,
+            onDelete: deleteSheetById
         });
 
         // 초기화
@@ -3737,4 +3912,5 @@ ${JSON.stringify(A,void 0,2)}`)}}}var i;(function(t){t[t.SPACE=0]="SPACE",t[t.NO
             syncButtons();
             inCtrl.render(true);
             run();
+            if (sheetTabsUI) sheetTabsUI.renderTabs();
         })();

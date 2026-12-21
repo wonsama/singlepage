@@ -1,7 +1,7 @@
 {
   "name": "6_sqlformat",
-  "version": "0.6.0",
-  "updatedAt": "2026-12-20",
+  "version": "0.7.0",
+  "updatedAt": "2026-12-21",
   "title": "Oracle 9i SQL 포매터",
   "icon": "ic-code",
   "color": "#0284c7"
