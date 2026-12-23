@@ -104,6 +104,19 @@
         "color": "#0ea5e9",
         "path": "./8_sqldto/8_sqldto.html",
         "minPath": "./8_sqldto/8_sqldto.min.html"
+    },
+    {
+        "id": "9_meta",
+        "num": 9,
+        "name": "9_meta",
+        "title": "메타 데이터 테이블",
+        "description": "",
+        "version": "0.1.0",
+        "updatedAt": "2026-12-24",
+        "icon": "ic-grid-on",
+        "color": "#6366f1",
+        "path": "./9_meta/9_meta.html",
+        "minPath": "./9_meta/9_meta.min.html"
     }
 ];
 })(typeof window !== "undefined" ? window : globalThis);

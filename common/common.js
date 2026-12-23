@@ -38,9 +38,11 @@
         return clean || fb;
     }
 
-    function parseTsv(text) {
-        const s = String(text == null ? '' : text);
+    function parseDelimited(text, delimiter) {
+        let s = String(text == null ? '' : text);
+        if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
         if (!s) return [];
+        const delim = delimiter || '\t';
         const rows = [];
         let row = [];
         let cell = '';
@@ -56,7 +58,7 @@
                 }
             } else if (ch === '"' && cell.length === 0) {
                 inQuotes = true;
-            } else if (ch === '\t') {
+            } else if (ch === delim) {
                 row.push(cell);
                 cell = '';
             } else if (ch === '\r' || ch === '\n') {
@@ -74,6 +76,14 @@
             rows.push(row);
         }
         return rows;
+    }
+
+    function parseTsv(text) {
+        return parseDelimited(text, '\t');
+    }
+
+    function parseCsv(text) {
+        return parseDelimited(text, ',');
     }
 
     function iconSvg(id, extraClass) {
@@ -1875,6 +1885,7 @@
         escapeXml,
         sanitizeFilename,
         parseTsv,
+        parseCsv,
         iconSvg,
         injectIcons,
         injectAppMeta,
